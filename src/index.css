@@ -3812,3 +3812,46 @@ hr {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* ─── LARGE DESKTOP / 1440p ───────────────────────────────────
+   Wide displays were still stuck in the 1040px tablet column,
+   leaving most of a 2560×1440 screen empty. Expand the frame,
+   use a three-column dashboard, and expose every quick action. */
+@media (min-width: 1440px) {
+  .responsive-app-shell > .app-shell {
+    width: min(100%, 2200px);
+    grid-template-columns: clamp(208px, 12vw, 248px) minmax(0, 1fr);
+  }
+
+  .responsive-app-shell > .app-shell > .app-header {
+    padding-inline: clamp(28px, 2.4vw, 52px);
+  }
+
+  .responsive-app-shell > .app-shell > .app-content {
+    max-width: none;
+    padding: var(--space-8) clamp(28px, 2.4vw, 52px);
+  }
+
+  .bigstat-row {
+    max-width: none;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .quick-actions-primary {
+    max-width: none;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+
+  .quick-actions-primary > .quick-action-btn:nth-child(n + 5) {
+    display: flex;
+  }
+
+  .home-more-actions { display: none; }
+
+  .dashboard-flow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+
+  .music-workspace { max-width: none; }
+}

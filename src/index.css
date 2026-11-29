@@ -3849,9 +3849,305 @@ hr {
   .home-more-actions { display: none; }
 
   .dashboard-flow {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-4);
   }
 
+  .dashboard-flow > .career-ledger {
+    grid-column: 1 / -1;
+  }
+
   .music-workspace { max-width: none; }
+
+  .music-market-summary {
+    grid-template-columns: 120px minmax(0, 2fr) minmax(120px, 1fr);
+  }
+
+  /* Readability: raise the small-label and body tiers for high-DPI
+     wide displays. Cinematic vw/clamp text already scales and is
+     intentionally left alone. */
+  .campaign-move em,
+  .campaign-panel__eyebrow,
+  .campaign-panel__locked span,
+  .campaign-panel__week,
+  .campaign-picker__follow-up > label,
+  .header-artist::before,
+  .header-tier-compact,
+  .home-more-actions summary span,
+  .music-insight-summary span,
+  .song-phase-meter span,
+  .studio-track-editor > header span,
+  .studio-track-editor__strengths span,
+  .studio-track-row em,
+  .studio-track-row small {
+    font-size: 11px;
+  }
+
+  .bigstat-lbl,
+  .campaign-move small,
+  .campaign-panel__locked small,
+  .campaign-picker__heading small,
+  .drop-stat-label,
+  .fund-badge,
+  .header-tier,
+  .home-advance,
+  .lead-single-option i,
+  .lead-single-option small,
+  .lead-single-result small,
+  .lead-single-result span,
+  .music-analytics-list b,
+  .music-detail-metrics,
+  .music-header-stat,
+  .music-header-stat small,
+  .music-insight-panel > summary small,
+  .music-nested-detail > summary,
+  .music-release-result small,
+  .news-week,
+  .quick-stat-label,
+  .signing-term-label,
+  .song-collaborator summary, .song-score-breakdown summary,
+  .song-development-heading .btn-danger,
+  .song-option-label,
+  .song-score-pair span,
+  .studio-option-label,
+  .studio-picker-option small,
+  .studio-project-setup > summary small, .studio-forecast > summary small,
+  .studio-section-eyebrow, .music-section-kicker, .studio-project-kicker,
+  .studio-song-options summary span,
+  .studio-track-details,
+  .studio-track-main .btn-danger,
+  .studio-track-row i {
+    font-size: 12px;
+  }
+
+  .badge-risk,
+  .campaign-panel__brief,
+  .card-title,
+  .clause-badge,
+  .cut-pill-label,
+  .field label,
+  .fund-banner-note,
+  .fund-bar-label,
+  .fund-bar-numbers,
+  .fund-pocket-label,
+  .music-analytics-grid span,
+  .music-analytics-list > div,
+  .music-catalog-main > span:last-child,
+  .music-catalog-main small,
+  .music-market-summary .music-market-brief small,
+  .music-switcher button,
+  .newspaper-kicker,
+  .sbar-name,
+  .scroll-hint,
+  .sec-div,
+  .signing-money-label,
+  .signing-stamp,
+  .studio-blocker,
+  .studio-progress-label,
+  .studio-project-meta,
+  .studio-project-setup > summary > span, .studio-forecast > summary > span,
+  .studio-select-label,
+  .studio-setting-row span:last-child,
+  .studio-song-options summary, .studio-session-details > summary, .music-insight-panel > summary, .music-nested-detail > summary,
+  .studio-track-extra,
+  .t-num,
+  .t-tag,
+  .tag,
+  .week-summary b, .action-impact strong, .save-help strong, .save-notice strong {
+    font-size: 13px;
+  }
+
+  .action-impact,
+  .award-desc,
+  .badge-score,
+  .btn-sm,
+  .campaign-move b,
+  .campaign-panel__locked strong,
+  .campaign-picker__heading span,
+  .career-ledger-entry p,
+  .career-ledger-topline, .career-ledger-deltas,
+  .contract-badge,
+  .contract-exec,
+  .contract-section-title,
+  .finance-label,
+  .finance-row,
+  .fund-banner-title,
+  .fund-pocket-amount,
+  .fund-warning,
+  .grind-desc,
+  .header-meta,
+  .home-hero p,
+  .label-moment-choice em,
+  .label-moment-choice small,
+  .label-moment-kicker,
+  .label-moment-trust,
+  .lead-single-option b,
+  .music-catalog-main b,
+  .music-insight-panel > summary,
+  .news-item,
+  .newspaper-byline,
+  .newspaper-date,
+  .newspaper-letter-signature,
+  .newspaper-section,
+  .newspaper-section-divider,
+  .next-move p,
+  .offer-exec,
+  .offer-fit,
+  .pg-sub,
+  .pick-bio,
+  .pick-meta,
+  .quick-action-btn,
+  .recoup-numbers,
+  .rel-meta,
+  .rel-stats,
+  .save-help p, .save-notice p,
+  .sbar-row,
+  .sbar-val,
+  .signing-good-title,
+  .signing-money-note,
+  .signing-perk,
+  .signing-sub,
+  .signing-warning-body, .signing-good-body,
+  .signing-warning-title,
+  .song-development-heading strong,
+  .stream-track,
+  .street-hustle-copy,
+  .street-next-unlock,
+  .studio-picker-option,
+  .studio-picker-title,
+  .studio-section-note,
+  .studio-setting-row,
+  .studio-time-preview,
+  .studio-track-editor__strengths b,
+  .studio-track-row b,
+  .subtab-btn,
+  .t-name,
+  .term-numbers,
+  .term-row,
+  .term-row-sub,
+  .tip-text,
+  .week-summary ul {
+    font-size: 14px;
+  }
+
+  .award-name,
+  .btn,
+  .collapsible-header h3,
+  .cut-pill-value,
+  .drop-body,
+  .drop-label,
+  .empty-state,
+  .grind-name,
+  .lead-single-result b,
+  .music-analytics-grid strong,
+  .music-market-summary .music-market-brief strong,
+  .nav-btn,
+  .newspaper-letter-body,
+  .pick-name,
+  .quick-stat-value,
+  .setup-intro,
+  .signing-desc,
+  .toast,
+  input[type="text"], input[type="number"], select, textarea {
+    font-size: 15px;
+  }
+
+  .btn-lg,
+  .chart-pos,
+  .drop-stat-value,
+  .home-more-actions summary::after,
+  .music-insight-summary strong,
+  .newspaper-body,
+  .offer-label-name,
+  .rel-title,
+  .release-result-grid strong,
+  .signing-term-value,
+  .studio-track-editor h3 {
+    font-size: 16px;
+  }
+
+  .btn-end-week,
+  .campaign-panel__header h2,
+  .music-header-stat strong,
+  .next-move strong,
+  body {
+    font-size: 17px;
+  }
+
+  .contract-label-name,
+  .music-section-heading h2,
+  .studio-time-preview strong {
+    font-size: 19px;
+  }
+
+  .bigstat-num,
+  .drawer-title,
+  .modal-title,
+  .newspaper-headline,
+  .newspaper-issue,
+  .signing-title {
+    font-size: 21px;
+  }
+
+  .award-icon,
+  .drop-title,
+  .signing-label {
+    font-size: 24px;
+  }
+
+  .quick-action-btn .qa-icon {
+    font-size: 26px;
+  }
+
+  .nav-btn .nav-icon {
+    font-size: 28px;
+  }
+
+  .empty-icon {
+    font-size: 34px;
+  }
+
+  .pg-title,
+  .signing-money-amount {
+    font-size: 38px;
+  }
+
+  /* Rules that set their size via the `font` shorthand. */
+  .header-stat span {
+    font-size: 11px;
+  }
+
+  .header-stat strong {
+    font-size: 14px;
+  }
+
+  .next-move-kicker, .setup-kicker,
+  .home-eyebrow {
+    font-size: 12px;
+  }
+
+  .career-ledger summary small,
+  .career-ledger-context,
+  .street-set strong, .street-lodging strong {
+    font-size: 13px;
+  }
+
+  .street-cred span, .street-section-label,
+  .street-set small,
+  .header-advance span,
+  .music-insight-summary span {
+    font-size: 12px;
+  }
+
+  .street-set span, .street-lodging span {
+    font-size: 12px;
+  }
+
+  .street-cred strong {
+    font-size: 24px;
+  }
+
+  .header-advance strong {
+    font-size: 16px;
+  }
 }

@@ -297,7 +297,7 @@ button.city-row { width: 100%; color: inherit; font: inherit; text-align: left; 
 .pick-card-button { width: 100%; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .pick-card-button:hover { border-color: var(--border3); background: var(--panel2); }
 .pick-card-button[aria-pressed="true"] { border-color: var(--amber); box-shadow: inset 3px 0 0 var(--amber); }
-.setup-screen { padding: 28px 16px 100px; min-height: 100dvh; overflow-y: auto; }
+.setup-screen { padding: 28px 16px 100px; min-height: 100dvh; overflow-y: auto; max-width: 720px; margin: 0 auto; }
 .setup-intro { color: var(--text2); font-size: 13px; line-height: 1.45; margin: 0 0 24px; max-width: 34rem; }
 .career-ledger { margin-top: var(--space-5); border: 1px solid var(--border2); border-radius: var(--radius-md); background: rgba(232,216,176,.025); }
 .career-ledger summary { display: flex; justify-content: space-between; gap: 10px; padding: var(--space-3); cursor: pointer; color: var(--text); font-family: var(--head); font-weight: 700; }

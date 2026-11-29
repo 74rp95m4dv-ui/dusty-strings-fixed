@@ -7,7 +7,7 @@ import { ResponsiveAppShell } from "./components/ui/ResponsiveAppShell";
 export default function App() {
   const game = useGameState();
   return (
-    <ResponsiveAppShell className="app-shell">
+    <ResponsiveAppShell>
       {game.state.screen === "menu" && <MenuScreen {...game} />}
       {game.state.screen === "setup" && <SetupScreen {...game} />}
       {game.state.screen === "game" && <GameScreen {...game} />}

@@ -2,14 +2,13 @@ import { useState, useCallback } from "react";
 import {
   GameState, Genre, ReleaseType, SongLifecycle,
   INITIAL_STATE, ARCHETYPES, CITIES, PRODUCERS, FEATURES, getFeature, getFeatureEffectiveCost, generateFeatureRequest,
-  GRIND_ACTIONS, BRAND_DEALS, AWARDS, CRITIC_REVIEWS, RANDOM_SCENARIOS,
+  GRIND_ACTIONS, BRAND_DEALS, AWARDS, CRITIC_REVIEWS,
   ScenarioEffect, CatalogEntry, TourStop,
-  RIVALS, RivalState, STORY_ARCS, getStoryArc, ArcInstance, StoryArc,
+  RIVALS, RivalState, STORY_ARCS, SCENARIO_STORIES, getStoryArc, ArcInstance, StoryArc,
   Award, TourWrapPresentation, SigningPresentation, AwardPresentation, CareerMilestonePresentation,
   CAREER_TIERS, getCareerTierIdx, getCareerReadiness, applyCareerProgressionCaps,
   burnoutQualityPenalty, burnoutShowMult, burnoutCancelChance, getBurnoutTier, pickRivalTitle,
-  MerchType, MerchItem, MERCH_TEMPLATES, generateMerchReview,
-  priceDemandMultiplier,
+  weeklyLabelMerchRoyalty, labelMerchRoyalty,
   STUDIOS, getStudio,
   THEMES, getSignatureTheme, pickTrendTheme,
   TREND_THEME_SCORE_MULT, TREND_THEME_FAN_MULT,
@@ -55,7 +54,7 @@ import {
   type LabelSubmission,
   type LabelMomentChoice,
   type CareerIdentity,
-  type AlbumCampaignAction,
+  type PromotionAction,
   CAREER_IDENTITIES,
   MARKET_ERAS, getMarketEra, getReleaseFormat,
   type ReleaseFormat,
@@ -73,11 +72,10 @@ import { generateNashvilleTimes } from "./nashvilleTimes";
 import { clearGameState, loadGameState, replaceGameState, restoreBackupToPrimary, saveGameState } from "./persistence";
 import { createSimulation, normalizeSimulation, withSimulationRandom } from "./simulation";
 import { createGameEntityId, normalizeGameState } from "./stateIntegrity";
-import { getMerchSetupCost, isValidMerchPrice, quickPressMerch, type QuickPressSelection } from "./merchandise";
 import { getSavedSetlist, getSetlistRewards, getSetlistSlots, getTourSetlistIssue, saveSetlist } from "./gameSystems/setlist";
 import { buildWeeklyEconomyLedger, calculateWeeklyOverhead } from "./weeklyEconomy";
 import { collectLoanPayment, createLoan, getLoanEligibility, getLoanOffer, payOffLoanEarly } from "./loanSystem";
-import { queueAlbumCampaignAction, resolveAlbumCampaignWeek as resolveAlbumCampaignWeekSystem } from "./gameSystems/albumCampaign";
+import { focusPromotion, queuePromotionAction, resolvePromotionWeek as resolvePromotionWeekSystem } from "./gameSystems/promotion";
 import { getTrackRatingBounds } from "./recordingForecast";
 import { PROJECT_DIRECTIONS, canChangeProjectDirection, getRegionalDemand, getLiveCatalogMultiplier, getSongStrengths } from "./gameSystems/careerDepth";
 
@@ -85,7 +83,6 @@ function archHas(arch: string, bonus: string) { return ARCHETYPES[arch]?.bonus =
 function archVal(arch: string): number { const v = ARCHETYPES[arch]?.bonusVal; return typeof v === "number" ? v : 1; }
 function tourCostMult(arch: string) { return archHas(arch,"tourCostDiscount") ? archVal(arch) : 1; }
 function showRevBonus(arch: string, managerPct: number) { return (archHas(arch,"midwestShowBonus") ? 1 : 1) * (1 + managerPct); }
-function labelMerchRoyalty(type: string) { return ({ major:0.12, boutique:0.22, americana:0.24, specialty:0.26, indie:0.30 } as Record<string, number>)[type] ?? 0.20; }
 function evergreenMult(arch: string) { return archHas(arch,"evergreenBoost") ? archVal(arch) : 1; }
 function featCostMult(arch: string) { return archHas(arch,"featureCostDisc") ? archVal(arch) : 1; }
 function applyArchQuality(arch: string, q: number) {
@@ -268,81 +265,7 @@ function addIdentityScore(s: GameState, identity: CareerIdentity, amount: number
   }
 }
 
-/* Extracted to gameSystems/albumCampaign.ts.
-function resolveAlbumCampaignWeekLegacy(s: GameState) {
-  const campaign = s.activeAlbumCampaign;
-  if (!campaign) return;
-  const release = s.catalog.find(item => item.id === campaign.releaseId);
-  if (!release) { s.activeAlbumCampaign = null; return; }
-  const action = campaign.pendingAction ?? "hold_steady";
-  let outcome = "Held steady and let the record breathe.";
-  const followUp = campaign.followUpTrackIndex === null ? null : release.tracks[campaign.followUpTrackIndex];
 
-  if (action === "follow_up_single" && followUp) {
-    const appeal = getTrackDevelopment(followUp).appealRating ?? release.appeal ?? 5;
-    const boost = 1.12 + appeal * 0.055;
-    release.weeklyStreams = Math.max(release.weeklyStreams, Math.floor(release.weeklyStreams * boost + appeal * 90));
-    const fans = Math.floor(180 + appeal * 95);
-    s.fans += fans;
-    addIdentityScore(s, "radio_favorite", appeal >= 7 ? 2 : 1);
-    outcome = `"${followUp.name}" became the follow-up single (+${fmt(fans)} fans).`;
-  } else if (action === "radio_push") {
-    const cost = 1000;
-    if (followUp && s.money >= cost) {
-      s.money -= cost;
-      const appeal = getTrackDevelopment(followUp).appealRating ?? release.appeal ?? 5;
-      const chance = clamp(0.28 + appeal * 0.045 + (s.currentCareerIdentity === "radio_favorite" ? 0.14 : 0) + (s.campaignRadioBoostWeeks > 0 ? s.campaignRadioBoost : 0), 0.15, 0.88);
-      if (Math.random() < chance) {
-        release.weeklyStreams = Math.floor(release.weeklyStreams * 1.6 + 500);
-        s.fame = clamp(s.fame + 4, 0, 100);
-        s.hype = clamp(s.hype + 10, 0, 100);
-        outcome = `Radio broke for "${followUp.name}" — streams and fame climbed.`;
-        addIdentityScore(s, "radio_favorite", 3);
-      } else {
-        release.weeklyStreams = Math.floor(release.weeklyStreams * 1.13);
-        outcome = `Radio push for "${followUp.name}" found some spins, but no breakthrough.`;
-        addIdentityScore(s, "radio_favorite", 1);
-      }
-    } else outcome = "Radio push could not be funded; the team held steady.";
-  } else if (action === "music_video") {
-    const cost = 1200;
-    if (followUp && !release.hasMusicVideo && s.money >= cost) {
-      s.money -= cost;
-      release.hasMusicVideo = true;
-      release.weeklyStreams = Math.floor(release.weeklyStreams * 1.35 + 250);
-      s.fame = clamp(s.fame + 3, 0, 100); s.rep = clamp(s.rep + 2, 0, 100);
-      s.hype = clamp(s.hype + 22, 0, 100); s.fans += 900;
-      addIdentityScore(s, "radio_favorite", 2);
-      outcome = `Music video for "${followUp.name}" landed (+900 fans).`;
-    } else outcome = "Video could not be completed; the team held steady.";
-  } else if (action === "live_appearance") {
-    if (s.energy >= 15) {
-      s.energy -= 15;
-      const fans = s.currentCareerIdentity === "crossover_act" ? 850 : 700;
-      s.fans += fans; s.hype = clamp(s.hype + 14, 0, 100);
-      s.campaignLiveBoost = Math.max(s.campaignLiveBoost, 0.10);
-      s.campaignLiveBoostWeeks = Math.max(s.campaignLiveBoostWeeks, 4);
-      addIdentityScore(s, "road_warrior", 2);
-      outcome = `Live appearance brought ${fmt(fans)} new fans and lifted tour demand.`;
-    } else outcome = "Too drained for a live appearance; the team held steady.";
-  } else if (action === "hold_steady") {
-    s.burnout = Math.max(0, (s.burnout ?? 0) - 3);
-  }
-
-  if (action !== "hold_steady" && !campaign.actionsUsed.includes(action)) campaign.actionsUsed.push(action);
-  campaign.actionHistory.push({ week:s.week, action, outcome });
-  campaign.pendingAction = null;
-  campaign.actionTakenWeek = null;
-  release.albumCampaign = { startedWeek:campaign.startWeek, followUpTrackIndex:campaign.followUpTrackIndex, actions:[...campaign.actionHistory] };
-  s.log.unshift({ week:s.week, msg:`Album campaign: ${outcome}`, type: action === "hold_steady" ? "neutral" : "great" });
-  if (s.week >= campaign.endWeek) {
-    release.albumCampaign.endedWeek = s.week;
-    s.log.unshift({ week:s.week, msg:`Album campaign complete: "${campaign.releaseTitle}" finished its four-week run with ${campaign.actionHistory.length} weekly moves.`, type:"great" });
-    s.activeAlbumCampaign = null;
-  }
-}
-
-*/
 const SONG_STAGE_NEXT: Record<SongStage, SongStage> = { writing: "recording", recording: "mixing", mixing: "complete", complete: "complete" };
 const SONG_DIRECTION_EFFECTS: Record<SongDirection, { quality: number; appeal: number; risky: boolean }> = {
   commercial: { quality: -0.15, appeal: 0.75, risky: false },
@@ -642,7 +565,7 @@ function tickArcs(s: GameState): { firedChoice: boolean } {
       if (e.hype)   s.hype  = clamp(s.hype + e.hype, 0, 100);
     }
     // Fire the choice modal once we hit the trigger week.
-    if (s.week >= inst.fireOnWeek && !s.pendingArcChoice && !s.pendingScenarioId) {
+    if (s.week >= inst.fireOnWeek && !s.pendingArcChoice) {
       s.pendingArcChoice = { arcId: inst.arcId, stepIndex: inst.currentStep };
       return { firedChoice: true };
     }
@@ -659,22 +582,32 @@ function arcEligible(arc: StoryArc, s: GameState): boolean {
   if (t.maxFame     !== undefined && s.fame          > t.maxFame)     return false;
   if (t.minReleases !== undefined && s.totalReleases < t.minReleases) return false;
   if (t.minRep      !== undefined && s.rep           < t.minRep)      return false;
+  if (t.minMoney    !== undefined && s.money         < t.minMoney)    return false;
+  if (t.minFans     !== undefined && s.fans          < t.minFans)     return false;
   if (t.minBurnout  !== undefined && (s.burnout ?? 0) < t.minBurnout) return false;
   if (t.minWeek     !== undefined && s.week          < t.minWeek)     return false;
   if (t.hasManager  !== undefined && t.hasManager !== !!s.currentManager) return false;
+  if (t.hasLabel    !== undefined && t.hasLabel !== !!s.currentLabel) return false;
   if (t.hasEvergreen) {
     if (!s.catalog.some(c => c.lifecycle === "Evergreen")) return false;
   }
   return true;
 }
 
-function maybeSpawnArc(s: GameState): void {
-  // Don't pile arcs on top of pending modals or active arcs.
-  if (s.pendingArcChoice || s.pendingScenarioId) return;
+function maybeSpawnStory(s: GameState): void {
+  // One story at a time, and never on top of another pending modal.
+  if (s.pendingArcChoice || s.pendingTourAftercare) return;
+  if (s.pendingFeatureRequests?.length) return;
   if (s.activeArcs?.some(a => a.currentStep >= 0)) return;
-  // Low base spawn chance (~5%/week); higher if a long while since last arc.
-  if (Math.random() > 0.06) return;
-  const eligible = STORY_ARCS.filter(a => arcEligible(a, s));
+  // Drop finished one-shot instances so activeArcs stays bounded over long runs.
+  s.activeArcs = (s.activeArcs ?? []).filter(a => a.currentStep >= 0 || !getStoryArc(a.arcId)?.repeatable);
+
+  // Multi-week arcs stay rare (~6%/week); one-shot stories fill the rest (~20%).
+  const roll = Math.random();
+  const pool = roll < 0.06 ? STORY_ARCS : roll < 0.26 ? SCENARIO_STORIES : null;
+  if (!pool) return;
+
+  const eligible = pool.filter(a => arcEligible(a, s));
   if (!eligible.length) return;
   const totalW = eligible.reduce((sum, a) => sum + a.weight, 0);
   let r = Math.random() * totalW;
@@ -690,7 +623,9 @@ function maybeSpawnArc(s: GameState): void {
   s.activeArcs = [...(s.activeArcs ?? []), inst];
   s.log.unshift({
     week: s.week,
-    msg: `New chapter: ${chosen.title} — ${chosen.subtitle.toLowerCase()}.`,
+    msg: chosen.repeatable
+      ? `A moment: ${chosen.title}.`
+      : `New chapter: ${chosen.title} — ${chosen.subtitle.toLowerCase()}.`,
     type: "neutral",
   });
 }
@@ -744,7 +679,7 @@ export function advanceCareerWeek(prev:GameState): GameState {
     s.campaignRadioBoostWeeks--;
     if (s.campaignRadioBoostWeeks === 0) s.campaignRadioBoost = 0;
   }
-  resolveAlbumCampaignWeekSystem(s, Math.random, addIdentityScore);
+  resolvePromotionWeekSystem(s, Math.random, addIdentityScore);
   for (const k of Object.keys(s.cooldowns)) if(s.cooldowns[k]>0) s.cooldowns[k]--;
   // Burnout slowly recovers each week — but only meaningfully when not actively
   // grinding (touring counters this in the show block below).
@@ -1314,77 +1249,20 @@ export function advanceCareerWeek(prev:GameState): GameState {
     s.tourMorale = Math.min(100, s.tourMorale + 5);
   }
 
-// Merch shop weekly sales. A signed label operates its own storefront; the artist
-// receives a small type-specific royalty while personal inventory waits intact.
-  if (!s.merchShop) s.merchShop = [];
-  if (s.totalMerchRevenue === undefined) s.totalMerchRevenue = 0;
+  // Signed artists receive a weekly cut from the label-run storefront. There is
+  // no player-managed shop: the label handles production, pricing, and sales.
   if (s.labelMerchRevenue === undefined) s.labelMerchRevenue = 0;
-  if (s.currentLabel) {
-    const sf = s.superfans ?? 0;
-    const casuals = Math.max(0, s.fans - sf);
-    const grossProfit = Math.floor(((casuals * 0.004) + (sf * 0.035) + (s.fame * 0.7) + (s.hype * 0.35)) * (1 + Math.min(0.35, s.catalog.length * 0.05)));
-    const royalty = Math.max(0, Math.floor(grossProfit * labelMerchRoyalty(s.currentLabel.type)));
-    if (royalty) {
-      s.money += royalty; s.totalEarned += royalty; s.labelMerchRevenue += royalty;
-      s.log.unshift({ week:s.week, msg:`${s.currentLabel.name} merch royalty: ${fmtMoney(royalty)} (${Math.round(labelMerchRoyalty(s.currentLabel.type) * 100)}%).`, type:"good" });
-    }
-  } else {
-  let merchProfitWeek = 0;
-  let merchUnitsWeek = 0;
-  for (const item of s.merchShop) {
-    if (!item.active) {
-      item.weeklySales.push(0);
-      if (item.weeklySales.length > 52) item.weeklySales.shift();
-      continue;
-    }
-    const tmpl = MERCH_TEMPLATES.find(t => t.type === item.type);
-    const pop = tmpl?.popularity ?? 1;
-    // Casuals buy modestly; superfans buy ~8× more (collectors, completists).
-    const sf = s.superfans ?? 0;
-    const casuals = Math.max(0, s.fans - sf);
-    const base = (casuals * 0.003) + (sf * 0.025) + (s.fame * 0.5) + (s.hype * 0.3);
-    let mult = pop * (0.7 + Math.random() * 0.6);
-    if (item.tiedToReleaseId) {
-      const rel = s.catalog.find(c => c.id === item.tiedToReleaseId);
-      if (rel) {
-        const weeksSince = s.week - rel.releasedWeek;
-        if (weeksSince <= 6) mult *= 1.6;
-        else if (weeksSince <= 16) mult *= 1.2;
-        mult *= 1 + Math.min(0.5, rel.weeklyStreams / 50000);
-      }
-    }
-    const merchAge = s.week - item.releasedWeek;
-    if (merchAge > 6) mult *= Math.max(0.45, 1 - (merchAge - 6) * 0.035);
-    const expected = tmpl?.basePrice ?? 20;
-    const priceMult = priceDemandMultiplier(item.price, expected);
-    const sold = Math.max(0, Math.floor(base * mult * priceMult));
-    item.weeklySales.push(sold);
-    if (item.weeklySales.length > 52) item.weeklySales.shift();
-    item.totalSold += sold;
-    const revenue = sold * (item.price - item.cost);
-    item.totalRevenue += revenue;
-    merchProfitWeek += revenue;
-    merchUnitsWeek += sold;
-    // Occasional fan review
-    if (sold > 0 && Math.random() < Math.min(0.45, 0.1 + sold / 80)) {
-      const r = Math.random();
-      const qualityScore = (item.price <= expected ? 0.25 : 0) + (s.rep / 200);
-      let mood: "great"|"good"|"mixed"|"bad";
-      if (r < 0.10 - qualityScore*0.15) mood = "bad";
-      else if (r < 0.32 - qualityScore*0.10) mood = "mixed";
-      else if (r < 0.70) mood = "good";
-      else mood = "great";
-      item.reviews.unshift(generateMerchReview(mood, s.week));
-      if (item.reviews.length > 30) item.reviews.length = 30;
-    }
-  }
-  if (merchProfitWeek !== 0) {
-    s.money += merchProfitWeek;
-    s.totalEarned += Math.max(0, merchProfitWeek);
-    s.totalMerchRevenue += merchProfitWeek;
-    if (merchUnitsWeek > 0 && Math.random() < 0.30) {
-      s.log.unshift({ week: s.week, msg: `Merch: ${fmt(merchUnitsWeek)} units sold · ${fmtMoney(merchProfitWeek)} profit`, type: merchProfitWeek > 0 ? "good" : "neutral" });
-    }
+  const merchRoyalty = weeklyLabelMerchRoyalty(s);
+  if (merchRoyalty > 0) {
+    const rate = labelMerchRoyalty(s.currentLabel!.type);
+    s.money += merchRoyalty;
+    s.totalEarned += merchRoyalty;
+    s.labelMerchRevenue += merchRoyalty;
+    s.log.unshift({
+      week: s.week,
+      msg: `${s.currentLabel!.name} merch royalty: ${fmtMoney(merchRoyalty)} (${Math.round(rate * 100)}%).`,
+      type: "good",
+    });
   }
 
   // Feature requests — established artists periodically reach out asking YOU to guest.
@@ -1405,7 +1283,6 @@ export function advanceCareerWeek(prev:GameState): GameState {
   if (
     !s.pendingFeatureRequests.length &&
     (s.cooldowns["feat_req"] ?? 0) <= 0 &&
-    !s.pendingScenarioId &&
     !s.pendingLabelOffers.length &&
     !s.pendingManagerOffers.length &&
     Math.random() < 0.15
@@ -1417,27 +1294,7 @@ export function advanceCareerWeek(prev:GameState): GameState {
     }
   }
 
-  // Random scenario event (interactive — pause for player choice)
-  if (!s.pendingScenarioId && !notifMsg && !s.pendingFeatureRequests.length && Math.random() < 0.20) {
-    const eligible = RANDOM_SCENARIOS.filter(sc => {
-      const t = sc.trigger;
-      if (!t) return true;
-      if (t.minFame     !== undefined && s.fame          < t.minFame)     return false;
-      if (t.maxFame     !== undefined && s.fame          > t.maxFame)     return false;
-      if (t.minReleases !== undefined && s.totalReleases < t.minReleases) return false;
-      if (t.minMoney    !== undefined && s.money         < t.minMoney)    return false;
-      if (t.minFans     !== undefined && s.fans          < t.minFans)     return false;
-      if (t.minRep      !== undefined && s.rep           < t.minRep)      return false;
-      if (t.hasLabel    !== undefined && t.hasLabel      !== !!s.currentLabel) return false;
-      return true;
-    });
-    if (eligible.length > 0) {
-      const tot = eligible.reduce((sum, sc) => sum + sc.weight, 0);
-      let r = Math.random() * tot;
-      const chosen = eligible.find(sc => { r -= sc.weight; return r <= 0; }) ?? eligible[0];
-      s.pendingScenarioId = chosen.id;
-    }
-  }
+  // Random one-shot stories now spawn through maybeSpawnStory with the arcs.
 
   // ── Sync Licensing Offers ──
   if (!s.pendingSyncOffers) s.pendingSyncOffers = [];
@@ -1519,15 +1376,15 @@ export function advanceCareerWeek(prev:GameState): GameState {
     s.log.unshift({ week:s.week, msg:"Street Hustle graduation: you have a real foundation now. Lodging pressure is gone; +4 Independent Spirit.", type:"great" });
     s.pendingEvent = { msg:"You built a real foundation. The Street Hustle survival arc is complete — lodging pressure is gone.", type:"great" };
   }
-  }
 
   // ── #4 Rivals + #5 Story Arcs (tick after all base sim updates) ──
   // Order matters: tick rivals first (may add log entries), then arcs (may
   // raise pendingArcChoice modal), then maybe spawn a new arc.
   tickRivals(s);
   refreshInboundOffers(s);
+  // Spawn first so a one-shot story can fire in the same week it appears.
+  maybeSpawnStory(s);
   tickArcs(s);
-  maybeSpawnArc(s);
 
   return s;
 }
@@ -1610,7 +1467,7 @@ export function useGameState() {
       pendingLabelSubmission: saved.pendingLabelSubmission ?? null,
       pendingLabelMoment: saved.pendingLabelMoment ?? null,
       pendingReissue: saved.pendingReissue ?? null,
-      activeAlbumCampaign: saved.activeAlbumCampaign ?? null,
+      activePromotion: saved.activePromotion ?? saved.activeAlbumCampaign ?? null,
       identityScores: { ...EMPTY_IDENTITY_SCORES, ...(saved.identityScores ?? {}) },
       currentCareerIdentity: saved.currentCareerIdentity ?? null,
       campaignLiveBoost: saved.campaignLiveBoost ?? 0,
@@ -1698,7 +1555,7 @@ export function useGameState() {
     pendingLabelSubmission: s.pendingLabelSubmission ?? null,
     pendingLabelMoment: s.pendingLabelMoment ?? null,
     pendingReissue: s.pendingReissue ?? null,
-    activeAlbumCampaign: s.activeAlbumCampaign ?? null,
+    activePromotion: s.activePromotion ?? s.activeAlbumCampaign ?? null,
     identityScores: { ...EMPTY_IDENTITY_SCORES, ...(s.identityScores ?? {}) },
     currentCareerIdentity: s.currentCareerIdentity ?? null,
     campaignLiveBoost: s.campaignLiveBoost ?? 0,
@@ -2227,8 +2084,8 @@ export function useGameState() {
   const doReleaseProject = useCallback((id:string, leadTrackIndex?:number, campaign?:CampaignAllocation, approvalOverride=false, releaseFormat?:ReleaseFormat)=>upd(s=>{
     const idx=s.unreleased.findIndex(p=>p.id===id); if(idx<0) return s;
     const p=s.unreleased[idx];
-    if (p.type === "Album" && s.activeAlbumCampaign) {
-      s.pendingEvent = { msg:`Finish the active campaign for "${s.activeAlbumCampaign.releaseTitle}" before launching another album.`, type:"bad" };
+    if (s.activePromotion?.pendingAction) {
+      s.pendingEvent = { msg:`Resolve this week's push for "${s.activePromotion.releaseTitle}" before launching a new release.`, type:"bad" };
       return s;
     }
     if (leadTrackIndex === undefined || !p.tracks[leadTrackIndex]) {
@@ -2393,13 +2250,13 @@ export function useGameState() {
     id:cid,title:p.title,type:p.type,genre:p.genre,quality:q,appeal:avgAppeal,leadTrackIndex,outcome,lifecycle,
     decayRate:lcP.decayRate,streamFloor:Math.floor(peakStr*lcP.floorPct),
     weeklyStreams:peakStr,peakStreams:peakStr,totalStreams:0,
-    releasedWeek:s.week,weeksActive:0,promoted:false,comebackCooldown:0,
+    releasedWeek:s.week,weeksActive:0,comebackCooldown:0,
+    promotion:{startedWeek:s.week,lastPushWeek:0,streak:0,totalPushes:0,actions:[]},
     tracks:p.tracks,hasMusicVideo:false,format,releasedEraId:era.id,reissuedEraIds:[],
     weeklyRevenueBreakdown:{physical:0,download:0,streaming:0}, lifetimeRevenueBreakdown:{physical:0,download:0,streaming:0},
     campaign: label ? {
       allocation: {...campaignAllocation}, deploymentPct, deployedBudget:deployedCampaign, approvalOverride,
     } : undefined,
-    albumCampaign: p.type === "Album" ? { startedWeek:s.week, followUpTrackIndex:null, actions:[] } : undefined,
     // Realistic streaming tracking (v2.0)
     streamStats: {
       totalStreams: 0,
@@ -2445,12 +2302,10 @@ export function useGameState() {
     if (p.tracks.some(track => track.featId)) addIdentityScore(s, "crossover_act", 2);
     if (!label || p.producerId === "self") addIdentityScore(s, "independent_spirit", 2);
     s.discography.push({id:cid,type:p.type,title:p.title,genre:p.genre,themeId:p.themeId,tracks:p.tracks,avgQuality:q,outcome,revenue,fansGained:fansG,fameDelta:famD,repDelta:repD+repFromCritic,releasedWeek:s.week,peakStreams:peakStr,criticHeadline:headline,lifecycle,hasMusicVideo:false,format,releasedEraId:era.id});
-    if (p.type === "Album") {
-      s.activeAlbumCampaign = { releaseId:cid, releaseTitle:p.title, startWeek:s.week, endWeek:s.week + 12,
-        followUpTrackIndex:null, actionsUsed:[], actionHistory:[], pendingAction:null, actionTakenWeek:null };
-      s.log.unshift({ week:s.week, msg:`Album campaign started for "${p.title}". Twelve weeks to build discovery, follow listener feedback, and give the record a second life.`, type:"great" });
-      queueLabelMoment(s, "campaign", p.title);
-    }
+    s.activePromotion = { releaseId:cid, releaseTitle:p.title, focusSinceWeek:s.week,
+      followUpTrackIndex:null, actionsUsed:[], actionHistory:[], pendingAction:null, actionTakenWeek:null };
+    s.log.unshift({ week:s.week, msg:`"${p.title}" is ready for a release push. Open Promote to plan the week.`, type:"good" });
+    if (p.type === "Album") queueLabelMoment(s, "campaign", p.title);
     if (label) {
       label.marketingSpendYTD += deployedCampaign;
       if (campaignAllocation.radio > 0 && deploymentPct > 0) {
@@ -2503,7 +2358,6 @@ export function useGameState() {
       fanReviews: genFanReviews(outcome),
     };
     s.weeklyExpenses=calculateWeeklyOverhead(s);
-    s.pendingPressing = { releaseId: cid, releaseTitle: p.title, releaseType: p.type };
     return s;
   }),[upd]);
 
@@ -2548,10 +2402,6 @@ export function useGameState() {
   // Grind
   const doGrind = useCallback((id:string)=>upd(s=>{
     const a=GRIND_ACTIONS.find(x=>x.id===id); if(!a) return s;
-    if (["radio", "sync", "festival"].includes(a.id) && !getCareerReadiness(s).canAccessIndustry) {
-      s.pendingEvent={msg:"Build a real local career first: 6 releases, 10 shows, and 2,500 fans unlock industry opportunities.",type:"bad"};
-      return s;
-    }
     if((s.cooldowns?.[a.id] ?? 0)>0){s.pendingEvent={msg:`${a.name} is on cooldown.`,type:"bad"};return s;}
     if(s.energy<a.e){s.pendingEvent={msg:"Not enough energy.",type:"bad"};return s;}
     if(a.mc&&s.money<a.mc){s.pendingEvent={msg:"Not enough money.",type:"bad"};return s;}
@@ -2569,10 +2419,6 @@ export function useGameState() {
     if(ef.money){const v=Math.floor(ef.money*roll(0.85,1.15));s.money+=v;msgs.push(`+${fmtMoney(v)}`);}
     if(ef.money_pct&&s.fans>0){const v=Math.floor(s.fans*ef.money_pct*roll(0.8,1.2));s.money+=v;msgs.push(`+${fmtMoney(v)}`);}
     if(ef.satReduce){s.marketSaturation=Math.max(0,(s.marketSaturation??0)-ef.satReduce);msgs.push(`sat-${ef.satReduce}`);}
-    if(ef.radio&&s.totalReleases>0&&Math.random()<Math.min(0.75,0.4+(s.campaignRadioBoostWeeks>0?s.campaignRadioBoost:0))){const rm2=archHas(s.archetype,"radioBonus")?archVal(s.archetype):1;const fG=Math.floor(roll(400,1200)*rm2);s.fans+=fG;s.fame=clamp(s.fame+Math.max(1,Math.floor(2*rm2)),0,100);s.rep=clamp(s.rep+2,0,100);msgs.push(`RADIO! +${fmt(fG)} fans`);s.pendingEvent={msg:`Radio spin! +${fmt(fG)} fans`,type:"great"};}
-    if(ef.playlist&&s.totalReleases>0&&Math.random()<0.35){s.hype=clamp(s.hype+18,0,100);s.fans+=Math.floor(roll(200,800));s.catalog.forEach(t=>{t.weeklyStreams=Math.min(t.peakStreams,Math.floor(t.weeklyStreams*1.3));});s.pendingEvent={msg:"Playlist secured! Streams boosted.",type:"great"};}
-    if(ef.sync_chance&&s.totalReleases>0){const prob=archHas(s.archetype,"syncRadioBoost")?0.38:0.25;if(Math.random()<prob){const m=Math.floor(roll(3000,15000));s.money+=m;s.fame=clamp(s.fame+2,0,100);msgs.push(`SYNC +${fmtMoney(m)}`);s.pendingEvent={msg:`Sync deal! +${fmtMoney(m)}`,type:"gold"};}}
-    if(ef.festival_chance&&s.totalReleases>0&&Math.random()<0.3){const fF=Math.floor(roll(500,2000));s.fans+=fF;s.fame=clamp(s.fame+3,0,100);s.rep=clamp(s.rep+2,0,100);msgs.push(`FEST! +${fmt(fF)}`);s.pendingEvent={msg:`Festival slot! +${fmt(fF)} fans`,type:"great"};}
     if(!s.pendingEvent)s.pendingEvent={msg:`${a.name}: ${msgs.slice(0,3).join(" · ")}`,type:"norm"};
     s.log.unshift({week:s.week,msg:`${a.name}: ${msgs.join(", ")}`,type:"good"});
     return s;
@@ -2630,56 +2476,14 @@ export function useGameState() {
     return s;
   }),[upd]);
 
-  // Streaming
-  const doPromoteTrack = useCallback((id:string)=>upd(s=>{
-    if(s.money<350){s.pendingEvent={msg:"Need $350 to promote.",type:"bad"};return s;}
-    const t=s.catalog.find(x=>x.id===id); if(!t) return s;
-    s.money-=350;
-    const pct={Normal:0.50,Hit:0.65,Evergreen:0.80}[t.lifecycle]??0.50;
-    t.weeklyStreams=Math.max(t.weeklyStreams,Math.floor(t.peakStreams*pct));
-    t.promoted=true;
-    // Promotion boosts Spotify/YouTube discovery algorithm placement
-    if (t.platformMix) {
-      t.platformMix.spotify = Math.min(0.65, (t.platformMix.spotify ?? 0.5) + 0.08);
-      t.platformMix.youtube = Math.min(0.15, (t.platformMix.youtube ?? 0.08) + 0.04);
-      // Normalize
-      const sum = Object.values(t.platformMix).reduce((a,b)=>a+b,0);
-      for (const k of Object.keys(t.platformMix)) t.platformMix[k] /= sum;
-    }
-    s.pendingEvent={msg:`"${t.title}" streams restored to ${Math.floor(pct*100)}% of peak. Spotify algorithm boost active.`,type:"great"};
+  // Release Push — one weekly promotion decision shared by every release path.
+  const doPromotionAction = useCallback((action:PromotionAction, trackIndex?:number)=>upd(s=>{
+    queuePromotionAction(s, action, trackIndex);
     return s;
   }),[upd]);
 
-  const doShootMusicVideo = useCallback((id:string)=>upd(s=>{
-    const existing = s.catalog.find(x=>x.id===id);
-    if (!existing) { s.pendingEvent={msg:"That release is no longer available.",type:"bad"}; return s; }
-    if (existing?.hasMusicVideo) { s.pendingEvent={msg:"This release already has a music video.",type:"bad"}; return s; }
-    if(s.money<1200){s.pendingEvent={msg:"Need $1,200 for music video.",type:"bad"};return s;}
-    s.money-=1200; s.fame=clamp(s.fame+3,0,100); s.rep=clamp(s.rep+2,0,100); s.hype=clamp(s.hype+22,0,100); s.fans+=900;
-    // Music videos deepen engagement — convert ~2% of casuals into superfans.
-    const sfPrior = s.superfans ?? 0;
-    const casualsAvail = Math.max(0, s.fans - sfPrior);
-    const sfBump = Math.min(casualsAvail, 50 + Math.floor(casualsAvail * 0.02));
-    if (sfBump > 0) s.superfans = sfPrior + sfBump;
-    const cat=s.catalog.find(x=>x.id===id); const disc=s.discography.find(x=>x.id===id);
-    if(cat){
-      cat.hasMusicVideo=true;
-      cat.weeklyStreams=Math.min(cat.peakStreams,Math.floor(cat.weeklyStreams*1.35));
-      // Music videos boost YouTube Music and Spotify (video integration)
-      if (cat.platformMix) {
-        cat.platformMix.youtube = Math.min(0.18, (cat.platformMix.youtube ?? 0.08) + 0.06);
-        cat.platformMix.spotify = Math.min(0.60, (cat.platformMix.spotify ?? 0.52) + 0.03);
-        const sum = Object.values(cat.platformMix).reduce((a,b)=>a+b,0);
-        for (const k of Object.keys(cat.platformMix)) cat.platformMix[k] /= sum;
-      }
-    }
-    if(disc)disc.hasMusicVideo=true;
-    s.pendingEvent={msg:"Music video done! YouTube Music + Spotify video boost active. Streams and hype up.",type:"great"};
-    return s;
-  }),[upd]);
-
-  const doAlbumCampaignAction = useCallback((action:AlbumCampaignAction, trackIndex?:number)=>upd(s=>{
-    queueAlbumCampaignAction(s, action, trackIndex);
+  const doFocusPromotion = useCallback((releaseId:string)=>upd(s=>{
+    focusPromotion(s, releaseId);
     return s;
   }),[upd]);
 
@@ -3036,36 +2840,6 @@ export function useGameState() {
     return s;
   }),[upd]);
 
-  const doResolveScenario = useCallback((scenarioId: string, choiceIdx: number, rollSuccess?: boolean) => upd(s => {
-    if (s.pendingScenarioId !== scenarioId) return s;
-    const scenario = RANDOM_SCENARIOS.find(sc => sc.id === scenarioId);
-    if (!scenario) return s;
-    const choice = scenario.choices[choiceIdx];
-    if (!choice) return s;
-    s.pendingScenarioId = null;
-    let effect: ScenarioEffect = { ...choice.effect };
-    let resultMsg = choice.result;
-    if (choice.roll) {
-      const win = rollSuccess !== undefined ? rollSuccess : Math.random() < choice.roll.chance;
-      if (win) { effect = { ...effect, ...choice.roll.onSuccess }; resultMsg = choice.roll.successMsg; }
-      else      { effect = { ...effect, ...choice.roll.onFail };   resultMsg = choice.roll.failMsg; }
-    }
-    if (effect.money)       s.money += effect.money;
-    if (effect.fans)        s.fans  = Math.max(0, s.fans + effect.fans);
-    if (effect.fame)        s.fame  = clamp(s.fame + effect.fame, 0, 100);
-    if (effect.rep)         s.rep   = clamp(s.rep  + effect.rep,  0, 100);
-    if (effect.energy)      s.energy = clamp((s.energy ?? 0) + effect.energy, 0, 100);
-    if (effect.hype)        s.hype  = clamp((s.hype ?? 0) + effect.hype, 0, 100);
-    if (effect.qualityBase) s.qualityBase = Math.max(20, s.qualityBase + effect.qualityBase);
-    if (effect.saturation)  s.marketSaturation = Math.min(100, Math.max(0, (s.marketSaturation ?? 0) + effect.saturation));
-    const netVal = (effect.money ?? 0) * 0.001 + (effect.fans ?? 0) * 0.01 + (effect.fame ?? 0) + (effect.rep ?? 0);
-    const logType = netVal > 5 ? "great" : netVal > 0 ? "good" : netVal < -3 ? "bad" : "neutral";
-    s.log.unshift({ week: s.week, msg: `${scenario.title}: ${resultMsg}`, type: logType as "good"|"bad"|"great"|"neutral" });
-    s.pendingEvent = { msg: resultMsg, type: logType };
-    return s;
-  }), [upd]);
-
-
   // ── Setlist Builder ──
   const doSetSetlist = useCallback((config: SetlistConfig) => upd(s => saveSetlist(s, config)), [upd]);
 
@@ -3160,16 +2934,16 @@ export function useGameState() {
     if (!choice) return s;
 
     // If the choice carries an inline roll (e.g. lawsuit verdict), resolve it
-    // now and swap in the rolled effect/result before applying anything.
-    let appliedEffect: ScenarioEffect = choice.effect ?? {};
+    // now and merge the rolled effect into the base effect before applying.
+    let appliedEffect: ScenarioEffect = { ...(choice.effect ?? {}) };
     let appliedResult: string = choice.result;
     if (choice.roll) {
       const success = Math.random() < choice.roll.chance;
-      appliedEffect = success ? choice.roll.onSuccess : choice.roll.onFail;
+      appliedEffect = { ...appliedEffect, ...(success ? choice.roll.onSuccess : choice.roll.onFail) };
       appliedResult = success ? choice.roll.successResult : choice.roll.failResult;
     }
 
-    // Apply immediate one-shot effect (mirrors doResolveScenario's mapping).
+    // Apply the immediate one-shot effect.
     const e = appliedEffect;
     if (e.money)       s.money += e.money;
     if (e.fans)        s.fans  = Math.max(0, s.fans + e.fans);
@@ -3180,29 +2954,36 @@ export function useGameState() {
     if (e.burnout)     s.burnout = clamp((s.burnout ?? 0) + e.burnout, 0, 100);
     if (e.qualityBase) s.qualityBase = Math.max(20, s.qualityBase + e.qualityBase);
     if (e.superfans)   s.superfans = Math.max(0, Math.min(s.fans, (s.superfans ?? 0) + e.superfans));
+    if (e.saturation)  s.marketSaturation = Math.min(100, Math.max(0, (s.marketSaturation ?? 0) + e.saturation));
 
     // ArcChoice has no id field — record by index for the run history.
     inst.choicePath.push(`${inst.currentStep}:${choiceIdx}`);
     s.pendingArcChoice = null;
 
+    // One-shot stories color the log by how the night actually went.
+    const netVal = (e.money ?? 0) * 0.001 + (e.fans ?? 0) * 0.01 + (e.fame ?? 0) + (e.rep ?? 0);
+    const storyType: "good"|"bad"|"great"|"neutral" = !arc.repeatable
+      ? "neutral"
+      : netVal > 5 ? "great" : netVal > 0 ? "good" : netVal < -3 ? "bad" : "neutral";
+
     // Advance the arc — either next step (with delay) or finish.
     if (choice.nextStep === -1 || choice.nextStep === undefined) {
       inst.currentStep = -1;
-      s.completedArcs = [...(s.completedArcs ?? []), arcId];
-      s.log.unshift({ week:s.week, msg:`Chapter closed: ${arc.title}. ${appliedResult}`, type:"neutral" });
+      if (!arc.repeatable) s.completedArcs = [...(s.completedArcs ?? []), arcId];
+      s.log.unshift({ week:s.week, msg: arc.repeatable ? `${arc.title}: ${appliedResult}` : `Chapter closed: ${arc.title}. ${appliedResult}`, type: storyType });
     } else {
       const nextIdx = choice.nextStep;
       const nextStep = arc.steps[nextIdx];
       if (!nextStep) {
         inst.currentStep = -1;
-        s.completedArcs = [...(s.completedArcs ?? []), arcId];
+        if (!arc.repeatable) s.completedArcs = [...(s.completedArcs ?? []), arcId];
       } else {
         inst.currentStep = nextIdx;
         inst.fireOnWeek = s.week + (nextStep.delay ?? 1);
         s.log.unshift({ week:s.week, msg:`${arc.title}: ${appliedResult}`, type:"neutral" });
       }
     }
-    s.pendingEvent = { msg: appliedResult, type: "neutral" };
+    s.pendingEvent = { msg: appliedResult, type: storyType };
     return s;
   }),[upd]);
 
@@ -3213,77 +2994,6 @@ export function useGameState() {
     s.pendingEvent={msg:`Label signed! ${fmtMoney(adv)} advance.`,type:"gold"};
     return s;
   }),[upd]);
-
-  // Merch shop
-  const doAddMerchItem = useCallback((
-    type: MerchType, tiedReleaseId: string | null, name: string, price: number,
-    opts?: { variantName?: string; variantColor?: string; editionLabel?: string; bonusCost?: number; suppressEvent?: boolean }
-  ) => upd(s => {
-    if (s.currentLabel) { s.pendingEvent={msg:`${s.currentLabel.name} manages merchandise while this contract is active.`,type:"neutral"}; return s; }
-    const tmpl = MERCH_TEMPLATES.find(t => t.type === type);
-    if (!tmpl) return s;
-    if (!isValidMerchPrice(price)) {
-      s.pendingEvent = { msg: "Enter a positive whole-dollar selling price.", type: "bad" };
-      return s;
-    }
-    if (tmpl.needsRelease && !tiedReleaseId) {
-      s.pendingEvent = { msg: `${type} requires an album to tie to.`, type: "bad" };
-      return s;
-    }
-    const unitCost = tmpl.baseCost + (opts?.bonusCost ?? 0);
-    const setup = getMerchSetupCost(unitCost);
-    if (s.money < setup) {
-      s.pendingEvent = { msg: `Need ${fmtMoney(setup)} to set up the ${type} run.`, type: "bad" };
-      return s;
-    }
-    const tied = tiedReleaseId ? s.catalog.find(c => c.id === tiedReleaseId) : null;
-    const editionTag = opts?.editionLabel && opts.editionLabel !== "Standard" ? ` — ${opts.editionLabel}` : "";
-    const variantTag = opts?.variantName && opts.variantName !== "Standard Black" && opts.variantName !== "Standard Jewel Case" && opts.variantName !== "Black Shell" ? ` (${opts.variantName})` : "";
-    const baseName = name.trim() || tmpl.defaultName(tied?.title ?? null, s.artistName);
-    const item: MerchItem = {
-      id: createGameEntityId(s, "merch"),
-      type, name: baseName + variantTag + editionTag,
-      emoji: tmpl.emoji,
-      tiedToReleaseId: tiedReleaseId,
-      tiedToReleaseTitle: tied?.title ?? null,
-      price,
-      cost: unitCost,
-      releasedWeek: s.week,
-      weeklySales: [],
-      totalSold: 0,
-      totalRevenue: 0,
-      reviews: [],
-      active: true,
-      variantName: opts?.variantName,
-      variantColor: opts?.variantColor,
-      editionLabel: opts?.editionLabel && opts.editionLabel !== "Standard" ? opts.editionLabel : undefined,
-    };
-    s.money -= setup;
-    if (!s.merchShop) s.merchShop = [];
-    s.merchShop.unshift(item);
-    s.log.unshift({ week: s.week, msg: `New merch listed: ${item.name} (${fmtMoney(setup)} setup)`, type: "neutral" });
-    if (!opts?.suppressEvent) {
-      s.pendingEvent = { msg: `${item.name} is live in the shop.`, type: "good" };
-    }
-    return s;
-  }), [upd]);
-
-  const doDismissPressing = useCallback(() => upd(s => { s.pendingPressing = null; return s; }), [upd]);
-
-  const doQuickPress = useCallback((releaseId: string, selections: QuickPressSelection[]) =>
-    upd(s => quickPressMerch(s, releaseId, selections)), [upd]);
-  const doToggleMerchItem = useCallback((id: string) => upd(s => {
-    if (s.currentLabel) { s.pendingEvent={msg:`${s.currentLabel.name} manages merchandise while this contract is active.`,type:"neutral"}; return s; }
-    const it = s.merchShop?.find(m => m.id === id);
-    if (it) it.active = !it.active;
-    return s;
-  }), [upd]);
-
-  const doRemoveMerchItem = useCallback((id: string) => upd(s => {
-    if (s.currentLabel) { s.pendingEvent={msg:`${s.currentLabel.name} manages merchandise while this contract is active.`,type:"neutral"}; return s; }
-    s.merchShop = (s.merchShop ?? []).filter(m => m.id !== id);
-    return s;
-  }), [upd]);
 
   const doTakeStudioBreak = useCallback(()=>upd(s=>{
     if (!s.project || s.project.weeksLeft === 0) return s;
@@ -3339,19 +3049,17 @@ export function useGameState() {
 
   return {
     state, hasSave, saveIssue, restoreBackup, dismissSaveIssue, advance:doAdvance, doDismissEvent, doResolveTourAftercare, dismissModal, dismissNewspaper, openArchivedNewspaper, doResolveNewspaperResponse,
-    doCloseReleasePresentation, doResolveScenario,
+    doCloseReleasePresentation,
     goToMenu, goToSetup, beginNewCareer, loadGame, clearSave, startNewGame,
     doStartProject, doUpdateProject, doAddTrack, doRemoveTrack, doConfigureTrackStage,
     doFinishProject, doReleaseProject, doSubmitLabelRelease, doReviseLabelSubmission, doDeleteUnreleased, doReissueRelease, doScrubProject,
     doGrind, doStreetCircuit, doSetStreetLodging, doToggleTourCity, doSetVenueTier, doSetTicketMult, doStartTour,
-    doPromoteTrack, doShootMusicVideo, doAlbumCampaignAction,
+    doPromotionAction, doFocusPromotion,
     doTakeLoan, doPayOffLoan, doSignBrandDeal, doSignLabel, doSwitchGenre,
     doAcceptLabelOffer, doDismissLabelOffers, doAcceptManagerOffer, doDismissManagerOffers,
     doResolveLabelMoment,
     doAcceptFeatureRequest, doDismissFeatureRequests,
     doDropLabel, doDropManager,
-    doAddMerchItem, doToggleMerchItem, doRemoveMerchItem,
-    doDismissPressing, doQuickPress,
     doTakeVacation, doResolveArcChoice, doAbortTour,
     doAutoGenerateTracks,
     doTakeStudioBreak, doPushThrough, doCancelStudioChoice,

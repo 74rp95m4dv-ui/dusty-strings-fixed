@@ -3017,6 +3017,23 @@ hr {
 .campaign-move em { max-width: 40%; color: var(--sage); font-family: var(--mono); font-size: 8px; font-style: normal; line-height: 1.25; text-align: right; }
 .campaign-move:disabled em { color: var(--muted2); }
 
+/* Release Push */
+.promotion-release-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 10px; }
+.promotion-release { flex: 0 0 auto; display: grid; gap: 2px; min-width: 132px; padding: 9px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.promotion-release:hover { border-color: var(--lime); }
+.promotion-release.active { border-color: var(--lime); background: rgba(112, 152, 114, .10); }
+.promotion-release__title { overflow: hidden; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.promotion-release__meta { color: var(--muted2); font-size: 9px; }
+.promotion-release__heat { margin-top: 3px; color: var(--muted2); font-family: var(--mono); font-size: 8px; letter-spacing: .06em; text-transform: uppercase; }
+.promotion-release__heat.warm { color: var(--amber); }
+.promotion-panel { padding: 12px; }
+.promotion-momentum { display: grid; gap: 5px; }
+.promotion-momentum__row { display: flex; align-items: center; justify-content: space-between; color: var(--muted2); font-size: 10px; }
+.promotion-momentum__row strong { color: var(--text); font-family: var(--mono); font-size: 10px; }
+.promotion-momentum small { color: var(--muted2); font-size: 9px; }
+.promotion-drawer-foot { display: grid; gap: 8px; margin-top: 14px; }
+.promotion-drawer-foot .tip-text { margin: 0; }
+
 .lead-single-picker { max-width: 480px; }
 .lead-single-picker .tip-text { margin: -4px 0 12px; line-height: 1.45; }
 .lead-single-list { display: grid; gap: 6px; margin-bottom: 12px; }

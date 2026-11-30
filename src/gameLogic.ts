@@ -759,6 +759,25 @@ export function getLabel(id: string): Label | undefined {
 }
 export function getManager(id: string): Manager | undefined { return MANAGERS.find(m => m.id === id); }
 
+// A signed label runs the storefront; the artist receives a type-based royalty.
+export const LABEL_MERCH_ROYALTY_RATES: Record<string, number> = {
+  major: 0.12, boutique: 0.22, americana: 0.24, specialty: 0.26, indie: 0.30,
+};
+export function labelMerchRoyalty(labelType: string): number {
+  return LABEL_MERCH_ROYALTY_RATES[labelType] ?? 0.20;
+}
+/** The artist's cut of last week's label-run merch, before it is paid out. */
+export function weeklyLabelMerchRoyalty(s: GameState): number {
+  if (!s.currentLabel) return 0;
+  const sf = s.superfans ?? 0;
+  const casuals = Math.max(0, s.fans - sf);
+  const grossProfit = Math.floor(
+    ((casuals * 0.004) + (sf * 0.035) + (s.fame * 0.7) + (s.hype * 0.35)) *
+    (1 + Math.min(0.35, s.catalog.length * 0.05)),
+  );
+  return Math.max(0, Math.floor(grossProfit * labelMerchRoyalty(s.currentLabel.type)));
+}
+
 export function getRiskLabel(risk: DealRisk): { text: string; color: string; icon: string } {
   switch (risk) {
     case "low":    return { text: "Artist-Friendly", color: "var(--sage)", icon: "🟢" };
@@ -1208,24 +1227,46 @@ export interface CampaignAllocation {
 }
 
 export type CareerIdentity = "critic_darling" | "radio_favorite" | "road_warrior" | "independent_spirit" | "crossover_act";
-export type AlbumCampaignAction = "follow_up_single" | "radio_push" | "music_video" | "live_appearance" | "acoustic_session" | "hold_steady";
 
-export interface AlbumCampaignHistory {
+/** Every promotion path now funnels through one weekly release push. */
+export type PromotionAction =
+  | "playlist_pitch"
+  | "radio_push"
+  | "music_video"
+  | "live_appearance"
+  | "press_push"
+  | "acoustic_session"
+  | "follow_up_single"
+  | "catalog_revival"
+  | "hold_steady";
+
+export interface PromotionHistory {
   week: number;
-  action: AlbumCampaignAction;
+  action: PromotionAction;
   outcome: string;
 }
 
-export interface ActiveAlbumCampaign {
+export interface ActivePromotion {
   releaseId: string;
   releaseTitle: string;
-  startWeek: number;
-  endWeek: number;
+  /** Week the player focused this release. Phase is driven by the release date. */
+  focusSinceWeek: number;
   followUpTrackIndex: number | null;
-  actionsUsed: AlbumCampaignAction[];
-  actionHistory: AlbumCampaignHistory[];
-  pendingAction: AlbumCampaignAction | null;
+  actionsUsed: PromotionAction[];
+  actionHistory: PromotionHistory[];
+  pendingAction: PromotionAction | null;
   actionTakenWeek: number | null;
+}
+
+/** Durable per-release promotion record, so focus switching keeps history and heat. */
+export interface ReleasePromotionRecord {
+  startedWeek: number;
+  lastPushWeek: number;
+  streak: number;
+  totalPushes: number;
+  lastRevivalWeek?: number;
+  followUpTrackIndex?: number | null;
+  actions: PromotionHistory[];
 }
 
 export const CAREER_IDENTITIES: Record<CareerIdentity, { title: string; perk: string }> = {
@@ -2374,19 +2415,54 @@ export const GRIND_ACTIONS: GrindAction[] = [
   {id:"practice",  name:"Woodshed Session",             desc:"Hours alone with your instrument. Pure craft improvement.",                     e:20, cd:1, eff:{rep:1.5,hype:3},                  req:{}},
   {id:"open_mic",  name:"Play an Open Mic",             desc:"Small live performance. Rep and local fans the honest way.",                    e:25, cd:2, eff:{fans:90,rep:2,fame:0.5},          req:{}},
   {id:"collab",    name:"Sit in with a Band",           desc:"Guest with a local act. Networking and rep.",                                   e:30, cd:3, eff:{rep:3,fans:130},                   req:{}},
-  {id:"blog",      name:"Music Blog Interview",         desc:"A roots music blog writes you up. Modest fame and rep gain.",                   e:10, cd:4, eff:{fame:2,rep:5,fans:350},            req:{fame:5}},
-  {id:"playlist",  name:"Submit to Playlists",          desc:"Pitch your music to country and blues curators.",                               e:10, cd:3, eff:{hype:9,playlist:true},             req:{releases:1}},
-  {id:"music_vid", name:"Record a Music Video",         desc:"Costs money but gets you seen. Hype and fame return.",                          e:30, cd:4, mc:2000, eff:{fame:6,rep:4,hype:22,fans:900}, req:{money:2000,releases:1}},
-  {id:"radio",     name:"Pitch to Country/Blues Radio", desc:"Get airplay. Big rep if they pick it up.",                                      e:15, cd:5, eff:{fame:7,rep:6,fans:700,radio:true},req:{fame:12,releases:1}},
-  {id:"podcast",   name:"Roots Music Podcast",          desc:"Americana and blues podcasts. Great credibility.",                              e:10, cd:4, eff:{fame:4,rep:7,fans:450},            req:{fame:8}},
-  {id:"livestream",name:"Live Stream a Session",        desc:"Online performance. Fan engagement and discovery.",                             e:20, cd:2, eff:{fans:280,fame:2,hype:12},          req:{fans:200}},
-  {id:"magazine",  name:"Roots Magazine Feature",       desc:"American Songwriter, No Depression, etc. Real credibility.",                    e:20, cd:8, eff:{fame:11,rep:13,fans:2200},         req:{fame:25,rep:20}},
-  {id:"tv",        name:"Late Night TV Performance",    desc:"National exposure. Major fame spike.",                                           e:15, cd:10,eff:{fame:16,rep:9,fans:5500},          req:{fame:40}},
-  {id:"merch",     name:"Merch Table Drop",             desc:"Sell vinyl, tees, and hats to your fans.",                                      e:10, cd:6, eff:{money_pct:0.08},                   req:{fans:500}},
-  {id:"sync",      name:"Pitch for Sync License",       desc:"Get your song in a film, TV show, or ad.",                                      e:15, cd:8, eff:{sync_chance:true},                 req:{releases:1,rep:15}},
-  {id:"festival",  name:"Apply to a Festival",          desc:"Submit to regional music festivals. Big exposure if accepted.",                  e:20, cd:6, eff:{festival_chance:true},             req:{fame:15,releases:1}},
-  {id:"lay_low",   name:"Lay Low — Let It Breathe",    desc:"Step back from releasing. Give the market time to miss you. Drops saturation fast.", e:10, cd:3, eff:{satReduce:22},                req:{}},
 ];
+
+/** Promotion verbs moved into the weekly Release Push. */
+export type PromotionPhase = "discovery" | "momentum" | "secondLife";
+
+export interface PromotionMove {
+  action: PromotionAction;
+  title: string;
+  detail: string;
+  phases: PromotionPhase[];
+}
+
+export const PROMOTION_MOVES: PromotionMove[] = [
+  { action: "playlist_pitch",  title: "Playlist pitch",   detail: "8 energy · Pitch curators",              phases: ["discovery", "momentum"] },
+  { action: "radio_push",      title: "Radio push",       detail: "$1,000 · Chase airplay",                 phases: ["discovery", "momentum"] },
+  { action: "music_video",     title: "Music video",      detail: "$1,200 · One visual per release",        phases: ["discovery", "momentum"] },
+  { action: "live_appearance", title: "Live appearance",  detail: "15 energy · Convert attention",          phases: ["discovery", "momentum"] },
+  { action: "press_push",      title: "Press push",       detail: "10 energy · Work the press",             phases: ["discovery", "momentum"] },
+  { action: "acoustic_session",title: "Acoustic session", detail: "$400 + 10 energy · Second life",         phases: ["momentum", "secondLife"] },
+  { action: "follow_up_single",title: "Follow-up single", detail: "Free · Albums only",                     phases: ["discovery", "momentum"] },
+  { action: "catalog_revival", title: "Catalog revival",  detail: "$350 · Restore streams",                 phases: ["secondLife"] },
+  { action: "hold_steady",     title: "Hold steady",      detail: "Free · Recover and reset",               phases: ["discovery", "momentum", "secondLife"] },
+];
+
+/** How long a release stays in discovery, then momentum, before its second life. */
+export const PROMOTION_WINDOWS: Record<ReleaseType, { momentum: number; secondLife: number }> = {
+  Single: { momentum: 3, secondLife: 8 },
+  EP: { momentum: 4, secondLife: 10 },
+  Album: { momentum: 4, secondLife: 12 },
+  "Live Album": { momentum: 2, secondLife: 6 },
+};
+
+export function getPromotionPhaseFor(release: Pick<CatalogEntry, "type" | "releasedWeek">, week: number): PromotionPhase {
+  const age = Math.max(0, week - release.releasedWeek);
+  const window = PROMOTION_WINDOWS[release.type] ?? PROMOTION_WINDOWS.Single;
+  return age < window.momentum ? "discovery" : age < window.secondLife ? "momentum" : "secondLife";
+}
+
+export function getReleasePromotionMomentum(week: number, release: Pick<CatalogEntry, "promotion">) {
+  const record = release.promotion;
+  const streak = record?.streak ?? 0;
+  const active = (record?.lastPushWeek ?? 0) >= week - 1;
+  return {
+    streak: active ? streak : 0,
+    heat: active ? Math.min(100, streak * 20) : 0,
+    multiplier: active ? 1 + Math.min(0.25, streak * 0.05) : 1,
+  };
+}
 
 // ═══════════════════════════════════════════════════════════════
 // DYNAMIC ACTIVITY POOL — Rotates based on game state (#1 Improvement)
@@ -3235,191 +3311,6 @@ export const RANDOM_SCENARIOS: RandomEventScenario[] = [
   },
 ];
 
-// ── MERCH SHOP ─────────────────────────────────────────────
-export type MerchType = "T-Shirt"|"Hoodie"|"Hat"|"Tote Bag"|"Poster"|"Vinyl"|"CD"|"Cassette"|"Sticker Pack"|"Coffee Mug"|"Bandana";
-export interface MerchReview { week: number; handle: string; text: string; stars: number; }
-export interface MerchItem {
-  id: string;
-  type: MerchType;
-  name: string;
-  emoji: string;
-  tiedToReleaseId: string | null;
-  tiedToReleaseTitle: string | null;
-  price: number;
-  cost: number;
-  releasedWeek: number;
-  weeklySales: number[];
-  totalSold: number;
-  totalRevenue: number;
-  reviews: MerchReview[];
-  active: boolean;
-  // pressings (physical formats only)
-  variantName?: string;     // e.g. "Translucent Blue", "Picture Disc"
-  variantColor?: string;    // CSS color for the swatch
-  editionLabel?: string;    // e.g. "Limited Edition", "Deluxe Box Set"
-}
-
-export interface PressingVariant {
-  name: string;
-  color: string;
-  priceMod: number;
-  costMod: number;
-  popularityMod: number;
-  rarityCopy?: string;
-}
-export const VINYL_VARIANTS: PressingVariant[] = [
-  { name:"Standard Black",     color:"#1a1a1a", priceMod:0,  costMod:0, popularityMod:1.00 },
-  { name:"Translucent Blue",   color:"#3a6fa6", priceMod:5,  costMod:2, popularityMod:0.75, rarityCopy:"limited color pressing" },
-  { name:"Forest Green",       color:"#3d6b3a", priceMod:5,  costMod:2, popularityMod:0.75, rarityCopy:"limited color pressing" },
-  { name:"Sunburst Splatter",  color:"#d4952a", priceMod:8,  costMod:3, popularityMod:0.55, rarityCopy:"hand-poured splatter, /500" },
-  { name:"Cherry Red",         color:"#a83232", priceMod:6,  costMod:2, popularityMod:0.70, rarityCopy:"limited color pressing" },
-  { name:"Picture Disc",       color:"#c0a060", priceMod:12, costMod:5, popularityMod:0.45, rarityCopy:"art printed on the disc, /300" },
-  { name:"Gold Foil Edition",  color:"#d4a820", priceMod:15, costMod:5, popularityMod:0.30, rarityCopy:"signed sleeve, /100" },
-];
-export const CD_VARIANTS: PressingVariant[] = [
-  { name:"Standard Jewel Case", color:"#bfbfbf", priceMod:0, costMod:0, popularityMod:1.00 },
-  { name:"Digipak",             color:"#7a8d5c", priceMod:3, costMod:1, popularityMod:0.80, rarityCopy:"recycled card sleeve" },
-  { name:"Hand-Numbered",       color:"#d4a820", priceMod:6, costMod:1, popularityMod:0.55, rarityCopy:"signed & numbered" },
-];
-export const CASSETTE_VARIANTS: PressingVariant[] = [
-  { name:"Black Shell",        color:"#1a1a1a", priceMod:0, costMod:0, popularityMod:1.00 },
-  { name:"Translucent Amber",  color:"#d4952a", priceMod:2, costMod:1, popularityMod:0.80, rarityCopy:"see-through shell" },
-  { name:"Glow-in-the-Dark",   color:"#b8e0a0", priceMod:4, costMod:2, popularityMod:0.55, rarityCopy:"genuinely glows" },
-];
-
-export interface MerchEdition {
-  name: string;
-  priceMod: number;
-  costMod: number;
-  popularityMod: number;
-  blurb: string;
-}
-export const MERCH_EDITIONS: MerchEdition[] = [
-  { name:"Standard",        priceMod:0,  costMod:0,  popularityMod:1.00, blurb:"The everyday pressing." },
-  { name:"Limited Edition", priceMod:8,  costMod:2,  popularityMod:0.60, blurb:"Numbered run with alt cover art." },
-  { name:"Deluxe Box Set",  priceMod:30, costMod:11, popularityMod:0.30, blurb:"Bonus tracks, lyric booklet, etched B-side." },
-];
-
-export function getPressingVariants(type: MerchType): PressingVariant[] {
-  if (type === "Vinyl")    return VINYL_VARIANTS;
-  if (type === "CD")       return CD_VARIANTS;
-  if (type === "Cassette") return CASSETTE_VARIANTS;
-  return [];
-}
-export function isPhysicalFormat(type: MerchType): boolean {
-  return type === "Vinyl" || type === "CD" || type === "Cassette";
-}
-
-// Price elasticity: cheaper = more buyers, pricier = fewer.
-// Ratio r = price / expectedBasePrice.
-//   r = 0.5 → ~1.40 (40% more buyers)
-//   r = 0.7 → ~1.24
-//   r = 1.0 → 1.00
-//   r = 1.3 → ~0.69
-//   r = 1.6 → ~0.49
-//   r = 2.0 → ~0.33
-//   r = 3.0 → ~0.17 (floor)
-export function priceDemandMultiplier(price: number, basePrice: number): number {
-  if (basePrice <= 0) return 1;
-  const r = price / basePrice;
-  if (r <= 1) return 1 + (1 - r) * 0.8;
-  return Math.max(0.15, Math.pow(r, -1.6));
-}
-export function priceDemandLabel(mult: number): { text: string; color: string } {
-  if (mult >= 1.30) return { text: "bargain — flying off the shelf",  color: "var(--sage)" };
-  if (mult >= 1.10) return { text: "cheap — extra buyers",             color: "var(--sage)" };
-  if (mult >= 0.92) return { text: "fair price",                       color: "var(--ink)"  };
-  if (mult >= 0.65) return { text: "premium — slower sales",           color: "var(--amber)" };
-  if (mult >= 0.40) return { text: "pricey — only superfans",          color: "var(--rust)" };
-  return { text: "absurd — almost nobody bites", color: "var(--rust)" };
-}
-export interface MerchTemplate {
-  type: MerchType;
-  emoji: string;
-  basePrice: number;
-  baseCost: number;
-  popularity: number;
-  needsRelease: boolean;
-  blurb: string;
-  defaultName: (release: string | null, artist: string) => string;
-}
-export const MERCH_TEMPLATES: MerchTemplate[] = [
-  { type:"T-Shirt",      emoji:"👕", basePrice:25, baseCost:7,  popularity:1.00, needsRelease:false, blurb:"Heavyweight cotton tee. The bread and butter of any merch table.",
-    defaultName: (r, a) => r ? `${r} Tour Tee` : `${a} Logo Tee` },
-  { type:"Hoodie",       emoji:"🧥", basePrice:48, baseCost:18, popularity:0.55, needsRelease:false, blurb:"Pricier, lower volume — but a bigger ticket and a fan favorite in winter.",
-    defaultName: (r, a) => r ? `${r} Hoodie` : `${a} Heavyweight Hoodie` },
-  { type:"Hat",          emoji:"🧢", basePrice:28, baseCost:9,  popularity:0.85, needsRelease:false, blurb:"Trucker cap with embroidered patch. Sells fast at outdoor shows.",
-    defaultName: (_, a) => `${a} Trucker Cap` },
-  { type:"Tote Bag",     emoji:"👜", basePrice:20, baseCost:5,  popularity:0.45, needsRelease:false, blurb:"Canvas tote with a screen-printed logo. Niche but loyal buyers.",
-    defaultName: (r, a) => r ? `${r} Tote` : `${a} Canvas Tote` },
-  { type:"Poster",       emoji:"🖼️", basePrice:15, baseCost:3,  popularity:0.65, needsRelease:false, blurb:"Letterpress show poster. Cheap to print, easy to sign.",
-    defaultName: (r, a) => r ? `${r} Show Poster` : `${a} Tour Poster` },
-  { type:"Vinyl",        emoji:"💿", basePrice:30, baseCost:9,  popularity:0.70, needsRelease:true,  blurb:"Pressed 12\" LP. Choose a color and edition. Collectors love it.",
-    defaultName: (r) => `${r ?? "Album"} (LP)` },
-  { type:"CD",           emoji:"📀", basePrice:14, baseCost:3,  popularity:0.55, needsRelease:true,  blurb:"Compact disc. Cheap to press, easy to sign at the merch table.",
-    defaultName: (r) => `${r ?? "Album"} (CD)` },
-  { type:"Cassette",     emoji:"📼", basePrice:12, baseCost:3,  popularity:0.45, needsRelease:true,  blurb:"Cassette tape. Niche but devoted — the indie collector special.",
-    defaultName: (r) => `${r ?? "Album"} (Tape)` },
-  { type:"Sticker Pack", emoji:"🏷️", basePrice:8,  baseCost:1,  popularity:0.95, needsRelease:false, blurb:"5 vinyl stickers. Tiny margin, big volume.",
-    defaultName: (_, a) => `${a} Sticker Pack` },
-  { type:"Coffee Mug",   emoji:"☕", basePrice:18, baseCost:5,  popularity:0.40, needsRelease:false, blurb:"Ceramic diner-style mug. A slow seller, but charming.",
-    defaultName: (_, a) => `${a} Diner Mug` },
-  { type:"Bandana",      emoji:"🪢", basePrice:16, baseCost:4,  popularity:0.50, needsRelease:false, blurb:"Cotton paisley bandana. A signature road-life item.",
-    defaultName: (_, a) => `${a} Bandana` },
-];
-
-const MERCH_REVIEW_POOL: Record<"great"|"good"|"mixed"|"bad", string[]> = {
-  great: [
-    "Quality is unreal — soft, heavy, made to last. Worth every dollar.",
-    "Already wear it twice a week. Three compliments at the bar last night.",
-    "Wife stole it. Ordering another. Thank you for caring about the print.",
-    "Shipping was fast and the packaging felt like a gift. Real artist behavior.",
-    "The fit is exactly right. No skimping on the cotton. Bless.",
-    "Bought it at the show, wear it everywhere. Strangers ask who you are.",
-    "First piece of artist merch I haven't been embarrassed to wear in public.",
-    "Print is dead-on. Colors are right. Built to last a decade.",
-    "This is the merch I'll still own in twenty years.",
-  ],
-  good: [
-    "Solid. Fits true to size. Good print quality.",
-    "Pleased with it. Took two weeks to ship but worth the wait.",
-    "Good cotton, good cut. Nothing flashy, just done right.",
-    "Looks just like the photo. Happy with the purchase.",
-    "Wore it to the show, the artist signed it. Great memory.",
-    "Comfortable. Print hasn't faded after a few washes.",
-    "Honest product. Honest price. Hard to ask for more.",
-  ],
-  mixed: [
-    "Runs small. Order a size up.",
-    "Print is nice but the fabric is thinner than I expected.",
-    "Took six weeks to arrive. Quality made up for it. Mostly.",
-    "Color is slightly off from the website photo. Still good.",
-    "Decent, but a little steep for what it is. Love the artist though.",
-    "Not bad, not great. Would buy a tee but maybe not this one.",
-  ],
-  bad: [
-    "Cracked in the wash after two cycles. Disappointing.",
-    "Ordered a medium, got something I could fit two of me in.",
-    "Print started peeling within a month. Expected better.",
-    "Refund process was a mess. Won't be ordering again.",
-    "Cheap material. Felt like a gas station tee for a premium price.",
-    "Charged me twice and customer service ghosted. Brutal.",
-  ],
-};
-
-const MERCH_FAN_HANDLES = ["@nashvilledoll","@porchpicker","@dustyboot","@neondreamr","@hollergirl","@whiskeywren","@tinroofTN","@ridgelinejake","@gravelroadgirl","@delta_blue","@honkytonkmom","@diveBarSam","@boxcarbette","@frontporchkim","@ramblinrose","@coalcountrycam","@willowbendmom","@truckstopjess","@steelguitardad","@bluesrunner"];
-
-export function generateMerchReview(mood: "great"|"good"|"mixed"|"bad", week: number): MerchReview {
-  const stars = mood === "great" ? 5 : mood === "good" ? 4 : mood === "mixed" ? 3 : Math.random() < 0.5 ? 2 : 1;
-  const pool = MERCH_REVIEW_POOL[mood];
-  return {
-    week,
-    handle: MERCH_FAN_HANDLES[Math.floor(Math.random() * MERCH_FAN_HANDLES.length)],
-    text: pool[Math.floor(Math.random() * pool.length)],
-    stars,
-  };
-}
-
 // ── WORD BANKS ─────────────────────────────────────────────
 const TW = {
   adj: [
@@ -4260,7 +4151,8 @@ export interface CatalogEntry {
   totalStreams: number;
   releasedWeek: number;
   weeksActive: number;
-  promoted: boolean;
+  /** @deprecated retained only so older saves and fixtures still type-check. */
+  promoted?: boolean;
   comebackCooldown: number;
   tracks: TrackEntry[];
   hasMusicVideo: boolean;
@@ -4275,11 +4167,13 @@ export interface CatalogEntry {
     deployedBudget: number;
     approvalOverride: boolean;
   };
+  promotion?: ReleasePromotionRecord;
+  /** @deprecated migrated into `promotion` by normalizeGameState. */
   albumCampaign?: {
     startedWeek: number;
     endedWeek?: number;
     followUpTrackIndex?: number | null;
-    actions: AlbumCampaignHistory[];
+    actions: PromotionHistory[];
   };
   // ── Streaming v2.0 tracking ──
   platformMix?: Record<string, number>;
@@ -4542,10 +4436,13 @@ export interface StoryArc {
   trigger?: {
     minFame?: number; maxFame?: number;
     minReleases?: number; minRep?: number;
+    minMoney?: number; minFans?: number;
     minBurnout?: number; minWeek?: number;
-    hasManager?: boolean; hasEvergreen?: boolean;
+    hasManager?: boolean; hasLabel?: boolean; hasEvergreen?: boolean;
   };
   weight: number;
+  /** One-shot stories (converted random scenarios) can fire again. */
+  repeatable?: boolean;
   steps: ArcStep[];
 }
 export interface ArcInstance {
@@ -4738,8 +4635,56 @@ export const STORY_ARCS: StoryArc[] = [
     ] },
 ];
 
+/**
+ * Random scenarios are represented as one-step stories so a single engine can
+ * schedule, present, and resolve both them and multi-week arcs.
+ */
+export function scenarioToArc(scenario: RandomEventScenario): StoryArc {
+  return {
+    id: scenario.id,
+    title: scenario.title,
+    subtitle: "One night only",
+    emoji: scenario.emoji,
+    weight: scenario.weight,
+    repeatable: true,
+    trigger: scenario.trigger ? {
+      minFame: scenario.trigger.minFame,
+      maxFame: scenario.trigger.maxFame,
+      minReleases: scenario.trigger.minReleases,
+      minMoney: scenario.trigger.minMoney,
+      minFans: scenario.trigger.minFans,
+      minRep: scenario.trigger.minRep,
+      hasLabel: scenario.trigger.hasLabel,
+    } : undefined,
+    steps: [{
+      emoji: scenario.emoji,
+      title: scenario.title,
+      body: scenario.body,
+      delay: 0,
+      choices: scenario.choices.map(choice => ({
+        label: choice.label,
+        sub: choice.sub,
+        result: choice.result,
+        effect: choice.effect,
+        nextStep: -1,
+        finale: true,
+        roll: choice.roll ? {
+          chance: choice.roll.chance,
+          onSuccess: choice.roll.onSuccess,
+          onFail: choice.roll.onFail,
+          successResult: choice.roll.successMsg,
+          failResult: choice.roll.failMsg,
+        } : undefined,
+      })),
+    }],
+  };
+}
+
+export const SCENARIO_STORIES: StoryArc[] = RANDOM_SCENARIOS.map(scenarioToArc);
+const ALL_STORIES: StoryArc[] = [...STORY_ARCS, ...SCENARIO_STORIES];
+
 export function getStoryArc(id: string): StoryArc | undefined {
-  return STORY_ARCS.find(a => a.id === id);
+  return ALL_STORIES.find(a => a.id === id);
 }
 
 export interface GameState {
@@ -4788,7 +4733,9 @@ export interface GameState {
   discography: DiscographyEntry[];
   totalReleases: number;
   weeksSinceRelease: number;
-  activeAlbumCampaign: ActiveAlbumCampaign | null;
+  activePromotion: ActivePromotion | null;
+  /** @deprecated migrated into `activePromotion` by normalizeGameState. */
+  activeAlbumCampaign?: ActivePromotion | null;
   identityScores: Record<CareerIdentity, number>;
   currentCareerIdentity: CareerIdentity | null;
   // charts
@@ -4848,14 +4795,10 @@ export interface GameState {
   awardPresentation: AwardPresentation | null;
   milestonePresentation: CareerMilestonePresentation | null;
   lastCareerTierIdx: number;
-  pendingScenarioId: string | null;
   pendingNewspaperJson: string | null;
   newspaperArchive: string[];
   // merch
-  merchShop: MerchItem[];
-  totalMerchRevenue: number;
   labelMerchRevenue: number;
-  pendingPressing: { releaseId: string; releaseTitle: string; releaseType: ReleaseType } | null;
   // ── #3 Burnout — persistent stress meter (see BURNOUT_TIERS) ──
   burnout: number;
   vacationCooldown: number; // weeks until you can take another vacation
@@ -4998,7 +4941,7 @@ export const INITIAL_STATE: GameState = {
   discography: [],
   totalReleases: 0,
   weeksSinceRelease: 99,
-  activeAlbumCampaign: null,
+  activePromotion: null,
   identityScores: { critic_darling: 0, radio_favorite: 0, road_warrior: 0, independent_spirit: 0, crossover_act: 0 },
   currentCareerIdentity: null,
   chartPosition: null,
@@ -5046,13 +4989,9 @@ export const INITIAL_STATE: GameState = {
   awardPresentation: null,
   milestonePresentation: null,
   lastCareerTierIdx: 0,
-  pendingScenarioId: null,
   pendingNewspaperJson: null,
   newspaperArchive: [],
-  merchShop: [],
-  totalMerchRevenue: 0,
   labelMerchRevenue: 0,
-  pendingPressing: null,
   burnout: 0,
   vacationCooldown: 0,
   rivals: [],

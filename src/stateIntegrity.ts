@@ -74,8 +74,53 @@ export function normalizeGameState(state: GameState): GameState {
   state.cooldowns = Object.fromEntries(Object.entries(state.cooldowns ?? {}).map(([id, value]) => [id, wholeAtLeast(value, 0)]));
 
   state.catalog = uniqueById(state.catalog);
+  // Merge the old album-only campaign into the unified release push.
+  const legacyPromotion = state.activeAlbumCampaign;
+  if (!state.activePromotion) {
+    if (legacyPromotion) {
+      const legacy = legacyPromotion as typeof legacyPromotion & { startWeek?: number; focusSinceWeek?: number };
+      state.activePromotion = {
+        releaseId: legacy.releaseId,
+        releaseTitle: legacy.releaseTitle,
+        focusSinceWeek: legacy.focusSinceWeek ?? legacy.startWeek ?? state.week,
+        followUpTrackIndex: legacy.followUpTrackIndex ?? null,
+        actionsUsed: legacy.actionsUsed ?? [],
+        actionHistory: legacy.actionHistory ?? [],
+        pendingAction: legacy.pendingAction ?? null,
+        actionTakenWeek: legacy.actionTakenWeek ?? null,
+      };
+    } else {
+      state.activePromotion = null;
+    }
+  }
+  delete state.activeAlbumCampaign;
+  if (state.activePromotion && !state.catalog.some(release => release.id === state.activePromotion!.releaseId)) {
+    state.activePromotion = null;
+  }
+  for (const release of state.catalog) {
+    if (!release.promotion && release.albumCampaign) {
+      release.promotion = {
+        startedWeek: release.albumCampaign.startedWeek,
+        lastPushWeek: 0,
+        streak: 0,
+        totalPushes: release.albumCampaign.actions?.length ?? 0,
+        followUpTrackIndex: release.albumCampaign.followUpTrackIndex ?? null,
+        actions: release.albumCampaign.actions ?? [],
+      };
+    }
+    if (!release.promotion) {
+      release.promotion = { startedWeek: release.releasedWeek, lastPushWeek: 0, streak: 0, totalPushes: 0, actions: [] };
+    }
+    release.promotion.lastPushWeek = wholeAtLeast(release.promotion.lastPushWeek, 0);
+    release.promotion.streak = wholeAtLeast(release.promotion.streak, 0);
+    release.promotion.totalPushes = wholeAtLeast(release.promotion.totalPushes, 0);
+    if (release.promotion.lastRevivalWeek !== undefined) {
+      release.promotion.lastRevivalWeek = wholeAtLeast(release.promotion.lastRevivalWeek, 0);
+    }
+    release.promotion.actions = Array.isArray(release.promotion.actions) ? release.promotion.actions : [];
+    delete release.albumCampaign;
+  }
   state.unreleased = uniqueById(state.unreleased);
-  state.merchShop = uniqueById(state.merchShop);
   state.activeBrandDeals = uniqueById(state.activeBrandDeals);
   state.awardsWon = [...new Set((state.awardsWon ?? []).filter(Boolean))];
   state.completedArcs = [...new Set((state.completedArcs ?? []).filter(Boolean))];

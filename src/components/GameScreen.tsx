@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { getCareerTierIdx, CAREER_TIERS, RANDOM_SCENARIOS, getMarketEra, type LabelOffer } from "../gameLogic";
+import { getCareerTierIdx, CAREER_TIERS, getMarketEra, type LabelOffer } from "../gameLogic";
 import type { GameController } from "../useGameState";
 import DashboardTab from "./DashboardTab";
 import MusicTab from "./MusicTab";
@@ -7,16 +7,15 @@ import OfficeTab from "./OfficeTab";
 import LiveTab from "./LiveTab";
 import {
   ReleaseModal, TourWrapModal, SigningModal, AwardModal, LabelMomentModal,
-  MilestoneModal, ScenarioModal, NewspaperModal, ArcModal,
-  FeatureModal, ManagerOfferModal, PressingModal, SignComponent, TourAftercareModal,
+  MilestoneModal, NewspaperModal, ArcModal,
+  FeatureModal, ManagerOfferModal, SignComponent, TourAftercareModal,
   ReleaseCinematic
 } from "./Modals";
 import LabelOfferModal from "./LabelOfferModal";
 import StudioDrawer from "./drawers/StudioDrawer";
 import GrindDrawer from "./drawers/GrindDrawer";
-import MerchDrawer from "./drawers/MerchDrawer";
 import OffersDrawer from "./drawers/OffersDrawer";
-import CatalogDrawer from "./drawers/CatalogDrawer";
+import PromotionDrawer from "./drawers/PromotionDrawer";
 import UnreleasedDrawer from "./drawers/UnreleasedDrawer";
 import TourPlannerDrawer from "./drawers/TourPlannerDrawer";
 import { IntroCinematic } from "./IntroCinematic";
@@ -35,9 +34,8 @@ const TABS: ReadonlyArray<{ id: TabId; label: string; icon: string }> = [
 export type DrawerType =
   | "studio"
   | "grind"
-  | "merch"
   | "offers"
-  | "catalog"
+  | "promote"
   | "unreleased"
   | "tour"
   | null;
@@ -131,11 +129,10 @@ const s = game.state;
             onSwitchTab={setTab}
           />
         )}
-        {tab === "music" && <MusicTab {...game} />}
+        {tab === "music" && <MusicTab {...game} onOpenDrawer={openDrawer} />}
         {tab === "office" && (
           <OfficeTab
             {...game}
-            onOpenDrawer={openDrawer}
             onViewLabelOffer={handleViewLabelOffer}
           />
         )}
@@ -162,9 +159,8 @@ const s = game.state;
       {/* Drawers */}
       {drawer === "studio" && <StudioDrawer {...game} onClose={closeDrawer} />}
       {drawer === "grind" && <GrindDrawer {...game} onClose={closeDrawer} />}
-      {drawer === "merch" && <MerchDrawer {...game} onClose={closeDrawer} />}
       {drawer === "offers" && <OffersDrawer {...game} onClose={closeDrawer} />}
-      {drawer === "catalog" && <CatalogDrawer {...game} onClose={closeDrawer} />}
+      {drawer === "promote" && <PromotionDrawer {...game} onClose={closeDrawer} />}
       {drawer === "unreleased" && <UnreleasedDrawer {...game} onClose={closeDrawer} />}
       {drawer === "tour" && <TourPlannerDrawer {...game} onClose={closeDrawer} onSwitchTab={setTab} />}
 
@@ -183,7 +179,6 @@ const s = game.state;
           </Dialog>
         </div>
       )}
-      {s.pendingScenarioId && <ScenarioModal {...game} scenario={RANDOM_SCENARIOS.find(sc => sc.id === s.pendingScenarioId)} />}
       {s.pendingNewspaperJson && <NewspaperModal {...game} />}
       {s.releasePresentation && <ReleaseCinematic {...game} isTourWrap={false} />}
       {s.tourWrapPresentation && <ReleaseCinematic {...game} isTourWrap={true} />}
@@ -204,7 +199,6 @@ const s = game.state;
         />
       )}
       {s.pendingManagerOffers?.length > 0 && <ManagerOfferModal {...game} />}
-      {s.pendingPressing && <PressingModal {...game} />}
       {s.pendingLabelMoment && <LabelMomentModal {...game} />}
       
       {/* Tour Intro Cinematic */}

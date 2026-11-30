@@ -31,10 +31,9 @@ export default function DashboardTab(props: DashboardProps) {
     { id: "studio", icon: "🎙", label: "Record" },
     { id: "unreleased", icon: "📀", label: "Release" },
     { id: "tour", icon: "🚐", label: "Tour" },
-    { id: "catalog", icon: "📢", label: "Promote" },
+    { id: "promote", icon: "📢", label: "Promote" },
     { id: "grind", icon: "⚡", label: "Hustle" },
     { id: "offers", icon: "📋", label: "Deals" },
-    { id: "merch", icon: "👕", label: "Merch" },
   ];
 
   const totalPending =
@@ -53,7 +52,9 @@ export default function DashboardTab(props: DashboardProps) {
         ? { label: `Review ${totalPending} offer${totalPending === 1 ? "" : "s"}`, detail: "Respond before the next week brings new opportunities.", action: () => props.onSwitchTab("office") }
         : street && !streetSetBooked
           ? { label: "Play the Street Circuit", detail: "Book one legal set this week to earn tips, listeners, and Street Credibility.", action: focusStreetHustle }
-        : { label: "Choose this week's move", detail: "Record, release, book a route, or build your name.", action: () => props.onOpenDrawer("studio") };
+        : s.activePromotion && !s.activePromotion.pendingAction
+          ? { label: "Plan this week's release push", detail: `Keep "${s.activePromotion.releaseTitle}" hot, or let it breathe.`, action: () => props.onOpenDrawer("promote") }
+          : { label: "Choose this week's move", detail: "Record, release, book a route, or build your name.", action: () => props.onOpenDrawer("studio") };
 
   return (
     <div className="animate-fadeIn">
@@ -98,8 +99,8 @@ export default function DashboardTab(props: DashboardProps) {
         <ul>
           {s.project && <li><b>Studio:</b> {s.project.pipelineStage ?? "writing"} pass for <i>{s.project.title}</i> · {s.project.weeksLeft} week{s.project.weeksLeft === 1 ? "" : "s"} remaining.</li>}
           {s.tourActive && <li><b>Live:</b> {s.tourActive.shows[s.tourActive.progress]?.cityName ?? "tour wrap"} is next · show {s.tourActive.progress + 1} of {s.tourActive.shows.length}.</li>}
-          {s.activeAlbumCampaign && <li><b>Campaign:</b> {s.activeAlbumCampaign.pendingAction ? "a campaign move is locked in" : "choose a campaign move or hold steady"} before ending the week.</li>}
-          {!s.project && !s.tourActive && !s.activeAlbumCampaign && <li><b>Open week:</b> choose a recording, release, live, or business action before advancing.</li>}
+          {s.activePromotion && <li><b>Push:</b> {s.activePromotion.pendingAction ? `${s.activePromotion.releaseTitle} has a move locked in` : `choose a release push for "${s.activePromotion.releaseTitle}" or hold steady`} before ending the week.</li>}
+          {!s.project && !s.tourActive && !s.activePromotion && <li><b>Open week:</b> choose a recording, release, live, or business action before advancing.</li>}
           <li><b>End week:</b> pays recurring income and expenses, advances active work, and may trigger industry events.</li>
         </ul>
       </section>
@@ -154,11 +155,10 @@ export default function DashboardTab(props: DashboardProps) {
       </div>
 
       <details className="home-more-actions">
-        <summary>More actions <span>Hustle, deals, merch, rest</span></summary>
+        <summary>More actions <span>Hustle, deals, rest</span></summary>
         <div className="quick-actions quick-actions-secondary">
           <button className="quick-action-btn" onClick={() => props.onOpenDrawer("grind")}><span>Hustle</span></button>
           <button className="quick-action-btn" onClick={() => props.onOpenDrawer("offers")}><span>Deals</span></button>
-          <button className="quick-action-btn" onClick={() => props.onOpenDrawer("merch")}><span>Merch</span></button>
           <button className="quick-action-btn" onClick={props.doTakeVacation} disabled={(s.vacationCooldown ?? 0) > 0 || s.money < 2200}><span>Vacation</span></button>
         </div>
       </details>

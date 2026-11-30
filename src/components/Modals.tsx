@@ -1,4 +1,4 @@
-import { fmt, fmtMoney, RANDOM_SCENARIOS, STORY_ARCS } from "../gameLogic";
+import { fmt, fmtMoney, getStoryArc } from "../gameLogic";
 import SignComponent from "./SignComponent";
 import { ReleaseCinematic } from "./CinematicModals";
 
@@ -279,37 +279,6 @@ export function MilestoneModal({ state, doCloseMilestonePresentation }: any) {
   );
 }
 
-export function ScenarioModal({ state, doResolveScenario }: any) {
-  const id = state.pendingScenarioId;
-  if (!id) return null;
-  const scenario = RANDOM_SCENARIOS.find((s) => s.id === id);
-  if (!scenario) return null;
-  return (
-    <div className="modal-overlay">
-      <div className="modal-box">
-        <div className="modal-title">{scenario.emoji} {scenario.title}</div>
-        <div className="tip-text" style={{ marginBottom: 12, lineHeight: 1.6 }}>
-          {scenario.body}
-        </div>
-        <div className="modal-footer">
-          {scenario.choices.map((choice, i) => (
-            <button
-              key={i}
-              className={i === 0 ? "btn btn-lime btn-block" : "btn btn-ghost btn-block"}
-              onClick={() => doResolveScenario(id, i)}
-            >
-              <div>{choice.label}</div>
-              {choice.sub && (
-                <div style={{ fontSize: 11, opacity: 0.7, fontWeight: 400, marginTop: 2 }}>{choice.sub}</div>
-              )}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
  export function NewspaperModal({ state, dismissNewspaper, doResolveNewspaperResponse }: any) {
    if (!state.pendingNewspaperJson) return null;
    let news: any = {};
@@ -404,17 +373,21 @@ export function ScenarioModal({ state, doResolveScenario }: any) {
 export function ArcModal({ state, doResolveArcChoice }: any) {
   if (!state.pendingArcChoice) return null;
   const { arcId, stepIndex } = state.pendingArcChoice;
-  const arc = STORY_ARCS.find((a) => a.id === arcId);
+  const arc = getStoryArc(arcId);
   if (!arc) return null;
   const step = arc.steps[stepIndex];
   if (!step) return null;
+  // One-shot stories (converted random scenarios) show no arc kicker.
+  const isOneShot = !!arc.repeatable;
   return (
     <div className="modal-overlay">
       <div className="modal-box">
         <div className="modal-title">{arc.emoji} {step.title}</div>
-        <div style={{ fontSize: 11, color: "var(--amber)", fontFamily: "var(--mono)", marginBottom: 8 }}>
-          {arc.title}
-        </div>
+        {!isOneShot && (
+          <div style={{ fontSize: 11, color: "var(--amber)", fontFamily: "var(--mono)", marginBottom: 8 }}>
+            {arc.title}
+          </div>
+        )}
         <div className="tip-text" style={{ marginBottom: 12, lineHeight: 1.6 }}>
           {step.body}
         </div>
@@ -475,23 +448,6 @@ export function ManagerOfferModal({ state, doAcceptManagerOffer, doDismissManage
         <div className="modal-footer">
           <button className="btn btn-lime" onClick={() => doAcceptManagerOffer(offer.managerId || offer.id)}>Sign</button>
           <button className="btn btn-ghost" onClick={doDismissManagerOffers}>Decline</button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export function PressingModal({ state, doDismissPressing }: any) {
-  if (!state.pendingPressing) return null;
-  return (
-    <div className="modal-overlay">
-      <div className="modal-box">
-        <div className="modal-title">Pressing Opportunity</div>
-        <div className="tip-text" style={{ marginBottom: 12 }}>
-          A pressing opportunity awaits for "{state.pendingPressing.releaseTitle || "your release"}".
-        </div>
-        <div className="modal-footer">
-          <button className="btn btn-lime" onClick={doDismissPressing}>Got It</button>
         </div>
       </div>
     </div>

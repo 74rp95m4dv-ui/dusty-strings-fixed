@@ -2,7 +2,7 @@ import { useState } from "react";
 import {
   BRAND_DEALS, AWARDS, CAREER_TIERS, fmtMoney, RIVALS, fmtPercent, fmt,
   recoupProgress, get360Summary, getRiskLabel, getLabel, getManager, getLabelDeliverySummary,
-  MANAGERS, CAREER_IDENTITIES, type GameState, type LabelOffer,
+  MANAGERS, CAREER_IDENTITIES, labelMerchRoyalty, weeklyLabelMerchRoyalty, type GameState, type LabelOffer,
 } from "../gameLogic";
 import type { GameController } from "../useGameState";
 import ActionCard from "./ui/ActionCard";
@@ -10,13 +10,15 @@ import { forecastRecurringEconomy } from "../weeklyEconomy";
 import { getLoanDue, getLoanEligibility, LOAN_OFFERS } from "../loanSystem";
 import Dialog from "./ui/Dialog";
 
+type OfficeSubtab = "deals" | "merch" | "awards" | "rivals" | "finances" | "options";
+
 type OfficeTabProps = Pick<GameController,
   "state" | "doSignBrandDeal" | "doDropLabel" | "doDropManager" | "doSwitchGenre" |
   "doDismissLabelOffers" | "doDismissManagerOffers" | "doAcceptLabelOffer" |
   "doAcceptManagerOffer" | "doAcceptPublishingOffer" | "doDismissPublishingOffers" |
-  "doAcceptSyncOffer" | "doDismissSyncOffers" | "doToggleMerchItem" |
-  "doRemoveMerchItem" | "doAddMerchItem" | "beginNewCareer" | "doTakeLoan" | "doPayOffLoan"
-> & { onViewLabelOffer: (offer: LabelOffer) => void; onOpenDrawer: (drawer: "merch") => void };
+  "doAcceptSyncOffer" | "doDismissSyncOffers" |
+  "beginNewCareer" | "doTakeLoan" | "doPayOffLoan"
+> & { onViewLabelOffer: (offer: LabelOffer) => void };
 
 export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps) {
   const {
@@ -24,10 +26,13 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
     doDismissLabelOffers, doDismissManagerOffers, doAcceptLabelOffer,
     doAcceptManagerOffer, doAcceptPublishingOffer,
     doDismissPublishingOffers, doAcceptSyncOffer, doDismissSyncOffers,
-    doToggleMerchItem, doRemoveMerchItem, doAddMerchItem, beginNewCareer, doTakeLoan, doPayOffLoan,
+    beginNewCareer, doTakeLoan, doPayOffLoan,
   } = game;
 
-  const [sub, setSub] = useState<"deals" | "merch" | "awards" | "rivals" | "finances" | "options">("deals");
+  const [subTab, setSubTab] = useState<OfficeSubtab>("deals");
+  // Dropping a label removes the Merch tab; fall back to Deals instead of a blank pane.
+  const sub: OfficeSubtab = subTab === "merch" && !state.currentLabel ? "deals" : subTab;
+  const subtabs: ReadonlyArray<OfficeSubtab> = ["deals", ...(state.currentLabel ? (["merch"] as const) : []), "awards", "rivals", "finances", "options"];
   const [confirmNewCareer, setConfirmNewCareer] = useState(false);
   const [confirmLoanId, setConfirmLoanId] = useState<string | null>(null);
   const recurringForecast = forecastRecurringEconomy(state);
@@ -36,10 +41,7 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
   const totalIncome =
     (state.catalog.reduce((s, t) => s + (t.streamStats?.weeklyRevenue || 0), 0)) +
     (state.activeBrandDeals.reduce((s, d) => s + d.weeklyIncome, 0)) +
-    (state.merchShop?.reduce((s, m) => {
-      const recent = m.weeklySales.slice(-1)[0] || 0;
-      return s + recent * (m.price - m.cost);
-    }, 0) || 0);
+    weeklyLabelMerchRoyalty(state);
 
   return (
     <div className="animate-fadeIn">
@@ -49,8 +51,8 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
       </div>
 
       <div className="subtabs">
-        {(["deals", "merch", "awards", "rivals", "finances", "options"] as const).map((t) => (
-          <button key={t} className={`subtab-btn ${sub === t ? "active" : ""}`} onClick={() => setSub(t)}>
+        {subtabs.map((t) => (
+          <button key={t} className={`subtab-btn ${sub === t ? "active" : ""}`} onClick={() => setSubTab(t)}>
             {t.charAt(0).toUpperCase() + t.slice(1)}
           </button>
         ))}
@@ -173,39 +175,28 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
         </div>
       )}
 
-      {/* MERCH */}
-      {sub === "merch" && (
+      {/* MERCH — label-run storefront, artist receives a cut */}
+      {sub === "merch" && state.currentLabel && (
         <div className="stagger-1">
           <div className="card">
-            <div className="card-title">Merch Shop</div>
-            {state.currentLabel && <div className="card-sm" style={{ marginBottom: 12 }}><b>{state.currentLabel.name} Merchandise</b><div className="tip-text">Label-managed storefront · artist royalty {Math.round((({ major:.12, boutique:.22, americana:.24, specialty:.26, indie:.30 } as Record<string, number>)[state.currentLabel.type] ?? .20) * 100)}% · lifetime {fmtMoney(state.labelMerchRevenue ?? 0)}</div></div>}
-            <button className="btn btn-lime btn-block" disabled={!!state.currentLabel} onClick={() => game.onOpenDrawer?.("merch")} style={{ marginBottom: 12 }}>
-              {state.currentLabel ? "Label Manages Merch" : "Add Merch Item"}
-            </button>
-            {(!state.merchShop || state.merchShop.length === 0) && (
-              <div className="empty-state">No merch listed yet.</div>
-            )}
-            {state.merchShop?.map((item) => {
-              const recentSales = item.weeklySales.slice(-4);
-              const avgRecent = recentSales.length ? recentSales.reduce((a: number, b: number) => a + b, 0) / recentSales.length : 0;
-              return (
-                <div className="card" key={item.id} style={{ marginBottom: 10, opacity: item.active ? 1 : 0.5 }}>
-                  <div className="rel-hd">
-                    <div>
-                      <div className="rel-title">{item.emoji} {item.name}</div>
-                      <div className="rel-meta">{fmtMoney(item.price)} • Sold {item.totalSold} • {fmtMoney(item.totalRevenue)} revenue</div>
-                    </div>
-                    <span className={`tag ${item.active ? "t-lime" : "t-gray"}`}>{item.active ? "Active" : "Paused"}</span>
-                  </div>
-                  <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-                    <button className="btn btn-sm" onClick={() => doToggleMerchItem(item.id)}>
-                      {item.active ? "Pause" : "Resume"}
-                    </button>
-                    <button className="btn btn-sm btn-danger" onClick={() => doRemoveMerchItem(item.id)}>Remove</button>
-                  </div>
-                </div>
-              );
-            })}
+            <div className="card-title">Merch Royalty</div>
+            <div className="card-sm" style={{ marginBottom: 12 }}>
+              <b>{state.currentLabel.name} Merchandise</b>
+              <div className="tip-text">
+                Your label runs the storefront — production, pricing, and sales.
+                You receive {Math.round(labelMerchRoyalty(state.currentLabel.type) * 100)}% of the cut.
+              </div>
+            </div>
+            <div className="rel-hd">
+              <div>
+                <div className="rel-title">{fmtMoney(weeklyLabelMerchRoyalty(state))}</div>
+                <div className="rel-meta">Projected this week</div>
+              </div>
+              <div>
+                <div className="rel-title">{fmtMoney(state.labelMerchRevenue ?? 0)}</div>
+                <div className="rel-meta">Lifetime royalties</div>
+              </div>
+            </div>
           </div>
         </div>
       )}

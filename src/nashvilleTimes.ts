@@ -688,7 +688,7 @@ function playerStories(s: GameState): NewspaperStory[] {
       body:`The recognition continues to open doors. Bookings, press requests, and label interest are all reportedly up.`});
   }
 
-  if (s.activeAlbumCampaign && s.week % 4 === 0) {
+  if (s.activePromotion && s.week % 4 === 0) {
     out.push({ section:"Industry", isPlayer:true,
       headline:`${me.toUpperCase()} CAMPAIGN DRAWS INDUSTRY ATTENTION`,
       byline:`By ${pick(REPORTERS)}`,

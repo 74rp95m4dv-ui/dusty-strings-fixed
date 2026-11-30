@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateRecordingWeeks, clamp, createLabelMoment, getLabelRelationshipMood, runPublishingAccounting, type SignedLabel, type SignedPublishing } from "./gameLogic";
+import { INITIAL_STATE, calculateRecordingWeeks, clamp, createLabelMoment, getLabelRelationshipMood, labelMerchRoyalty, runPublishingAccounting, weeklyLabelMerchRoyalty, type SignedLabel, type SignedPublishing } from "./gameLogic";
 
 describe("core career economy", () => {
   it("keeps recording schedules within the three-week minimum", () => {
@@ -27,5 +27,24 @@ describe("core career economy", () => {
     expect(moment.choices.some(choice => choice.releaseSupportBoost === 0.18)).toBe(true);
     expect(getLabelRelationshipMood(75)).toBe("supportive");
     expect(getLabelRelationshipMood(35)).toBe("strained");
+  });
+
+  it("pays merch royalties only while signed, scaled by label type", () => {
+    const unsigned = structuredClone(INITIAL_STATE);
+    expect(weeklyLabelMerchRoyalty(unsigned)).toBe(0);
+
+    const signed = structuredClone(INITIAL_STATE);
+    signed.currentLabel = { labelId: "test", name: "Test Records", exec: "A&R", type: "indie" } as SignedLabel;
+    signed.fans = 10_000;
+    signed.superfans = 500;
+    signed.fame = 40;
+    signed.hype = 20;
+
+    const indie = weeklyLabelMerchRoyalty(signed);
+    expect(indie).toBeGreaterThan(0);
+    expect(labelMerchRoyalty("indie")).toBe(0.30);
+
+    signed.currentLabel = { ...signed.currentLabel, type: "major" };
+    expect(weeklyLabelMerchRoyalty(signed)).toBeLessThan(indie);
   });
 });

@@ -424,7 +424,7 @@ function LabelContractCard({ state, onDrop, onSign, onView, onDismiss }: {
             <div className="contract-exec">{lbl.exec} • {lbl.type} label</div>
           </div>
           <div className="contract-badge" style={{
-            background: lbl.isRecouped ? "var(--sage)" : "var(--amber)", color: "#fff",
+            background: lbl.isRecouped ? "var(--sage)" : "var(--amber)", color: "var(--bg)",
           }}>
             {lbl.isRecouped ? "✓ RECOUPED" : "RECOUPING"}
           </div>

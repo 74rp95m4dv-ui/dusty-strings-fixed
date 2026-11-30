@@ -764,7 +764,7 @@ export function getRiskLabel(risk: DealRisk): { text: string; color: string; ico
     case "low":    return { text: "Artist-Friendly", color: "var(--sage)", icon: "🟢" };
     case "moderate": return { text: "Standard Terms", color: "var(--amber)", icon: "🟡" };
     case "high":   return { text: "Label-Favorable", color: "var(--rust)", icon: "🟠" };
-    case "predatory": return { text: "Heavy — Lawyer Up", color: "#c0392b", icon: "🔴" };
+    case "predatory": return { text: "Heavy — Lawyer Up", color: "var(--rust)", icon: "🔴" };
   }
 }
 
@@ -1293,7 +1293,7 @@ export function get360Summary(offer: LabelOffer | SignedLabel): {
   if (total < 0.15) return { totalCut: total, severity: "light", color: "var(--sage)" };
   if (total < 0.35) return { totalCut: total, severity: "moderate", color: "var(--amber)" };
   if (total < 0.60) return { totalCut: total, severity: "heavy", color: "var(--rust)" };
-  return { totalCut: total, severity: "crushing", color: "#c0392b" };
+  return { totalCut: total, severity: "crushing", color: "var(--rust)" };
 }
 
 // ─── PRODUCER RELATIONSHIPS ───────────────────────────────

@@ -23,12 +23,12 @@
   --amber-d:  rgba(212,149,42,0.12);
   --amber-l:  #e8b04a;
   --amber-glow: rgba(212,149,42,0.25);
-  --rust:     #c0442c;
+  --rust:     #e2704f;
   --rust-d:   rgba(192,68,44,0.12);
   --sage:     #6a9e5a;
   --sage-d:   rgba(106,158,90,0.12);
   --sage-glow: rgba(106,158,90,0.2);
-  --denim:    #4a7fa5;
+  --denim:    #6fa3c4;
   --denim-d:  rgba(74,127,165,0.12);
   --gold:     #d4a820;
   --gold-d:   rgba(212,168,32,0.12);
@@ -36,15 +36,15 @@
   /* ── Text ── */
   --text:     #e8d8b0;
   --text2:    #c8b880;
-  --muted:    #7a6840;
+  --muted:    #a08a58;
   --muted2:   #a08850;
   --ink:      #e8d8b0;
 
   /* ── Semantic ── */
   --success:  #5aad6a;
-  --danger:   #c0442c;
+  --danger:   #e2704f;
   --warn:     #c8861a;
-  --info:     #4a7fa5;
+  --info:     #6fa3c4;
 
   /* ── Borders ── */
   --border:   rgba(210,175,100,0.08);
@@ -2101,7 +2101,7 @@ hr {
   border-radius: var(--radius-sm);
   font-size: 10px;
   font-weight: 800;
-  color: #fff;
+  color: var(--bg);
   letter-spacing: 0.3px;
 }
 

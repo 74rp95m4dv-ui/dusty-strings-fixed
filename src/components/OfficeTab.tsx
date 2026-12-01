@@ -1,8 +1,8 @@
 import { useState } from "react";
 import {
   BRAND_DEALS, AWARDS, CAREER_TIERS, fmtMoney, RIVALS, fmtPercent, fmt,
-  recoupProgress, get360Summary, getRiskLabel, getLabel, getManager, getLabelDeliverySummary,
-  MANAGERS, CAREER_IDENTITIES, labelMerchRoyalty, weeklyLabelMerchRoyalty, type GameState, type LabelOffer,
+  recoupProgress, get360Summary, getRiskLabel, getLabel, getManager, getLabelDeliverySummary, syncPayoutFor,
+  MANAGERS, CAREER_IDENTITIES, labelMerchRoyalty, weeklyLabelMerchRoyalty, weeklyLabelMerchBreakdown, type GameState, type LabelOffer,
 } from "../gameLogic";
 import type { GameController } from "../useGameState";
 import ActionCard from "./ui/ActionCard";
@@ -36,6 +36,7 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
   const [confirmNewCareer, setConfirmNewCareer] = useState(false);
   const [confirmLoanId, setConfirmLoanId] = useState<string | null>(null);
   const recurringForecast = forecastRecurringEconomy(state);
+  const merch = weeklyLabelMerchBreakdown(state);
   const loanOfferToConfirm = LOAN_OFFERS.find(offer => offer.id === confirmLoanId) ?? null;
 
   const totalIncome =
@@ -150,18 +151,21 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
           {state.pendingSyncOffers?.length > 0 && (
             <div className="card">
               <div className="card-title">Sync Licensing</div>
-              {state.pendingSyncOffers.map((offer) => (
-                <div className="pick-card" key={offer.id}>
-                  <div>
-                    <div className="pick-name">{offer.showName}</div>
-                    <div className="pick-meta">"{offer.songTitle}" • {fmtMoney(offer.payout)}</div>
+              {state.pendingSyncOffers.map((offer) => {
+                const payout = syncPayoutFor(offer, state.currentLabel);
+                return (
+                  <div className="pick-card" key={offer.id}>
+                    <div>
+                      <div className="pick-name">{offer.showName}</div>
+                      <div className="pick-meta">"{offer.songTitle}" • {fmtMoney(payout.artistNet)}{payout.labelShare > 0 ? ` after ${fmtMoney(payout.labelShare)} label cut` : ""}</div>
+                    </div>
+                    <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                      <button className="btn btn-sm btn-lime" onClick={() => doAcceptSyncOffer(offer.id)}>Accept</button>
+                      <button className="btn btn-sm btn-ghost" onClick={doDismissSyncOffers}>Decline</button>
+                    </div>
                   </div>
-                  <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-                    <button className="btn btn-sm btn-lime" onClick={() => doAcceptSyncOffer(offer.id)}>Accept</button>
-                    <button className="btn btn-sm btn-ghost" onClick={doDismissSyncOffers}>Decline</button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -184,7 +188,9 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
               <b>{state.currentLabel.name} Merchandise</b>
               <div className="tip-text">
                 Your label runs the storefront — production, pricing, and sales.
-                You receive {Math.round(labelMerchRoyalty(state.currentLabel.type) * 100)}% of the cut.
+                Contractual royalty {Math.round(labelMerchRoyalty(state.currentLabel.type) * 100)}% ·
+                label 360 cut {Math.round((state.currentLabel.merchCut ?? 0) * 100)}% ·
+                you net {merch.grossProfit > 0 ? Math.round((merch.artistNet / merch.grossProfit) * 100) : 0}%.
               </div>
             </div>
             <div className="rel-hd">
@@ -265,7 +271,7 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
           <div className="card">
             <div className="card-title">Expected Recurring Week</div>
             <div className="finance-row">
-              <span className="finance-label">Streaming</span>
+              <span className="finance-label">Catalog streaming</span>
               <span className="finance-value text-sage">
                 {fmtMoney(recurringForecast.market)}
               </span>
@@ -276,6 +282,18 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
                 {fmtMoney(recurringForecast.brands)}
               </span>
             </div>
+            {state.currentLabel && (
+              <>
+                <div className="finance-row">
+                  <span className="finance-label">Label royalty</span>
+                  <span className="finance-value text-sage">{fmtMoney(recurringForecast.royalty)}</span>
+                </div>
+                <div className="finance-row">
+                  <span className="finance-label">Label merch</span>
+                  <span className="finance-value text-sage">{fmtMoney(recurringForecast.merch)}</span>
+                </div>
+              </>
+            )}
             <div className="finance-row">
               <span className="finance-label">Studio (active project)</span>
               <span className="finance-value text-rust">
@@ -461,8 +479,8 @@ function LabelContractCard({ state, onDrop, onSign, onView, onDismiss }: {
             360 Participation <span style={{ color: threeSixty.color, fontWeight: 700 }}>({threeSixty.severity})</span>
           </div>
           <div className="cuts-grid">
-            <CutPill label="Streaming" value={lbl.streamingCut} />
-            <CutPill label="Tour Gross" value={lbl.tourGrossCut} />
+            <CutPill label="Master cut" value={lbl.streamingCut} />
+            <CutPill label="Tour cut" value={lbl.tourGrossCut} />
             <CutPill label="Merch" value={lbl.merchCut} />
             <CutPill label="Sync" value={lbl.syncCut} />
             <CutPill label="Publishing" value={lbl.publishingCut} />

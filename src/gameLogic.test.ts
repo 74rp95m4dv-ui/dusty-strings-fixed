@@ -1,9 +1,35 @@
 import { describe, expect, it } from "vitest";
-import { INITIAL_STATE, calculateRecordingWeeks, clamp, createLabelMoment, getLabelRelationshipMood, labelMerchRoyalty, runPublishingAccounting, weeklyLabelMerchRoyalty, type SignedLabel, type SignedPublishing } from "./gameLogic";
+import {
+  INITIAL_STATE, calculateRecordingWeeks, clamp, createLabelMoment, getLabelRelationshipMood,
+  fmtMoney, labelMerchRoyalty, recoupProgress, runLabelAccounting, runPublishingAccounting, settleLabelShare,
+  syncPayoutFor, weeklyLabelMerchBreakdown, weeklyLabelMerchRoyalty, type SignedLabel, type SignedPublishing,
+} from "./gameLogic";
+
+function signedLabel(overrides: Partial<SignedLabel> = {}): SignedLabel {
+  return {
+    labelId: "test", name: "Test Records", exec: "A&R", type: "indie",
+    advance: 1000, advanceRecouped: 0, recordingFund: 0, recordingFundUsed: 0,
+    royaltyRate: 0.15, recoupRate: 1,
+    streamingCut: 0.2, tourGrossCut: 0, merchCut: 0, syncCut: 0, publishingCut: 0,
+    marketingCommitment: 0, marketingBoost: 1, marketingSpendYTD: 0,
+    albumsCommitted: 0, albumsDelivered: 0, optionsRemaining: 0, optionWeeks: 52,
+    weeksLeft: 104, totalWeeks: 104, signedAtWeek: 1,
+    crossCollateralization: false, controlledComposition: 1, controlledCompositionCap: 12,
+    suspensionRights: false, keyPersonClause: false, creativeControl: 50,
+    approvalRights: [], isRecouped: false, perks: [],
+    ...overrides,
+  };
+}
 
 describe("core career economy", () => {
   it("keeps recording schedules within the three-week minimum", () => {
     expect(calculateRecordingWeeks("Single", 1, "home_studio", "self", "rush")).toBeGreaterThanOrEqual(3);
+  });
+
+  it("formats small negative amounts without a negative zero", () => {
+    expect(fmtMoney(-0.4)).toBe("$0");
+    expect(fmtMoney(-1.6)).toBe("−$2");
+    expect(fmtMoney(0)).toBe("$0");
   });
 
   it("caps player-facing values to their requested bounds", () => {
@@ -34,7 +60,7 @@ describe("core career economy", () => {
     expect(weeklyLabelMerchRoyalty(unsigned)).toBe(0);
 
     const signed = structuredClone(INITIAL_STATE);
-    signed.currentLabel = { labelId: "test", name: "Test Records", exec: "A&R", type: "indie" } as SignedLabel;
+    signed.currentLabel = { labelId: "test", name: "Test Records", exec: "A&R", type: "indie", merchCut: 0 } as SignedLabel;
     signed.fans = 10_000;
     signed.superfans = 500;
     signed.fame = 40;
@@ -44,7 +70,70 @@ describe("core career economy", () => {
     expect(indie).toBeGreaterThan(0);
     expect(labelMerchRoyalty("indie")).toBe(0.30);
 
-    signed.currentLabel = { ...signed.currentLabel, type: "major" };
+    signed.currentLabel = { ...signed.currentLabel, type: "major", merchCut: 0.15 };
     expect(weeklyLabelMerchRoyalty(signed)).toBeLessThan(indie);
+  });
+
+  it("splits label-run merch between the artist royalty and the 360 cut", () => {
+    const signed = structuredClone(INITIAL_STATE);
+    signed.currentLabel = { labelId: "test", name: "Test Records", exec: "A&R", type: "major", merchCut: 0.15 } as SignedLabel;
+    signed.fans = 10_000;
+    signed.superfans = 500;
+    signed.fame = 40;
+    signed.hype = 20;
+
+    const merch = weeklyLabelMerchBreakdown(signed);
+    expect(merch.artistRoyalty).toBeGreaterThan(0);
+    expect(merch.labelShare).toBe(Math.floor(merch.artistRoyalty * 0.15));
+    expect(merch.artistNet).toBe(merch.artistRoyalty - merch.labelShare);
+  });
+});
+
+describe("label royalty and sync accounting", () => {
+  it("recoups the advance before paying a royalty", () => {
+    const acct = runLabelAccounting(signedLabel(), 500, 0, 0, 0, 0);
+    expect(acct.totalLabelShare).toBe(100);
+    expect(acct.recoupedThisWeek).toBe(100);
+    expect(acct.isRecouped).toBe(false);
+    expect(acct.royaltyBonus).toBe(0);
+  });
+
+  it("pays a royalty only on the amount that clears recoupment", () => {
+    const acct = runLabelAccounting(signedLabel({ advanceRecouped: 950 }), 500, 0, 0, 0, 0);
+    expect(acct.recoupedThisWeek).toBe(50);
+    expect(acct.isRecouped).toBe(true);
+    expect(acct.royaltyBonus).toBeCloseTo(7.5);
+  });
+
+  it("settles a single label share against the advance", () => {
+    const settlement = settleLabelShare(signedLabel({ advanceRecouped: 950 }), 100);
+    expect(settlement.recoupedThisWeek).toBe(50);
+    expect(settlement.isRecouped).toBe(true);
+    expect(settlement.royaltyBonus).toBeCloseTo(7.5);
+  });
+
+  it("pays a royalty on the full label share once the advance is clear", () => {
+    const acct = runLabelAccounting(signedLabel({ advanceRecouped: 1000, isRecouped: true }), 500, 0, 0, 0, 0);
+    expect(acct.recoupedThisWeek).toBe(0);
+    expect(acct.isRecouped).toBe(true);
+    expect(acct.royaltyBonus).toBeCloseTo(15);
+  });
+
+  it("does not pay a royalty on the share that exactly finishes recoupment", () => {
+    const acct = runLabelAccounting(signedLabel({ advanceRecouped: 900 }), 500, 0, 0, 0, 0);
+    expect(acct.recoupedThisWeek).toBe(100);
+    expect(acct.isRecouped).toBe(true);
+    expect(acct.royaltyBonus).toBe(0);
+  });
+
+  it("applies the sync cut only while signed", () => {
+    expect(syncPayoutFor({ payout: 10000 }, null)).toEqual({ gross: 10000, labelShare: 0, artistNet: 10000 });
+    expect(syncPayoutFor({ payout: 10000 }, signedLabel({ syncCut: 0.15 }))).toEqual({ gross: 10000, labelShare: 1500, artistNet: 8500 });
+  });
+
+  it("handles a zero recoupable balance without NaN", () => {
+    const progress = recoupProgress(signedLabel({ advance: 0, advanceRecouped: 0 }));
+    expect(progress.pct).toBe(1);
+    expect(progress.status).toContain("FULLY RECOUPED");
   });
 });

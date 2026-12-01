@@ -54,8 +54,8 @@ export default function LabelOfferModal({ offer, allOffers, state, onSign, onClo
           <div className="offer-section-title">360 Participation</div>
           <div className="cuts-visual">
             {Object.entries({
-              Streaming: offer.streamingCut,
-              "Tour Gross": offer.tourGrossCut,
+              "Master cut": offer.streamingCut,
+              "Tour cut": offer.tourGrossCut,
               Merch: offer.merchCut,
               Sync: offer.syncCut,
               Publishing: offer.publishingCut,

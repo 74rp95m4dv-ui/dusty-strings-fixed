@@ -320,7 +320,7 @@ export interface Label {
 
   // ── 360 Deal Cuts (what label takes OFF THE TOP of each stream) ──
   streamingCut: number;      // 0..1
-  tourGrossCut: number;        // 0..1 — of tour GROSS revenue
+  tourGrossCut: number;        // 0..1 — of tour net after expenses
   merchCut: number;          // 0..1
   syncCut: number;           // 0..1
   publishingCut: number;     // 0..1 — of songwriting/publishing income
@@ -766,16 +766,30 @@ export const LABEL_MERCH_ROYALTY_RATES: Record<string, number> = {
 export function labelMerchRoyalty(labelType: string): number {
   return LABEL_MERCH_ROYALTY_RATES[labelType] ?? 0.20;
 }
-/** The artist's cut of last week's label-run merch, before it is paid out. */
-export function weeklyLabelMerchRoyalty(s: GameState): number {
-  if (!s.currentLabel) return 0;
+export interface LabelMerchBreakdown {
+  grossProfit: number;
+  artistRoyalty: number;
+  labelShare: number;
+  artistNet: number;
+}
+
+/** Label-run storefront profit split between the artist royalty and the label's 360 cut. */
+export function weeklyLabelMerchBreakdown(s: GameState): LabelMerchBreakdown {
+  if (!s.currentLabel) return { grossProfit: 0, artistRoyalty: 0, labelShare: 0, artistNet: 0 };
   const sf = s.superfans ?? 0;
   const casuals = Math.max(0, s.fans - sf);
   const grossProfit = Math.floor(
     ((casuals * 0.004) + (sf * 0.035) + (s.fame * 0.7) + (s.hype * 0.35)) *
     (1 + Math.min(0.35, s.catalog.length * 0.05)),
   );
-  return Math.max(0, Math.floor(grossProfit * labelMerchRoyalty(s.currentLabel.type)));
+  const artistRoyalty = Math.max(0, Math.floor(grossProfit * labelMerchRoyalty(s.currentLabel.type)));
+  const labelShare = Math.floor(artistRoyalty * clamp(s.currentLabel.merchCut ?? 0, 0, 1));
+  return { grossProfit, artistRoyalty, labelShare, artistNet: Math.max(0, artistRoyalty - labelShare) };
+}
+
+/** The artist's net cut of last week's label-run merch, after the label's 360 cut. */
+export function weeklyLabelMerchRoyalty(s: GameState): number {
+  return weeklyLabelMerchBreakdown(s).artistNet;
 }
 
 export function getRiskLabel(risk: DealRisk): { text: string; color: string; icon: string } {
@@ -849,7 +863,7 @@ export function generateLawyerNote(offer: LabelOffer): string {
 
   if (offer.crossCollateralization) notes.push("CROSS-COLLATERALIZATION: Every album pays for every other album. Dangerous.");
   if (offer.suspensionRights) notes.push("SUSPENSION RIGHTS: They can freeze you indefinitely.");
-  if (offer.tourGrossCut > 0.10) notes.push(`Tour gross cut of ${Math.round(offer.tourGrossCut*100)}% — they'll take a bite before you pay your crew.`);
+  if (offer.tourGrossCut > 0.10) notes.push(`Tour cut of ${Math.round(offer.tourGrossCut*100)}% — they take a slice of the tour's net.`);
   if (offer.merchCut > 0.10) notes.push(`Merch cut of ${Math.round(offer.merchCut*100)}% — your table revenue isn't fully yours.`);
   if (offer.publishingCut > 0.10) notes.push(`Publishing cut of ${Math.round(offer.publishingCut*100)}% — they want your songwriting money too.`);
   if (offer.creativeControl < 35) notes.push("Low creative control. Expect notes on your mixes, your look, and your singles.");
@@ -1075,6 +1089,38 @@ export interface WeeklyLabelAccounting {
   artistNetThisWeek: number;
 }
 
+export interface LabelShareSettlement {
+  advanceRemainingBefore: number;
+  recoupedThisWeek: number;
+  advanceRemainingAfter: number;
+  isRecouped: boolean;
+  royaltyBonus: number;
+}
+
+/** Applies one revenue stream's label share to the advance and returns the result. */
+export function settleLabelShare(label: SignedLabel, labelShare: number): LabelShareSettlement {
+  const share = Math.max(0, labelShare);
+  const advanceRemainingBefore = getLabelRecoupmentRemaining(label);
+  const recoupedThisWeek = Math.min(share * label.recoupRate, advanceRemainingBefore);
+  const advanceRemainingAfter = Math.max(0, advanceRemainingBefore - recoupedThisWeek);
+  const isRecouped = advanceRemainingAfter <= 0;
+
+  // Royalty bonus: after recoupment, artist gets royaltyRate % of label's share.
+  // If the advance was already clear, the full share pays. If it clears this
+  // week, only the amount beyond the recouping share pays.
+  const royaltyBase = isRecouped
+    ? (advanceRemainingBefore <= 0 ? share : Math.max(0, share - recoupedThisWeek))
+    : 0;
+
+  return {
+    advanceRemainingBefore,
+    recoupedThisWeek,
+    advanceRemainingAfter,
+    isRecouped,
+    royaltyBonus: royaltyBase * label.royaltyRate,
+  };
+}
+
 // Run weekly accounting for a signed label contract.
 // Returns how much the ARTIST actually gets paid this week.
 export function runLabelAccounting(
@@ -1099,18 +1145,7 @@ export function runLabelAccounting(
   const artPublishing = publishingRev - lblPublishing;
   const totalArtistKeep = artStreaming + artTour + artMerch + artSync + artPublishing;
 
-  const remainingBefore = getLabelRecoupmentRemaining(label);
-  const recoupThisWeek = Math.min(totalLabelShare * label.recoupRate, remainingBefore);
-  const remainingAfter = remainingBefore - recoupThisWeek;
-  const nowRecouped = remainingAfter <= 0;
-
-  // Royalty bonus: after recoupment, artist gets royaltyRate % of label's share
-  let royaltyBonus = 0;
-  if (nowRecouped) {
-    const excess = totalLabelShare - recoupThisWeek; // if label share > remaining balance
-    const royaltyBase = excess > 0 ? excess : totalLabelShare;
-    royaltyBonus = royaltyBase * label.royaltyRate;
-  }
+  const settlement = settleLabelShare(label, totalLabelShare);
 
   return {
     streamingRevenue: streamingRev,
@@ -1130,12 +1165,12 @@ export function runLabelAccounting(
     artistSyncKeep: artSync,
     artistPublishingKeep: artPublishing,
     totalArtistKeep,
-    advanceRemainingBefore: remainingBefore,
-    recoupedThisWeek: recoupThisWeek,
-    advanceRemainingAfter: Math.max(0, remainingAfter),
-    isRecouped: nowRecouped,
-    royaltyBonus,
-    artistNetThisWeek: totalArtistKeep + royaltyBonus,
+    advanceRemainingBefore: settlement.advanceRemainingBefore,
+    recoupedThisWeek: settlement.recoupedThisWeek,
+    advanceRemainingAfter: settlement.advanceRemainingAfter,
+    isRecouped: settlement.isRecouped,
+    royaltyBonus: settlement.royaltyBonus,
+    artistNetThisWeek: totalArtistKeep + settlement.royaltyBonus,
   };
 }
 
@@ -1203,9 +1238,9 @@ export function recoupProgress(label: SignedLabel): {
   status: string;
 } {
   const recoupableBalance = getLabelRecoupableBalance(label);
-  const pct = clamp(label.advanceRecouped / recoupableBalance, 0, 1);
+  const pct = recoupableBalance > 0 ? clamp(label.advanceRecouped / recoupableBalance, 0, 1) : 1;
   const formatted = `${fmtMoney(label.advanceRecouped)} / ${fmtMoney(recoupableBalance)}`;
-  const status = label.isRecouped
+  const status = recoupableBalance <= 0 || label.isRecouped
     ? "✓ FULLY RECOUPED — royalties now paying"
     : pct > 0.75
     ? "Almost there"
@@ -3504,10 +3539,51 @@ export const PREMIUM_MULTIPLIER = 3.2;
 
 export const SPOTIFY_MIN_STREAMS = 1000;
 
+export const DEFAULT_PLATFORM_MIX: Record<string, number> = {
+  spotify: 0.52, apple: 0.22, amazon: 0.12, youtube: 0.09,
+  tidal: 0.02, deezer: 0.02, pandora: 0.01,
+};
+export const DEFAULT_PREMIUM_RATIO = 0.45;
+export const STREAMING_REVENUE_BASE = 0.00272;
+
+/** Blended per-stream rate for a release's platform, premium, and geographic mix. */
+export function computeStreamingRate(
+  platformMix: Record<string, number>,
+  geoDist: Record<string, number>,
+  premiumRatio: number,
+): number {
+  const premium = clamp(premiumRatio, 0, 1);
+  let platformBlend = 0;
+  let premiumLift = 0;
+  for (const platform of STREAMING_PLATFORMS) {
+    const share = platformMix[platform.id] ?? 0;
+    platformBlend += share * platform.ratePerStream;
+    premiumLift += share * platform.ratePerStream * (PREMIUM_SPLIT[platform.id] ?? 0) * (PREMIUM_MULTIPLIER - 1) * premium;
+  }
+  let geoBlend = 0;
+  for (const [country, share] of Object.entries(geoDist)) {
+    geoBlend += share * (GEO_RATE_MODIFIERS[country] ?? 1);
+  }
+  return (platformBlend + premiumLift) * geoBlend;
+}
+
+const DEFAULT_STREAMING_RATE = computeStreamingRate(DEFAULT_PLATFORM_MIX, DEFAULT_GEO_DIST, DEFAULT_PREMIUM_RATIO);
+
+/** Revenue-neutral streaming rate: default mix earns the legacy base rate. */
+export function effectiveStreamingRate(
+  platformMix: Record<string, number>,
+  geoDist: Record<string, number>,
+  premiumRatio: number,
+): number {
+  const baseline = DEFAULT_STREAMING_RATE > 0 ? DEFAULT_STREAMING_RATE : 1;
+  return STREAMING_REVENUE_BASE * (computeStreamingRate(platformMix, geoDist, premiumRatio) / baseline);
+}
+
 export function fmt(n: number): string { return n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : Math.floor(n).toString(); }
 export function fmtMoney(n: number): string {
-  const abs = Math.abs(Math.round(n));
-  const sign = n < 0 ? "−$" : "$";
+  const rounded = Math.round(n);
+  const abs = Math.abs(rounded);
+  const sign = rounded < 0 ? "−$" : "$";
   return sign + (abs >= 1000 ? abs.toLocaleString() : abs);
 }
 
@@ -4903,8 +4979,77 @@ export function getCareerReadiness(state: Pick<GameState, "balanceProfile" | "to
 
 export function applyCareerProgressionCaps(state: GameState): void {
   const readiness = getCareerReadiness(state);
-  state.fame = Math.min(state.fame, readiness.fameCap);
+  if (state.fame > readiness.fameCap) {
+    const overflow = state.fame - readiness.fameCap;
+    state.fame = readiness.fameCap;
+    state.hype = clamp(state.hype + overflow * 1.5, 0, 100);
+  }
   state.rep = Math.min(state.rep, readiness.repCap);
+}
+
+/** Peak-stream reach grows with the existing audience but with diminishing returns. */
+export function computeReachMultiplier(fans: number, superfans: number): number {
+  const safeFans = Math.max(0, fans);
+  const fanReach = 1 + Math.pow(safeFans / 1000, 0.35) * 0.35;
+  const loyalty = safeFans > 0 ? clamp(superfans / safeFans, 0, 1) : 0;
+  return fanReach * (1 + loyalty * 0.25);
+}
+
+/** Income from fan-scaled performance actions, capped so large fanbases can't print cash. */
+export function performanceActionIncome(
+  fans: number,
+  fame: number,
+  pct: number,
+  variance: number,
+  balanceProfile: GameState["balanceProfile"],
+): number {
+  const raw = Math.max(0, fans) * pct;
+  const cap = balanceProfile === "progression_v2" ? 500 + Math.max(0, fame) * 50 : Number.POSITIVE_INFINITY;
+  return Math.floor(Math.min(raw, cap) * variance);
+}
+
+/** Fame gained from a release, scaled by reach and remaining headroom. */
+export function computeReleaseFameGain(
+  state: Pick<GameState, "fame" | "balanceProfile">,
+  outcome: "Flop" | "Moderate" | "Hit" | "Viral",
+  peakStreams: number,
+  fansGained: number,
+): number {
+  if (state.balanceProfile !== "progression_v2") {
+    return ({ Flop: -2, Moderate: 2, Hit: 6, Viral: 15 } as Record<string, number>)[outcome] ?? 0;
+  }
+  if (outcome === "Flop") return -1;
+  const base = ({ Moderate: 0.5, Hit: 2.5, Viral: 6 } as Record<string, number>)[outcome] ?? 0;
+  const reach = Math.max(0, peakStreams) + Math.max(0, fansGained) * 2;
+  const scale = Math.max(0.5, Math.log10(1 + reach / 1000));
+  const headroom = 0.5 + (1 - clamp(state.fame, 0, 100) / 100);
+  return base * scale * headroom;
+}
+
+/** Weekly fame and rep decay once a release is old enough. */
+export function computeFameDecay(
+  fame: number,
+  rep: number,
+  balanceProfile: GameState["balanceProfile"],
+): { fame: number; rep: number } {
+  if (balanceProfile !== "progression_v2") {
+    return { fame: Math.max(0, fame - 0.6), rep: Math.max(0, rep - 0.2) };
+  }
+  return {
+    fame: Math.max(0, fame - Math.max(0.1, fame * 0.03)),
+    rep: Math.max(0, rep - Math.max(0.1, rep * 0.015)),
+  };
+}
+
+/** Fame premium on ticket prices, scaled by venue tier so clubs don't charge arena prices. */
+export function computeFameTicketPremium(
+  fame: number,
+  venueTier: number,
+  balanceProfile: GameState["balanceProfile"],
+): number {
+  if (balanceProfile !== "progression_v2") return Math.floor(fame * 0.8);
+  const tier = clamp(venueTier, 1, 7);
+  return Math.floor((fame * (30 + tier * 12)) / 100);
 }
 
 export const INITIAL_STATE: GameState = {
@@ -4999,9 +5144,9 @@ export const INITIAL_STATE: GameState = {
   completedArcs: [],
   pendingArcChoice: null,
   // ── Streaming v2.0 defaults ──
-  platformMix: { spotify: 0.52, apple: 0.22, amazon: 0.12, youtube: 0.09, tidal: 0.02, deezer: 0.02, pandora: 0.01 },
+  platformMix: { ...DEFAULT_PLATFORM_MIX },
   geoDist: { US: 0.62, UK: 0.08, CA: 0.05, DE: 0.03, AU: 0.02, FR: 0.02, BR: 0.03, MX: 0.02, IN: 0.01, other: 0.12 },
-  premiumRatio: 0.45,
+  premiumRatio: DEFAULT_PREMIUM_RATIO,
 
   // ── Touring Features v2.0 defaults ──
   setlistConfig: { deepCutCount: 1, hitCount: 4, newMaterialCount: 1, totalSlots: 6 },
@@ -5193,6 +5338,17 @@ export interface SyncOffer {
   selloutHit: number;
   weeksToRespond: number;
   description: string;
+}
+
+/** Splits a sync payout between the label's 360 cut and the artist. */
+export function syncPayoutFor(offer: Pick<SyncOffer, "payout">, label: SignedLabel | null): {
+  gross: number;
+  labelShare: number;
+  artistNet: number;
+} {
+  const cut = clamp(label?.syncCut ?? 0, 0, 1);
+  const labelShare = Math.floor(offer.payout * cut);
+  return { gross: offer.payout, labelShare, artistNet: offer.payout - labelShare };
 }
 
 export const SYNC_SHOWS = [

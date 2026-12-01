@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { fmt, fmtMoney, getCareerTierIdx, CAREER_TIERS, getBurnoutTier, getFeature } from "../gameLogic";
+import { fmt, fmtMoney, getCareerTierIdx, getCareerReadiness, CAREER_TIERS, getBurnoutTier, getFeature } from "../gameLogic";
 import type { FestivalBooking, GameState, WeeklyLedgerEntry } from "../gameLogic";
 import type { GameController } from "../useGameState";
 import type { DrawerType, TabId } from "./GameScreen";
@@ -22,6 +22,7 @@ export default function DashboardTab(props: DashboardProps) {
   const s = props.state;
   const [confirmation, setConfirmation] = useState<"scrub" | "abort" | null>(null);
   const tier = CAREER_TIERS[getCareerTierIdx(s.fame)];
+  const fameCap = getCareerReadiness(s).fameCap;
   const burn = getBurnoutTier(s.burnout ?? 0);
   const street = s.streetHustle && !s.streetHustle.graduated ? s.streetHustle : null;
   const streetSetBooked = !!street?.pendingPerformance || street?.lastCircuitWeek === s.week;
@@ -77,6 +78,17 @@ export default function DashboardTab(props: DashboardProps) {
         </div>
         <button className="btn btn-lime btn-sm" onClick={primaryAction.action}>Go</button>
       </section>
+
+      {s.money < 0 && (
+        <section className="next-move" aria-label="Financial warning">
+          <div>
+            <span className="next-move-kicker">Financial warning</span>
+            <strong className="text-rust">You're in the red</strong>
+            <p>Trim costs, take a loan, or book income before the next week.</p>
+          </div>
+          <button className="btn btn-sm" onClick={() => props.onSwitchTab("office")}>Open office</button>
+        </section>
+      )}
 
       {/* Big Stats */}
       <div className="bigstat-row stagger-1">
@@ -303,6 +315,7 @@ export default function DashboardTab(props: DashboardProps) {
         <div className="card">
           <div className="card-title">Vitals</div>
           <StatBar name="Fame" val={s.fame} max={100} color="f-lime" />
+          {fameCap < 100 && <div className="tip-text">Fame is capped at {fameCap} until your foundation grows. Extra fame converts to hype.</div>}
           <StatBar name="Rep" val={s.rep} max={100} color="f-green" />
           <StatBar name="Energy" val={s.energy} max={100} color="f-blue" />
           <StatBar name="Hype" val={s.hype} max={100} color="f-purple" />

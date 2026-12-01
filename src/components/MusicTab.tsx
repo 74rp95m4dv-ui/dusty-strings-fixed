@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { buildChart, fmt, fmtMoney, getTrackDevelopment, SPOTIFY_MIN_STREAMS, STREAMING_PLATFORMS, BASE_STREAMING_RATE, getMarketEra, getReleaseFormat, RELEASE_FORMATS, CAREER_IDENTITIES, type CampaignAllocation, type GameState, type ReleaseFormat, type UnreleasedProject } from "../gameLogic";
+import { buildChart, fmt, fmtMoney, getTrackDevelopment, SPOTIFY_MIN_STREAMS, STREAMING_PLATFORMS, BASE_STREAMING_RATE, getMarketEra, getReleaseFormat, RELEASE_FORMATS, CAREER_IDENTITIES, type CampaignAllocation, type GameState, type ReleaseFormat, type TrackEntry, type UnreleasedProject } from "../gameLogic";
+import { formatOriginEffect, getSignatureSongView } from "../gameSystems/songbook";
 import type { GameController } from "../useGameState";
 
 const DEFAULT_ALLOCATION: CampaignAllocation = { streaming: 25, radio: 25, press: 25, live: 25 };
@@ -14,7 +15,7 @@ type MusicSelection = { kind: "unreleased"; id: string } | { kind: "release"; id
 
 export default function MusicTab(game: MusicTabProps) {
   const { state, doReleaseProject, doSubmitLabelRelease, doReviseLabelSubmission, doDeleteUnreleased, doReissueRelease, doFocusPromotion, onOpenDrawer } = game;
-  const [view, setView] = useState<"workspace" | "insights">("workspace");
+  const [view, setView] = useState<"workspace" | "insights" | "songbook">("workspace");
   const [selection, setSelection] = useState<MusicSelection | null>(null);
   const [releaseTarget, setReleaseTarget] = useState<UnreleasedProject | null>(null);
   const weeklyStreams = state.catalog.reduce((sum, item) => sum + (item.weeklyStreams || 0), 0);
@@ -49,7 +50,7 @@ export default function MusicTab(game: MusicTabProps) {
     <header className="music-header"><div><div className="pg-title">Music</div><div className="tip-text">Pick a project or release, then work the catalog.</div></div><div className="music-header-stat"><span>This week</span><strong>{fmt(weeklyStreams)}</strong><small>{fmtMoney(weeklyRevenue)}</small></div></header>
     <section className="music-insight-summary music-market-summary"><div><span>Market year</span><strong>{state.currentYear}</strong></div><div className="music-market-brief"><span>{era.name}</span><strong>{era.marketNote}</strong><small>{era.promotionNote}</small></div><div><span>Formats</span><strong>{era.formats.map(format => RELEASE_FORMATS[format].short).join(" · ")}</strong></div></section>
     {identity && <div className="tip-text" style={{ marginTop: 8 }}>Public identity: <b>{identity.title}</b> · {identity.perk}</div>}
-    <div className="music-switcher" role="tablist" aria-label="Music views"><button role="tab" aria-selected={view === "workspace"} className={view === "workspace" ? "active" : ""} onClick={() => setView("workspace")}>Workspace</button><button role="tab" aria-selected={view === "insights"} className={view === "insights" ? "active" : ""} onClick={() => setView("insights")}>Insights</button></div>
+    <div className="music-switcher" role="tablist" aria-label="Music views"><button role="tab" aria-selected={view === "workspace"} className={view === "workspace" ? "active" : ""} onClick={() => setView("workspace")}>Workspace</button><button role="tab" aria-selected={view === "insights"} className={view === "insights" ? "active" : ""} onClick={() => setView("insights")}>Insights</button><button role="tab" aria-selected={view === "songbook"} className={view === "songbook" ? "active" : ""} onClick={() => setView("songbook")}>Songbook</button></div>
 
     {view === "workspace" && <div className="music-workspace-grid stagger-1">
       <aside className="music-master-list" aria-label="Your music">
@@ -91,6 +92,7 @@ export default function MusicTab(game: MusicTabProps) {
           {activeSubmission && <div className={`card-sm ${activeSubmission.status === "held" ? "text-rust" : "text-muted"}`}>
             {activeSubmission.status === "under_review" ? `A&R review returns week ${activeSubmission.reviewWeek}.` : activeSubmission.status === "approved" ? "A&R approved — ready to launch." : activeSubmission.status === "revision_requested" ? "A&R requested one revision." : "A&R has put this release on hold."}
           </div>}
+          <details className="music-nested-detail"><summary>Songs and origins</summary><div className="music-origin-list">{activeProject.tracks.map(track => <div key={track.name}><b>{track.name}</b><small>{track.origin?.label ?? "No story yet"}</small></div>)}</div></details>
           <div className="music-detail-actions">
             {activeSubmission?.status === "approved" ? <button className="btn btn-sm btn-lime" onClick={() => launch(activeProject.id, activeSubmission.leadTrackIndex, activeSubmission.allocation, false, activeSubmission.releaseFormat)}>Launch approved release</button>
               : activeSubmission?.status === "held" ? <><button className="btn btn-sm btn-danger" onClick={() => launch(activeProject.id, activeSubmission.leadTrackIndex, activeSubmission.allocation, true, activeSubmission.releaseFormat)}>Override & release</button><button className="btn btn-sm" onClick={() => setReleaseTarget(activeProject)}>View campaign</button></>
@@ -119,6 +121,8 @@ export default function MusicTab(game: MusicTabProps) {
           </div>
           <div className="text-muted">Gross market: {fmtMoney(sales.physical)} physical · {fmtMoney(sales.download)} downloads · {fmtMoney(sales.streaming)} streaming</div>
           {lead && <div className="tip-text">Lead: <b>{lead.name}</b></div>}
+          {lead?.origin && <div className="song-origin-line"><span>{lead.origin.label}</span><p>{lead.origin.text}</p><small>{formatOriginEffect(lead.origin)}</small></div>}
+          <details className="music-nested-detail"><summary>Songs and origins</summary><div className="music-origin-list">{activeCatalog.tracks.map(track => <div key={track.name}><b>{track.name}</b><small>{track.origin?.label ?? "No story recorded"}{track.heat ? ` · ${fmt(track.heat)} heat` : ""}</small></div>)}</div></details>
           {state.pendingReissue?.releaseId === activeCatalog.id && <div className="text-sage">Reissue arrives next week.</div>}
           {activeCatalog.campaign && <div className="text-muted">Campaign: {activeCatalog.campaign.allocation.streaming}% streaming · {activeCatalog.campaign.allocation.radio}% radio · {activeCatalog.campaign.allocation.press}% press · {activeCatalog.campaign.allocation.live}% live {activeCatalog.campaign.approvalOverride ? "· overridden label notes" : ""}</div>}
           {activeCatalog.totalStreams < SPOTIFY_MIN_STREAMS && <div className="text-rust">{fmt(SPOTIFY_MIN_STREAMS - activeCatalog.totalStreams)} to streaming threshold</div>}
@@ -138,7 +142,84 @@ export default function MusicTab(game: MusicTabProps) {
     {view === "insights" && <div className="music-insights stagger-1"><section className="music-insight-summary"><div><span>Weekly streams</span><strong>{fmt(weeklyStreams)}</strong></div><div><span>Weekly revenue</span><strong className="text-sage">{fmtMoney(weeklyRevenue)}</strong></div><div><span>Charting songs</span><strong>{mySongs.length}</strong></div></section>
       <details className="music-insight-panel"><summary><span>Charts</span><small>{mySongs.length ? `${mySongs.length} of your songs charting` : "No songs charting"}</small></summary><div className="music-insight-body">{mySongs.map(item => <div key={item.id} className="chart-row me"><div className="chart-pos">#{item.pos}</div><div style={{ flex: 1 }}>{item.title}</div><div>{fmt(item.streams)}</div></div>)}<details className="music-nested-detail"><summary>Top 20 chart</summary>{chart.slice(0, 20).map(item => <div className={`chart-row ${item.isMe ? "me" : ""}`} key={`${item.pos}-${item.title}`}><div className="chart-pos">#{item.pos}</div><div style={{ flex: 1 }}>{item.title}</div><div className="text-muted">{item.artist}</div></div>)}</details></div></details>
     </div>}
+    {view === "songbook" && <SongbookView state={state} />}
     {releaseTarget && <ReleaseCampaignBuilder project={releaseTarget} state={state} onClose={() => setReleaseTarget(null)} onLaunch={(index: number, allocation?: CampaignAllocation, override?: boolean, format?: ReleaseFormat) => launch(releaseTarget.id, index, allocation, override, format)} onSubmit={(index: number, allocation: CampaignAllocation, format: ReleaseFormat) => { doSubmitLabelRelease(releaseTarget.id, index, allocation, format); setReleaseTarget(null); }} onRevise={(index: number, allocation: CampaignAllocation, format: ReleaseFormat) => { doReviseLabelSubmission(releaseTarget.id, index, allocation, format); setReleaseTarget(null); }} />}
+  </div>;
+}
+
+type SongbookFilter = "all" | "signature" | "live" | "deep";
+
+function SongbookView({ state }: { state: GameState }) {
+  const [filter, setFilter] = useState<SongbookFilter>("all");
+  const signature = getSignatureSongView(state);
+  const signatureKey = signature ? `${signature.release.id}:${signature.trackIndex}` : null;
+  const catalogGroups = [...state.catalog]
+    .sort((a, b) => (b.releasedWeek ?? 0) - (a.releasedWeek ?? 0))
+    .map(release => ({
+      id: release.id,
+      title: release.title,
+      type: release.type,
+      inVault: false,
+      leadTrackIndex: release.leadTrackIndex,
+      tracks: release.tracks ?? [],
+    }));
+  const vaultGroups = state.unreleased.map(project => ({
+    id: project.id,
+    title: project.title,
+    type: project.type,
+    inVault: true,
+    leadTrackIndex: project.leadTrackIndex,
+    tracks: project.tracks ?? [],
+  }));
+  const groups = [...vaultGroups, ...catalogGroups].filter(group => group.tracks.length > 0);
+  const visibleGroups = groups.map(group => ({
+    ...group,
+    rows: group.tracks
+      .map((track, index) => ({ track, index }))
+      .filter(({ track, index }) => {
+        const isSignature = signatureKey === `${group.id}:${index}`;
+        if (filter === "signature") return isSignature;
+        if (filter === "live") return isSignature || (track.plays ?? 0) >= 3;
+        if (filter === "deep") return !isSignature && index !== group.leadTrackIndex;
+        return true;
+      }),
+  })).filter(group => group.rows.length > 0);
+
+  return <div className="songbook stagger-1">
+    {signature && <section className="songbook-signature" aria-label="Signature song">
+      <div className="music-section-kicker">Your signature song</div>
+      <h2>{signature.title}</h2>
+      <p>{signature.origin?.text ?? "The one they know you for."}</p>
+      <div className="songbook-signature-meta">
+        {signature.origin?.label && <span>{signature.origin.label}</span>}
+        <span>{signature.release.title}</span>
+        {state.signatureSong?.sinceWeek && <span>Since week {state.signatureSong.sinceWeek}</span>}
+        <span>{fmt(signature.heat)} heat</span>
+        <span>{signature.plays} live plays</span>
+      </div>
+    </section>}
+    <div className="songbook-filters" role="group" aria-label="Songbook filter">
+      {([
+        ["all", "All songs"],
+        ["signature", "Signature"],
+        ["live", "Live staples"],
+        ["deep", "Deep cuts"],
+      ] as Array<[SongbookFilter, string]>).map(([id, label]) => <button key={id} className={`btn btn-sm ${filter === id ? "btn-lime" : ""}`} aria-pressed={filter === id} onClick={() => setFilter(id)}>{label}</button>)}
+    </div>
+    {groups.length === 0 ? <div className="empty-state">Your songbook is empty. Write your first song.</div>
+      : visibleGroups.length === 0 ? <div className="empty-state">No songs match this filter yet.</div>
+        : visibleGroups.map(group => <section className="songbook-release" key={group.id}>
+          <header className="songbook-release-head"><div><strong>{group.title}</strong><small>{group.type} · {group.inVault ? "In the vault" : `${group.tracks.length} song${group.tracks.length === 1 ? "" : "s"}`}</small></div></header>
+          {group.rows.map(({ track, index }) => {
+            const isSignature = signatureKey === `${group.id}:${index}`;
+            return <details className={`songbook-song ${isSignature ? "is-signature" : ""}`} key={`${group.id}-${track.name}-${index}`}>
+              <summary><b>{track.name}{isSignature && <span className="songbook-badge">Signature</span>}</b><span className="songbook-song-meta">{track.origin?.label ?? "No story recorded"}<br />{group.inVault ? "Unreleased" : `${fmt(track.heat ?? 0)} heat · ${track.plays ?? 0} plays`}</span></summary>
+              <div className="songbook-song-body">
+                {track.origin ? <><p>{track.origin.text}</p><small>{formatOriginEffect(track.origin)}</small></> : <p>No origin recorded for this song.</p>}
+              </div>
+            </details>;
+          })}
+        </section>)}
   </div>;
 }
 

@@ -8,7 +8,7 @@ import OfficeTab from "./OfficeTab";
 import LiveTab from "./LiveTab";
 import {
   ReleaseModal, TourWrapModal, SigningModal, AwardModal, LabelMomentModal,
-  MilestoneModal, NewspaperModal, ArcModal,
+  MilestoneModal, SignatureSongModal, NewspaperModal, ArcModal,
   FeatureModal, ManagerOfferModal, SignComponent, TourAftercareModal,
   ReleaseCinematic
 } from "./Modals";
@@ -192,6 +192,7 @@ const s = game.state;
       {s.signingPresentation && <SigningModal {...game} />}
       {s.awardPresentation && <AwardModal {...game} />}
       {s.milestonePresentation && <MilestoneModal {...game} />}
+      {s.signaturePresentation && <SignatureSongModal {...game} />}
       {s.pendingArcChoice && <ArcModal {...game} />}
       {s.pendingFeatureRequests?.length > 0 && <FeatureModal {...game} />}
       {activeOffer && (

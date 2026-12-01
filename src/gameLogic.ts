@@ -3903,6 +3903,33 @@ export function getCareerLabel(fame: number, fans: number, rep: number): string 
 }
 
 // ── GAME STATE TYPES ───────────────────────────────────────
+export type SongOriginKind =
+  | "love" | "loss" | "hometown" | "road" | "faith" | "outlaw"
+  | "working" | "redemption" | "party" | "portrait" | "escape" | "money";
+export type SongOriginStat = "lyrics" | "hook" | "live";
+
+/** The small, transparent mechanical tilt a chosen origin adds to a song. */
+export interface SongOriginEffect {
+  quality: number;
+  appeal: number;
+  lyrics: number;
+  hook: number;
+  live: number;
+}
+
+/** A song's story: where it came from, and the tiny creative tilt that implies. */
+export interface SongOrigin {
+  kind: SongOriginKind;
+  label: string;
+  text: string;
+  stat: SongOriginStat;
+  effect: SongOriginEffect;
+  week: number;
+  year: number;
+  eraId?: string;
+  themeId?: string;
+}
+
 export interface TrackEntry {
   name: string;
   featId?: string;
@@ -3918,6 +3945,14 @@ export interface TrackEntry {
   // (so 4 co-writes with the same artist still earns the 30% feature discount).
   // Mutually exclusive with `featId` on the same track.
   cowriterId?: string;
+  /** The origin story the player chose while writing. */
+  origin?: SongOrigin;
+  /** The three deterministic sparks offered while the song is still being written. */
+  originOptions?: SongOrigin[];
+  /** Accumulated attention from streaming; drives the signature-song crown. */
+  heat?: number;
+  /** Live performances logged for this song. */
+  plays?: number;
 }
 
 export type SongStage = "writing" | "recording" | "mixing" | "complete";
@@ -4345,6 +4380,29 @@ export interface CatalogEntry {
     hitThreshold: boolean;
     revenueHistory: number[];
   };
+}
+
+/** The one song a career becomes known for. Emergent, never manually chosen. */
+export interface SignatureSong {
+  releaseId: string;
+  trackIndex: number;
+  sinceWeek: number;
+  /** Heat when this song took the crown; refreshed each evaluation. */
+  heat: number;
+  /** The release's peak weekly streams, used to judge a worthy eclipse. */
+  releasePeak: number;
+}
+
+export interface SignaturePresentation {
+  releaseId: string;
+  releaseTitle: string;
+  trackIndex: number;
+  title: string;
+  originLabel?: string;
+  originText?: string;
+  week: number;
+  heat: number;
+  reason: "crowned" | "eclipsed";
 }
 
 export interface TourStop {
@@ -4943,6 +5001,10 @@ export interface GameState {
   signingPresentation: SigningPresentation | null;
   awardPresentation: AwardPresentation | null;
   milestonePresentation: CareerMilestonePresentation | null;
+  /** The song currently carrying the career. Optional for save compatibility. */
+  signatureSong?: SignatureSong | null;
+  /** One-shot cinematic shown when a song becomes (or replaces) the signature. */
+  signaturePresentation?: SignaturePresentation | null;
   lastCareerTierIdx: number;
   pendingNewspaperJson: string | null;
   newspaperArchive: string[];
@@ -5247,6 +5309,8 @@ export const INITIAL_STATE: GameState = {
   signingPresentation: null,
   awardPresentation: null,
   milestonePresentation: null,
+  signatureSong: null,
+  signaturePresentation: null,
   lastCareerTierIdx: 0,
   pendingNewspaperJson: null,
   newspaperArchive: [],
@@ -5483,14 +5547,19 @@ export function generateSyncOffers(s: GameState): SyncOffer[] {
   if (Math.random() > 0.15) return [];
   const offers: SyncOffer[] = [];
   const count = Math.random() < 0.3 ? 2 : 1;
+  // The signature song is the one music supervisors ask for. Weight it 3×.
+  const signatureId = s.signatureSong?.releaseId;
+  const songPool = s.catalog.flatMap(release => signatureId === release.id ? [release, release, release] : [release]);
   for (let i = 0; i < count; i++) {
-    const song = s.catalog[Math.floor(Math.random() * s.catalog.length)];
+    const song = songPool[Math.floor(Math.random() * songPool.length)];
     const show = SYNC_SHOWS[Math.floor(Math.random() * SYNC_SHOWS.length)];
     const pay = Math.floor(show.basePay * (0.7 + Math.random() * 0.6));
+    const signatureTrack = signatureId === song.id && s.signatureSong ? song.tracks?.[s.signatureSong.trackIndex] : undefined;
+    const songTitle = signatureTrack?.name ?? song.title;
     offers.push({
       id: "sync_" + Date.now() + "_" + i,
       songId: song.id,
-      songTitle: song.title,
+      songTitle,
       showName: show.name,
       showType: show.type,
       payout: pay,
@@ -5498,7 +5567,7 @@ export function generateSyncOffers(s: GameState): SyncOffer[] {
       repBonus: show.rep,
       selloutHit: show.sellout,
       weeksToRespond: 3,
-      description: show.name + ' wants "' + song.title + '" for their next season. ' + (show.type === "prestige" ? "Prestige placement." : show.type === "embarrassing" ? "Might hurt your cred." : "Straight commercial deal."),
+      description: show.name + ' wants "' + songTitle + '" for their next season. ' + (show.type === "prestige" ? "Prestige placement." : show.type === "embarrassing" ? "Might hurt your cred." : "Straight commercial deal."),
     });
   }
   return offers;

@@ -26,11 +26,12 @@ export function getSongStrengths(track: TrackEntry, project?: RecordingProject):
   // Existing released tracks retain neutral strengths and their original ratings.
   if (!project) return { lyrics: development.qualityRating ?? 5, hook: development.appealRating ?? 5, live: 5 };
   const direction = getProjectDirection(project);
+  const origin = track.origin?.effect;
   const score = (value: number) => Number(clamp(value, 1, 10).toFixed(1));
   return {
-    lyrics: score(5 + direction.lyrics + (development.writing.direction === "artistic" ? 1.5 : development.writing.direction === "commercial" ? -0.5 : 0.3) + (track.cowriterId ? 0.5 : 0)),
-    hook: score(5 + direction.hook + (development.writing.direction === "commercial" ? 1.5 : 0) + (development.mixing.direction === "commercial" ? 0.7 : 0)),
-    live: score(5 + direction.live + (development.recording.direction === "balanced" ? 0.7 : development.recording.direction === "artistic" ? 0.4 : -0.2)),
+    lyrics: score(5 + direction.lyrics + (development.writing.direction === "artistic" ? 1.5 : development.writing.direction === "commercial" ? -0.5 : 0.3) + (track.cowriterId ? 0.5 : 0) + (origin?.lyrics ?? 0)),
+    hook: score(5 + direction.hook + (development.writing.direction === "commercial" ? 1.5 : 0) + (development.mixing.direction === "commercial" ? 0.7 : 0) + (origin?.hook ?? 0)),
+    live: score(5 + direction.live + (development.recording.direction === "balanced" ? 0.7 : development.recording.direction === "artistic" ? 0.4 : -0.2) + (origin?.live ?? 0)),
   };
 }
 

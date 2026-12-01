@@ -282,6 +282,34 @@ export function MilestoneModal({ state, doCloseMilestonePresentation }: any) {
   );
 }
 
+export function SignatureSongModal({ state, doCloseSignaturePresentation }: any) {
+  const pres = state.signaturePresentation;
+  if (!pres) return null;
+  return (
+    <div className="modal-overlay" onClick={doCloseSignaturePresentation}>
+      <div className="modal-box signature-song-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-title">{pres.reason === "eclipsed" ? "A New Signature Song" : "Your Signature Song"}</div>
+        <div className="signing-emoji">🎸</div>
+        <div className="signing-title">{pres.title}</div>
+        <div className="tip-text" style={{ marginBottom: 12 }}>
+          {pres.releaseTitle} · {pres.reason === "eclipsed" ? "the torch has passed" : "the one they'll remember"}
+        </div>
+        {pres.originLabel && (
+          <div className="song-origin-line" style={{ marginBottom: 12 }}>
+            <span>{pres.originLabel}</span>
+            <p>{pres.originText}</p>
+          </div>
+        )}
+        <div className="music-detail-metrics" style={{ marginBottom: 12 }}>
+          <span>{fmt(pres.heat)} heat</span>
+          <span>Week {pres.week}</span>
+        </div>
+        <button className="btn btn-lime btn-block" onClick={doCloseSignaturePresentation}>Keep writing</button>
+      </div>
+    </div>
+  );
+}
+
 type NewspaperStoryVariant = "lead" | "column";
 
 function NewspaperStoryArticle({ story, index, variant, onResolve }: {

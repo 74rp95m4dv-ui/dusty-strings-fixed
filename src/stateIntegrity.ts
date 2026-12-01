@@ -1,5 +1,6 @@
 import { CITIES, type GameState } from "./gameLogic";
 import { normalizeSimulation } from "./simulation";
+import { ensureSongbookState } from "./gameSystems/songbook";
 
 const finite = (value: unknown, fallback: number) =>
   typeof value === "number" && Number.isFinite(value) ? value : fallback;
@@ -182,6 +183,9 @@ export function normalizeGameState(state: GameState): GameState {
 
   if (state.pendingReissue && !state.catalog.some(release => release.id === state.pendingReissue?.releaseId)) state.pendingReissue = null;
   if (state.pendingLabelSubmission && !state.unreleased.some(project => project.id === state.pendingLabelSubmission?.projectId)) state.pendingLabelSubmission = null;
+  // Fill song origins, track heat, and legacy signature data without touching
+  // any ratings the player has already earned.
+  ensureSongbookState(state);
   return state;
 }
 

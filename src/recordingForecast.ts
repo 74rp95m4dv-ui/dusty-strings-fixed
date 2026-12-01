@@ -92,15 +92,18 @@ export function getTrackRatingBounds(
   const team = (producer?.qB ?? 0) * 0.045 + (studio?.qB ?? 0) * 0.035 + (relationship?.qBonus ?? 0) * 0.04 + themeFit;
   const choices = directionQuality + focused * 0.22 + (track.cowriterId ? 0.30 : 0) + projectDirection.quality;
   const condition = archetypeQualityBonus(state.archetype) + burnoutQualityPenalty(state.burnout ?? 0) / 10 - 0.2 * (project.pushThroughCount ?? 0) + RECORDING_MODE_CONFIG[project.mode ?? "standard"].qualityMod / 10;
-  const quality = craft + team + choices + condition;
-  const appeal = 3.5 + (producer?.tier ?? 0) * 0.13 + (studio?.tier ?? 0) * 0.09 + directionAppeal + focused * 0.10 + (track.featId ? 0.45 : 0) + (track.cowriterId ? 0.12 : 0) + projectDirection.appeal;
+  // A song's origin is a small, visible tilt — never a build-defining bonus.
+  const originQuality = track.origin?.effect.quality ?? 0;
+  const originAppeal = track.origin?.effect.appeal ?? 0;
+  const quality = craft + team + choices + condition + originQuality;
+  const appeal = 3.5 + (producer?.tier ?? 0) * 0.13 + (studio?.tier ?? 0) * 0.09 + directionAppeal + focused * 0.10 + (track.featId ? 0.45 : 0) + (track.cowriterId ? 0.12 : 0) + projectDirection.appeal + originAppeal;
   const boundedQuality = (value: number) => rounded(clamp(value, 1, 10));
   const boundedAppeal = (value: number) => rounded(clamp(value, 1, 10));
   return {
     quality: { min: boundedQuality(quality + qualityRiskLow), max: boundedQuality(quality + qualityRiskHigh), expected: boundedQuality(quality) },
     appeal: { min: boundedAppeal(appeal + appealRiskLow), max: boundedAppeal(appeal + appealRiskHigh), expected: boundedAppeal(appeal) },
-    qualityBreakdown: { craft: Number(craft.toFixed(2)), team: Number(team.toFixed(2)), choices: Number(choices.toFixed(2)), condition: Number(condition.toFixed(2)) },
-    appealBreakdown: { direction: Number(directionAppeal.toFixed(2)), team: Number(((producer?.tier ?? 0) * 0.13 + (studio?.tier ?? 0) * 0.09).toFixed(2)), collaboration: Number(((track.featId ? 0.45 : 0) + (track.cowriterId ? 0.12 : 0)).toFixed(2)), focused: Number((focused * 0.10).toFixed(2)) },
+    qualityBreakdown: { craft: Number(craft.toFixed(2)), team: Number(team.toFixed(2)), choices: Number(choices.toFixed(2)), condition: Number(condition.toFixed(2)), origin: Number(originQuality.toFixed(2)) },
+    appealBreakdown: { direction: Number(directionAppeal.toFixed(2)), team: Number(((producer?.tier ?? 0) * 0.13 + (studio?.tier ?? 0) * 0.09).toFixed(2)), collaboration: Number(((track.featId ? 0.45 : 0) + (track.cowriterId ? 0.12 : 0)).toFixed(2)), focused: Number((focused * 0.10).toFixed(2)), origin: Number(originAppeal.toFixed(2)) },
     hasUnresolvedRisk,
   };
 }

@@ -81,6 +81,13 @@ import { collectLoanPayment, createLoan, getLoanEligibility, getLoanOffer, payOf
 import { focusPromotion, queuePromotionAction, resolvePromotionWeek as resolvePromotionWeekSystem } from "./gameSystems/promotion";
 import { getTrackRatingBounds } from "./recordingForecast";
 import { PROJECT_DIRECTIONS, canChangeProjectDirection, getRegionalDemand, getLiveCatalogMultiplier, getSongStrengths } from "./gameSystems/careerDepth";
+import {
+  buildSongSparkContext,
+  distributeReleaseStreams,
+  evaluateSignatureSong,
+  getSongOriginOptions,
+  recordLivePerformance,
+} from "./gameSystems/songbook";
 
 function archHas(arch: string, bonus: string) { return ARCHETYPES[arch]?.bonus === bonus; }
 function archVal(arch: string): number { const v = ARCHETYPES[arch]?.bonusVal; return typeof v === "number" ? v : 1; }
@@ -805,6 +812,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   // Streaming
   const CBACK = {Normal:0.008,Hit:0.015,Evergreen:0.025};
   const CRESTORE = {Normal:[0.25,0.45],Hit:[0.40,0.70],Evergreen:[0.60,0.90]};
+  const signatureReleaseId = s.signatureSong?.releaseId;
   for (const t of s.catalog) {
     t.weeksActive=(t.weeksActive||0)+1;
     if (t.comebackCooldown>0) t.comebackCooldown--;
@@ -818,10 +826,15 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     }
     const radioSupport = Math.min(0.03, (t.radioAdds ?? 0) * 0.001);
     const playlistSupport = ({ none: 0, discovery: 0.008, editorial: 0.016, flagship: 0.03 } as Record<string, number>)[t.playlistTier ?? "none"] ?? 0;
-    const effectiveDecay = Math.min(0.995, t.decayRate + radioSupport + playlistSupport);
+    const signatureSupport = signatureReleaseId === t.id ? 0.003 : 0;
+    const effectiveDecay = Math.min(0.995, t.decayRate + radioSupport + playlistSupport + signatureSupport);
     const age=Math.max(0.6,1-t.weeksActive*0.005);
     t.weeklyStreams=Math.max(t.streamFloor,Math.floor(t.weeklyStreams*effectiveDecay*age));
+    if (signatureReleaseId === t.id) t.weeklyStreams = Math.floor(t.weeklyStreams * 1.03);
     t.totalStreams+=t.weeklyStreams; s.totalStreams+=t.weeklyStreams;
+    // The songbook remembers where the attention went. Lead singles carry the
+    // release; deep cuts build their own slower following.
+    distributeReleaseStreams(t, t.weeklyStreams);
 
     // ── Platform mix evolution ──
     // As fame grows, Apple Music share increases (older, wealthier demo)
@@ -902,6 +915,9 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     t.streamStats.weeklyStreams = t.weeklyStreams;
     t.streamStats.peakStreams = t.peakStreams;
   }
+  // One song can become the song. Crowning happens after the week's attention
+  // has been distributed, so the moment feels earned rather than declared.
+  evaluateSignatureSong(s);
   const streamCutPct = s.currentLabel?.streamingCut ?? (s.labelSigned ? 0.18 : 0);
   const marketIncome = calcMarketRevenue(s, streamCutPct);
   s.money+=marketIncome.artist; s.totalEarned+=marketIncome.artist;
@@ -1108,6 +1124,11 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
 
     const fill=clamp(calcFill(demand,show.venueCap,s.tourActive.ticketMult) * burnoutMult * setlistFillMod, 0, 1);
     const seats=Math.floor(fill*show.venueCap);
+    // The signature song is the encore. Hearing it sung back is worth a little
+    // extra loyalty, but never enough to replace the setlist itself.
+    const encore = recordLivePerformance(s);
+    const encoreFanBonus = encore ? Math.floor(seats * 0.006) : 0;
+    const encoreRepBonus = encore ? (fill >= 0.7 ? 0.5 : 0.25) : 0;
     // Realistic indie ticket pricing by venue tier + fame premium
     const baseTicketByTier = [8, 12, 18, 25, 35, 55, 85];
     const tierBase = baseTicketByTier[Math.min(show.venueTier-1, 6)] || 10;
@@ -1143,7 +1164,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     const net = Math.floor(preCutNet - labelCut);
     s.money+=net; s.totalEarned+=Math.max(0,net);
     if (labelCut > 0) collectLabelShare(s, labelCut, accounting);
-    const fG=Math.floor(seats*0.3*((show.genreMod[s.genre]??1)>1.2?1.2:1) * venueFanMod) + setlistFanBonus;
+    const fG=Math.floor(seats*0.3*((show.genreMod[s.genre]??1)>1.2?1.2:1) * venueFanMod) + setlistFanBonus + encoreFanBonus;
     s.fans+=fG;
     // Live shows convert casuals → superfans (in-person bond). ~8% of attending
     // seats become superfans, scaled by fill (a packed room makes more loyalists).
@@ -1154,7 +1175,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     addIdentityScore(s, "road_warrior", fill >= 0.7 ? 2 : 1);
     s.tourActive.demandDecayIndex++;
     const repG=fill>=0.7?(archHas(s.archetype,"showRepBonus")?archVal(s.archetype)*3:3):fill>=0.4?1:-2;
-    s.rep=clamp(s.rep+repG+venueRepMod+setlistRepBonus,0,100);
+    s.rep=clamp(s.rep+repG+venueRepMod+setlistRepBonus+encoreRepBonus,0,100);
 
     // ── Update Venue Reputation ──
     if (!s.venueReputations) s.venueReputations = {};
@@ -1186,7 +1207,12 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     if (s.tourHistory.length>50) s.tourHistory.length=50;
     const sfNote = sfG > 0 ? ` · +${fmt(sfG)} superfans` : "";
     const setlistNote = setlistSatisfaction ? ` · Setlist: ${setlistSatisfaction.label}` : "";
-    s.log.unshift({week:s.week,msg:`Show: ${show.cityName} @ ${show.venueName} — ${Math.floor(fill*100)}% full, ${fmtMoney(net)} net${sfNote}${setlistNote}`,type:net>0?"good":"bad"});
+    const encoreNote = encore
+      ? fill >= 0.7
+        ? ` · The room sang every word of "${encore.title}."`
+        : ` · A few voices knew "${encore.title}."`
+      : "";
+    s.log.unshift({week:s.week,msg:`Show: ${show.cityName} @ ${show.venueName} — ${Math.floor(fill*100)}% full, ${fmtMoney(net)} net${sfNote}${setlistNote}${encoreNote}`,type:net>0?"good":"bad"});
     s.tourActive.progress++;
     notifMsg=`${show.cityName}: ${seats} fans · ${fmtMoney(net)} net${setlistNote}`;
     notifType=net>0?"great":"bad";
@@ -1914,6 +1940,13 @@ export function useGameState() {
     // featId and cowriterId are mutually exclusive — featId wins if both given.
     const featId = opts?.featId || undefined;
     const cowriterId = featId ? undefined : (opts?.cowriterId || undefined);
+    // Every song is born with a story. The first spark is preselected so rapid
+    // track entry never blocks; the player can change it until writing ends.
+    const originOptions = getSongOriginOptions(buildSongSparkContext(
+      s,
+      `${s.project.title}|${s.project.producerId}|${s.project.studioId}|${name}|${s.week}`,
+      s.project.themeId,
+    ));
     s.project.tracks.push({
       name,
       featId,
@@ -1921,6 +1954,10 @@ export function useGameState() {
       // Conservative defaults if caller doesn't pass — matches the legacy
       // fallback used in computeTrackWritingQuality so behavior is consistent.
       development: createTrackDevelopment(),
+      originOptions,
+      origin: originOptions[0],
+      heat: 0,
+      plays: 0,
     });
     recalculateProjectWeeks(s.project);
     return s;
@@ -1939,9 +1976,19 @@ export function useGameState() {
     const remaining = p.maxTracks - p.tracks.length;
     if (remaining <= 0) return s;
     for (let i = 0; i < remaining; i++) {
+      const name = genThemedTrackName(p.themeId);
+      const originOptions = getSongOriginOptions(buildSongSparkContext(
+        s,
+        `${p.title}|${p.producerId}|${p.studioId}|${name}|${s.week}|${i}`,
+        p.themeId,
+      ));
       p.tracks.push({
-        name: genThemedTrackName(p.themeId),
+        name,
         development: createTrackDevelopment(),
+        originOptions,
+        origin: originOptions[0],
+        heat: 0,
+        plays: 0,
       });
     }
     recalculateProjectWeeks(p);
@@ -1971,6 +2018,34 @@ export function useGameState() {
       track.featId = track.cowriterId ? undefined : (collaborator.featId || undefined);
     }
     recalculateProjectWeeks(project);
+    return s;
+  }),[upd]);
+
+  const doChooseTrackOrigin = useCallback((index:number, kind:string)=>upd(s=>{
+    const project = s.project;
+    const track = project?.tracks[index];
+    if (!project || !track) return s;
+    const development = getTrackDevelopment(track);
+    // The story locks once the writing pass is complete so it can't be rerolled
+    // after the player has seen the song's ratings.
+    if (development.stage !== "writing" || development.writing.completed) return s;
+    const options = Array.isArray(track.originOptions) && track.originOptions.length
+      ? track.originOptions
+      : getSongOriginOptions(buildSongSparkContext(
+          s,
+          `${project.title}|${project.producerId}|${project.studioId}|${track.name}|${s.week}`,
+          project.themeId,
+        ));
+    const chosen = options.find(option => option.kind === kind);
+    if (!chosen) return s;
+    track.originOptions = options;
+    track.origin = {
+      ...chosen,
+      week: s.week,
+      year: s.currentYear,
+      eraId: s.marketEraId,
+      themeId: project.themeId,
+    };
     return s;
   }),[upd]);
 
@@ -2905,6 +2980,11 @@ export function useGameState() {
     return s;
   }),[upd]);
 
+  const doCloseSignaturePresentation = useCallback(()=>upd(s=>{
+    s.signaturePresentation = null;
+    return s;
+  }),[upd]);
+
 
   // ── PUBLISHING ───────────────────────────────────────────
   const doAcceptPublishingOffer = useCallback((id:string)=>upd(s=>{
@@ -3185,7 +3265,7 @@ export function useGameState() {
     state, hasSave, saveIssue, restoreBackup, dismissSaveIssue, advance:doAdvance, doDismissEvent, doResolveTourAftercare, dismissModal, dismissNewspaper, openArchivedNewspaper, doResolveNewspaperResponse,
     doCloseReleasePresentation,
     goToMenu, goToSetup, beginNewCareer, loadGame, clearSave, startNewGame,
-    doStartProject, doUpdateProject, doAddTrack, doRemoveTrack, doConfigureTrackStage,
+    doStartProject, doUpdateProject, doAddTrack, doRemoveTrack, doConfigureTrackStage, doChooseTrackOrigin,
     doFinishProject, doReleaseProject, doSubmitLabelRelease, doReviseLabelSubmission, doDeleteUnreleased, doReissueRelease, doScrubProject,
     doGrind, doStreetCircuit, doSetStreetLodging, doToggleTourCity, doSetVenueTier, doSetTicketMult, doStartTour,
     doPromotionAction, doFocusPromotion,
@@ -3198,7 +3278,7 @@ export function useGameState() {
     doAutoGenerateTracks,
     doTakeStudioBreak, doPushThrough, doCancelStudioChoice,
     doCloseTourWrapPresentation, doCloseSigningPresentation,
-    doCloseAwardPresentation, doCloseMilestonePresentation,
+    doCloseAwardPresentation, doCloseMilestonePresentation, doCloseSignaturePresentation,
     doSetSetlist,
     doAcceptOpeningAct, doDismissOpeningActOffers,
     doAcceptFestival, doDismissFestivalOffers,

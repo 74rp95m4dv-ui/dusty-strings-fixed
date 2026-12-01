@@ -2,6 +2,7 @@ import { useState } from "react";
 import { fmt, fmtMoney, getCareerTierIdx, getCareerReadiness, CAREER_TIERS, getBurnoutTier, getFeature } from "../gameLogic";
 import type { FestivalBooking, GameState } from "../gameLogic";
 import type { GameController } from "../useGameState";
+import { getSignatureSongView } from "../gameSystems/songbook";
 import type { DrawerType, TabId } from "./GameScreen";
 import Dialog from "./ui/Dialog";
 import ActionCard from "./ui/ActionCard";
@@ -24,6 +25,7 @@ export default function DashboardTab(props: DashboardProps) {
   const tier = CAREER_TIERS[getCareerTierIdx(s.fame)];
   const fameCap = getCareerReadiness(s).fameCap;
   const burn = getBurnoutTier(s.burnout ?? 0);
+  const signature = getSignatureSongView(s);
   const street = s.streetHustle && !s.streetHustle.graduated ? s.streetHustle : null;
   const streetSetBooked = !!street?.pendingPerformance || street?.lastCircuitWeek === s.week;
   const focusStreetHustle = () => document.getElementById("street-hustle-command")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -78,6 +80,17 @@ export default function DashboardTab(props: DashboardProps) {
         </div>
         <button className="btn btn-lime btn-sm" onClick={primaryAction.action}>Go</button>
       </section>
+
+      {signature && (
+        <section className="next-move signature-callout" aria-label="Your signature song">
+          <div>
+            <span className="next-move-kicker">Your signature song</span>
+            <strong>{signature.title}</strong>
+            <p>{signature.origin?.text ?? "The one they know you for."}</p>
+          </div>
+          <button className="btn btn-sm" onClick={() => props.onSwitchTab("music")}>Songbook</button>
+        </section>
+      )}
 
       {s.money < 0 && (
         <section className="next-move" aria-label="Financial warning">

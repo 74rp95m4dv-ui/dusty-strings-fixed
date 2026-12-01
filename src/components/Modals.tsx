@@ -1,4 +1,6 @@
-import { fmt, fmtMoney, getStoryArc } from "../gameLogic";
+import { useEffect } from "react";
+import { fmt, fmtMoney, getStoryArc, type GameState } from "../gameLogic";
+import type { LetterToEditor, NewspaperIssue, NewspaperStory } from "../nashvilleTimes";
 import SignComponent from "./SignComponent";
 import { ReleaseCinematic } from "./CinematicModals";
 
@@ -279,96 +281,155 @@ export function MilestoneModal({ state, doCloseMilestonePresentation }: any) {
   );
 }
 
- export function NewspaperModal({ state, dismissNewspaper, doResolveNewspaperResponse }: any) {
-   if (!state.pendingNewspaperJson) return null;
-   let news: any = {};
-   try {
-     news = JSON.parse(state.pendingNewspaperJson);
-   } catch {
-     return null;
-   }
+type NewspaperStoryVariant = "lead" | "column";
 
-   const stories: any[] = news.stories || [];
-   const letters: any[] = news.letters || [];
-   const week = news.week || news.issueWeek || state.week;
+function NewspaperStoryArticle({ story, index, variant, onResolve }: {
+  story: NewspaperStory;
+  index: number;
+  variant: NewspaperStoryVariant;
+  onResolve: (storyIndex: number, choiceIndex: number) => void;
+}) {
+  const rep = story.reputation;
+  const resolved = rep?.resolvedChoice;
+  return (
+    <article className={`newspaper-story newspaper-story--${variant}${story.isPlayer ? " newspaper-story--player" : ""}`}>
+      {story.section && <div className="newspaper-section">{story.section}</div>}
+      <h2 className="newspaper-headline">{story.headline || "Untitled"}</h2>
+      {story.byline && <div className="newspaper-byline">{story.byline}</div>}
+      {variant === "lead"
+        ? <div className="newspaper-lead-body">{story.body || ""}</div>
+        : <p className="newspaper-body">{story.body || ""}</p>}
+      {rep?.type === "automatic" && rep.repDelta ? (
+        <div className={`newspaper-rep ${rep.repDelta > 0 ? "newspaper-rep--up" : "newspaper-rep--down"}`}>
+          Rep {rep.repDelta > 0 ? "+" : ""}{rep.repDelta}
+        </div>
+      ) : null}
+      {rep?.type === "choice" && (
+        <div className="newspaper-response">
+          {typeof resolved === "number" ? (
+            <div className="newspaper-editor-note">
+              <span className="newspaper-stamp">Printed</span>
+              <p>{rep.choices?.[resolved]?.detail ?? "Your response ran in the next edition."}</p>
+            </div>
+          ) : (
+            rep.choices?.map((choice, choiceIndex) => (
+              <button key={choice.label} className="newspaper-choice" onClick={() => onResolve(index, choiceIndex)}>
+                <span className="newspaper-choice-kicker">Reply</span>
+                <span className="newspaper-choice-label">{choice.label}</span>
+                <span className="newspaper-choice-detail">{choice.detail} · {choice.repDelta > 0 ? "+" : ""}{choice.repDelta} rep</span>
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
 
-   return (
-     <div className="modal-overlay" onClick={dismissNewspaper}>
-       <div className="modal-box newspaper-modal" onClick={(e) => e.stopPropagation()}>
-         <div className="newspaper-masthead">
-           <div className="newspaper-kicker">Music Row · Country · Blues · The South</div>
-           <div className="newspaper-name">The Nashville Times</div>
-           <div className="newspaper-rule" />
-           <div className="newspaper-header">
-             <div className="newspaper-issue">Vol. {news.volume || 1} · No. {news.issue || 1} · Week {week}</div>
-             <div className="newspaper-date">{news.weather || "No weather report"}</div>
-           </div>
-         </div>
-         {stories.length > 0 ? (
-           <div className="newspaper-stories">
-             {stories.map((story: any, i: number) => (
-               <article key={i} className={`newspaper-story ${i === 0 ? "newspaper-story--lead" : i < 4 ? "newspaper-story--secondary" : ""} ${story.isPlayer ? "newspaper-story--player" : ""}`}>
-                 <div className="newspaper-section">
-                   {story.section}
-                 </div>
-                 <div className="newspaper-headline">
-                   {story.headline}
-                 </div>
-                 <div className="newspaper-byline">
-                   {story.byline}
-                 </div>
-                 <div className="newspaper-body">
-                   {story.body}
-                 </div>
-                 {story.reputation?.type === "automatic" && story.reputation.repDelta ? (
-                   <div className="tip-text" style={{ marginTop: 6, color: story.reputation.repDelta > 0 ? "var(--lime)" : "var(--red)" }}>
-                     Reputation {story.reputation.repDelta > 0 ? "+" : ""}{story.reputation.repDelta}
-                   </div>
-                 ) : null}
-                 {story.reputation?.type === "choice" && (
-                   <div className="newspaper-response" style={{ marginTop: 10, display: "grid", gap: 6 }}>
-                     {Number.isInteger(story.reputation.resolvedChoice) ? (
-                       <div className="tip-text" style={{ color: "var(--lime)" }}>
-                         Response sent: {story.reputation.choices?.[story.reputation.resolvedChoice]?.detail}
-                       </div>
-                     ) : (
-                       story.reputation.choices?.map((choice: any, choiceIndex: number) => (
-                         <button key={choice.label} className={choiceIndex === 0 ? "btn btn-lime btn-block" : "btn btn-ghost btn-block"} onClick={() => doResolveNewspaperResponse(i, choiceIndex)}>
-                           <div>{choice.label}</div>
-                           <div style={{ fontSize: 11, opacity: 0.75, fontWeight: 400, marginTop: 2 }}>{choice.detail} ({choice.repDelta > 0 ? "+" : ""}{choice.repDelta} rep)</div>
-                         </button>
-                       ))
-                     )}
-                   </div>
-                 )}
-               </article>
-             ))}
-           </div>
-         ) : (
-           <div className="tip-text">No article content available.</div>
-         )}
-         {letters.length > 0 && (
-           <section className="newspaper-letters-section">
-             <div className="newspaper-section-divider">Letters to the Editor</div>
-             {letters.map((letter: any, i: number) => (
-               <div key={i} className="newspaper-letter">
-                 <div className="newspaper-letter-body">
-                   {letter.body}
-                 </div>
-                 <div className="newspaper-letter-signature">
-                   -- {letter.signature}, {letter.city}
-                 </div>
-               </div>
-             ))}
-           </section>
-         )}
-         <div className="modal-footer">
-           <button className="btn btn-lime btn-block" onClick={dismissNewspaper}>Continue</button>
-         </div>
-       </div>
-     </div>
-   );
- }
+type NewspaperModalProps = {
+  state: Pick<GameState, "pendingNewspaperJson" | "currentYear" | "week">;
+  dismissNewspaper: () => void;
+  doResolveNewspaperResponse: (storyIndex: number, choiceIndex: number) => void;
+};
+
+export function NewspaperModal({ state, dismissNewspaper, doResolveNewspaperResponse }: NewspaperModalProps) {
+  useEffect(() => {
+    if (!state.pendingNewspaperJson) return;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") dismissNewspaper();
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [state.pendingNewspaperJson, dismissNewspaper]);
+
+  if (!state.pendingNewspaperJson) return null;
+  let news: Partial<NewspaperIssue> = {};
+  try {
+    news = JSON.parse(state.pendingNewspaperJson) as Partial<NewspaperIssue>;
+  } catch {
+    return null;
+  }
+
+  const stories = news.stories ?? [];
+  const letters: LetterToEditor[] = news.letters ?? [];
+  const week = news.week ?? state.week;
+  const year = state.currentYear;
+  const lead = stories[0];
+  const rest = stories.slice(1);
+  const sections = [...new Set(stories.map(story => story.section))];
+  const hasPlayerStory = stories.some(story => story.isPlayer);
+  const weather = news.weather || "No weather report";
+
+  return (
+    <div className="modal-overlay" onClick={dismissNewspaper}>
+      <div
+        className="modal-box newspaper-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="newspaper-title"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <header className="newspaper-masthead">
+          <div className="newspaper-dateline">
+            <span>Nashville, Tenn.</span>
+            <span>Week {week} · {year}</span>
+            <span>25¢</span>
+          </div>
+          <div className="newspaper-rule newspaper-rule--thick" />
+          <div className="newspaper-kicker">Music Row · Country · Blues · The South</div>
+          <h1 className="newspaper-name" id="newspaper-title">The Nashville Times</h1>
+          <div className="newspaper-tagline">Music Row's Paper of Record Since 1952</div>
+          <div className="newspaper-rule newspaper-rule--double" />
+          <div className="newspaper-meta">
+            <div><span>Vol.</span><strong>{news.volume ?? 1}</strong></div>
+            <div><span>No.</span><strong>{news.issue ?? 1}</strong></div>
+            <div className="newspaper-weather"><span>Weather</span><strong>{weather}</strong></div>
+          </div>
+          {sections.length > 0 && <div className="newspaper-index">Inside: {sections.join(" · ")}</div>}
+          {hasPlayerStory && <div className="newspaper-edition-stamp">Artist Edition</div>}
+        </header>
+
+        {lead ? (
+          <div className="newspaper-body-grid">
+            <NewspaperStoryArticle story={lead} index={0} variant="lead" onResolve={doResolveNewspaperResponse} />
+            {rest.length > 0 && (
+              <div className="newspaper-columns">
+                {rest.map((story, index) => (
+                  <NewspaperStoryArticle key={`${story.headline}-${index}`} story={story} index={index + 1} variant="column" onResolve={doResolveNewspaperResponse} />
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="newspaper-empty">No article content available.</div>
+        )}
+
+        {letters.length > 0 && (
+          <section className="newspaper-opinion" aria-label="Letters to the editor">
+            <div className="newspaper-opinion-header">
+              <span>Opinion</span>
+              <span>Letters to the Editor</span>
+            </div>
+            <div className="newspaper-letters">
+              {letters.map((letter, index) => (
+                <article key={`${letter.signature}-${index}`} className={`newspaper-letter newspaper-letter--${letter.tone}`}>
+                  {letter.tone && <div className="newspaper-letter-tone">{letter.tone}</div>}
+                  <p className="newspaper-letter-body">{letter.body}</p>
+                  <div className="newspaper-letter-signature">— {letter.signature}, {letter.city}</div>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <footer className="newspaper-footer">
+          <span className="newspaper-footer-line">The Nashville Times · Week {week} · {year}</span>
+          <button className="newspaper-close" onClick={dismissNewspaper} aria-label="Close newspaper">Fold the paper</button>
+        </footer>
+      </div>
+    </div>
+  );
+}
 
 export function ArcModal({ state, doResolveArcChoice }: any) {
   if (!state.pendingArcChoice) return null;

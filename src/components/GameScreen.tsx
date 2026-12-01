@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { getCareerTierIdx, CAREER_TIERS, getMarketEra, type LabelOffer } from "../gameLogic";
 import type { GameController } from "../useGameState";
 import DashboardTab from "./DashboardTab";
+import CareerTab from "./CareerTab";
 import MusicTab from "./MusicTab";
 import OfficeTab from "./OfficeTab";
 import LiveTab from "./LiveTab";
@@ -20,15 +21,17 @@ import UnreleasedDrawer from "./drawers/UnreleasedDrawer";
 import TourPlannerDrawer from "./drawers/TourPlannerDrawer";
 import { IntroCinematic } from "./IntroCinematic";
 import { TourCinematicDetails } from "./CinematicFramework";
+import SettingsModal from "./SettingsModal";
 import Dialog from "./ui/Dialog";
 
-export type TabId = "home" | "music" | "office" | "live";
+export type TabId = "home" | "career" | "music" | "office" | "live";
 
 const TABS: ReadonlyArray<{ id: TabId; label: string; icon: string }> = [
   { id: "home", label: "Home", icon: "🏠" },
+  { id: "career", label: "Career", icon: "📈" },
   { id: "music", label: "Music", icon: "🎵" },
-  { id: "office", label: "Office", icon: "💼" },
   { id: "live", label: "Live", icon: "🚐" },
+  { id: "office", label: "Office", icon: "💼" },
 ];
 
 export type DrawerType =
@@ -45,6 +48,7 @@ const [tab, setTab] = useState<TabId>("home");
 const [drawer, setDrawer] = useState<DrawerType>(null);
 const [viewingOffer, setViewingOffer] = useState<LabelOffer | null>(null);
 const [tourIntro, setTourIntro] = useState<TourCinematicDetails | null>(null);
+const [settingsOpen, setSettingsOpen] = useState(false);
 const hasMounted = useRef(false);
 const wasOnTour = useRef(false);
 const s = game.state;
@@ -113,6 +117,7 @@ const s = game.state;
           <div className="header-tier header-tier-compact">
             <span>{CAREER_TIERS[getCareerTierIdx(s.fame)]?.name || "Unknown"}</span>
           </div>
+          <button className="header-settings" onClick={() => setSettingsOpen(true)} aria-label="Settings">⚙</button>
           <button className="header-advance" onClick={game.advance} aria-label="End the current week and advance your career">
             <span>End</span>
             <strong>Week</strong>
@@ -129,6 +134,7 @@ const s = game.state;
             onSwitchTab={setTab}
           />
         )}
+        {tab === "career" && <CareerTab {...game} />}
         {tab === "music" && <MusicTab {...game} onOpenDrawer={openDrawer} />}
         {tab === "office" && (
           <OfficeTab
@@ -180,6 +186,7 @@ const s = game.state;
         </div>
       )}
       {s.pendingNewspaperJson && <NewspaperModal {...game} />}
+      {settingsOpen && <SettingsModal beginNewCareer={game.beginNewCareer} onClose={() => setSettingsOpen(false)} />}
       {s.releasePresentation && <ReleaseCinematic {...game} isTourWrap={false} />}
       {s.tourWrapPresentation && <ReleaseCinematic {...game} isTourWrap={true} />}
       {s.signingPresentation && <SigningModal {...game} />}

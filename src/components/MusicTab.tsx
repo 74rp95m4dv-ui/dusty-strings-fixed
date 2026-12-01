@@ -10,20 +10,18 @@ type MusicTabProps = Pick<GameController,
   "doReissueRelease" | "doFocusPromotion"
 > & { onOpenDrawer: (drawer: "promote") => void };
 
+type MusicSelection = { kind: "unreleased"; id: string } | { kind: "release"; id: string };
+
 export default function MusicTab(game: MusicTabProps) {
   const { state, doReleaseProject, doSubmitLabelRelease, doReviseLabelSubmission, doDeleteUnreleased, doReissueRelease, doFocusPromotion, onOpenDrawer } = game;
-  const [view, setView] = useState<"releases" | "insights">("releases");
-  const [selectedTrack, setSelectedTrack] = useState<string | null>(null);
+  const [view, setView] = useState<"workspace" | "insights">("workspace");
+  const [selection, setSelection] = useState<MusicSelection | null>(null);
   const [releaseTarget, setReleaseTarget] = useState<UnreleasedProject | null>(null);
   const weeklyStreams = state.catalog.reduce((sum, item) => sum + (item.weeklyStreams || 0), 0);
   const weeklyRevenue = state.catalog.reduce((sum, item) => sum + (item.weeklyRevenue || 0), 0);
   const chart = buildChart(state.catalog, state.week);
   const mySongs = chart.filter((item) => item.isMe);
-  const chartPosition = state.chartPosition ?? null;
-  const peakChart = state.peakChart ?? null;
-  const chartHistory = (state.chartHistory ?? []).slice(-16);
   const label = state.currentLabel;
-
   const era = getMarketEra(state.currentYear);
   const identity = state.currentCareerIdentity ? CAREER_IDENTITIES[state.currentCareerIdentity as keyof typeof CAREER_IDENTITIES] : null;
   const launch = (projectId: string, leadIndex: number, allocation?: CampaignAllocation, override = false, format?: ReleaseFormat) => {
@@ -31,38 +29,114 @@ export default function MusicTab(game: MusicTabProps) {
     setReleaseTarget(null);
   };
 
+  const releasedItems = [
+    ...state.discography,
+    ...state.catalog.filter(item => !state.discography.some(release => release.id === item.id)),
+  ];
+  const selectedProject = selection?.kind === "unreleased" ? state.unreleased.find(item => item.id === selection.id) ?? null : null;
+  const selectedRelease = selection?.kind === "release" ? releasedItems.find(item => item.id === selection.id) ?? null : null;
+  const activeProject = selectedProject ?? (!selection ? state.unreleased[0] ?? null : null);
+  const activeRelease = selectedRelease ?? (!selection ? releasedItems[0] ?? null : null);
+  const activeCatalog = activeRelease ? state.catalog.find(item => item.id === activeRelease.id) ?? null : null;
+  const activeSubmission = activeProject && state.pendingLabelSubmission?.projectId === activeProject.id ? state.pendingLabelSubmission : null;
+  const activeLocked = activeSubmission?.status === "under_review";
+  const canReissue = activeCatalog ? !activeCatalog.reissuedEraIds?.includes(era.id) && !state.pendingReissue : false;
+  const sales = activeCatalog?.weeklyRevenueBreakdown || { physical: 0, download: 0, streaming: 0 };
+  const lead = activeCatalog && activeCatalog.leadTrackIndex !== undefined ? activeCatalog.tracks?.[activeCatalog.leadTrackIndex] : null;
+  const historyRevenue = activeRelease && "revenue" in activeRelease ? activeRelease.revenue : 0;
+
   return <div className="animate-fadeIn music-workspace">
-    <header className="music-header"><div><div className="pg-title">Music</div><div className="tip-text">Choose the lead, then decide how a label campaign reaches listeners.</div></div><div className="music-header-stat"><span>This week</span><strong>{fmt(weeklyStreams)}</strong><small>{fmtMoney(weeklyRevenue)}</small></div></header>
+    <header className="music-header"><div><div className="pg-title">Music</div><div className="tip-text">Pick a project or release, then work the catalog.</div></div><div className="music-header-stat"><span>This week</span><strong>{fmt(weeklyStreams)}</strong><small>{fmtMoney(weeklyRevenue)}</small></div></header>
     <section className="music-insight-summary music-market-summary"><div><span>Market year</span><strong>{state.currentYear}</strong></div><div className="music-market-brief"><span>{era.name}</span><strong>{era.marketNote}</strong><small>{era.promotionNote}</small></div><div><span>Formats</span><strong>{era.formats.map(format => RELEASE_FORMATS[format].short).join(" · ")}</strong></div></section>
     {identity && <div className="tip-text" style={{ marginTop: 8 }}>Public identity: <b>{identity.title}</b> · {identity.perk}</div>}
-    <div className="music-switcher" role="tablist" aria-label="Music views"><button role="tab" aria-selected={view === "releases"} className={view === "releases" ? "active" : ""} onClick={() => setView("releases")}>Releases</button><button role="tab" aria-selected={view === "insights"} className={view === "insights" ? "active" : ""} onClick={() => setView("insights")}>Insights</button></div>
+    <div className="music-switcher" role="tablist" aria-label="Music views"><button role="tab" aria-selected={view === "workspace"} className={view === "workspace" ? "active" : ""} onClick={() => setView("workspace")}>Workspace</button><button role="tab" aria-selected={view === "insights"} className={view === "insights" ? "active" : ""} onClick={() => setView("insights")}>Insights</button></div>
 
-    {view === "releases" && <div className="music-release-shelf stagger-1">
-      {state.unreleased.length > 0 && <section className="music-shelf-section"><div className="music-section-heading"><div><div className="music-section-kicker">Ready when you are</div><h2>Unreleased</h2></div></div>{state.unreleased.map((project) => {
-        const submission = state.pendingLabelSubmission?.projectId === project.id ? state.pendingLabelSubmission : null;
-        const isLocked = submission?.status === "under_review";
-        return <article className="music-release-card music-release-card--unreleased" key={project.id}><div><div className="rel-title">{project.title}</div><div className="rel-meta">{project.type} · Quality {(project.avgQuality / 10).toFixed(1)} · Appeal {(project.avgAppeal ?? 5).toFixed(1)}</div>{submission && <small className={submission.status === "held" ? "text-rust" : "text-muted"}>{submission.status === "under_review" ? `A&R review returns week ${submission.reviewWeek}` : submission.status === "approved" ? "A&R approved — ready to launch" : submission.status === "revision_requested" ? "A&R requested one revision" : "A&R has put this release on hold"}</small>}</div><div className="music-release-actions">
-          {submission?.status === "approved" ? <button className="btn btn-sm btn-lime" onClick={() => launch(project.id, submission.leadTrackIndex, submission.allocation, false, submission.releaseFormat)}>Launch approved release</button>
-            : submission?.status === "held" ? <><button className="btn btn-sm btn-danger" onClick={() => launch(project.id, submission.leadTrackIndex, submission.allocation, true, submission.releaseFormat)}>Override & release</button><button className="btn btn-sm" onClick={() => setReleaseTarget(project)}>View campaign</button></>
-            : <button className="btn btn-sm btn-lime" disabled={isLocked} onClick={() => setReleaseTarget(project)}>{submission?.status === "revision_requested" ? "Revise campaign" : isLocked ? "Under review" : label ? "Release campaign" : "Choose lead"}</button>}
-          <button className="btn btn-sm btn-danger" disabled={!!submission} onClick={() => doDeleteUnreleased(project.id)}>Delete</button>
-        </div></article>;
-      })}</section>}
-      <section className="music-shelf-section"><div className="music-section-heading"><div><div className="music-section-kicker">Your story so far</div><h2>Discography</h2></div></div>{state.discography.length === 0 ? <div className="empty-state">No releases yet. Record something!</div> : state.discography.map((release) => <article className={`music-release-card ${release.outcome === "Viral" ? "viral" : release.outcome === "Hit" ? "hit" : release.outcome === "Flop" ? "flop" : ""}`} key={release.id}><div><div className="rel-title">{release.title}</div><div className="rel-meta">{release.type} · Quality {(release.avgQuality / 10).toFixed(1)}</div></div><div className="music-release-result"><span className={`tag ${release.outcome === "Viral" ? "t-gold" : release.outcome === "Hit" ? "t-lime" : release.outcome === "Moderate" ? "t-orange" : "t-red"}`}>{release.outcome}</span><small>{fmtMoney(release.revenue)} · +{fmt(release.fansGained)} fans</small></div></article>)}</section>
+    {view === "workspace" && <div className="music-workspace-grid stagger-1">
+      <aside className="music-master-list" aria-label="Your music">
+        <section className="music-list-section">
+          <div className="music-list-heading"><span>Unreleased</span><small>{state.unreleased.length}</small></div>
+          {state.unreleased.length === 0 ? <div className="tip-text">No unfinished projects.</div> : state.unreleased.map(project => {
+            const submission = state.pendingLabelSubmission?.projectId === project.id ? state.pendingLabelSubmission : null;
+            const selected = selection?.kind === "unreleased" && selection.id === project.id || (!selection && activeProject?.id === project.id);
+            return <button key={project.id} className={`music-list-row ${selected ? "selected" : ""}`} onClick={() => setSelection({ kind: "unreleased", id: project.id })}>
+              <span><b>{project.title}</b><small>{project.type} · Q {(project.avgQuality / 10).toFixed(1)} · A {(project.avgAppeal ?? 5).toFixed(1)}</small></span>
+              <span className="music-list-meta">{submission?.status === "under_review" ? "Review" : `${project.tracks.length} trk`}</span>
+            </button>;
+          })}
+        </section>
+        <section className="music-list-section">
+          <div className="music-list-heading"><span>Discography</span><small>{releasedItems.length}</small></div>
+          {releasedItems.length === 0 ? <div className="tip-text">No releases yet.</div> : releasedItems.map(release => {
+            const catalog = state.catalog.find(item => item.id === release.id);
+            const selected = selection?.kind === "release" && selection.id === release.id || (!selection && activeRelease?.id === release.id);
+            return <button key={release.id} className={`music-list-row ${selected ? "selected" : ""}`} onClick={() => setSelection({ kind: "release", id: release.id })}>
+              <span><b>{release.title}</b><small>{release.type} · {release.outcome}{catalog ? ` · ${fmt(catalog.weeklyStreams)}/wk` : ""}</small></span>
+              <span className={`tag ${release.outcome === "Viral" ? "t-gold" : release.outcome === "Hit" ? "t-lime" : release.outcome === "Moderate" ? "t-orange" : "t-red"}`}>{release.outcome}</span>
+            </button>;
+          })}
+        </section>
+      </aside>
+
+      <section className="music-detail-panel card" aria-label="Selected music detail">
+        {activeProject ? <>
+          <div className="music-detail-head">
+            <div><div className="music-section-kicker">Unreleased project</div><h2>{activeProject.title}</h2></div>
+            <span className="tag">{activeProject.type}</span>
+          </div>
+          <div className="music-detail-metrics">
+            <span>Quality {(activeProject.avgQuality / 10).toFixed(1)}</span>
+            <span>Appeal {(activeProject.avgAppeal ?? 5).toFixed(1)}</span>
+            <span>{activeProject.tracks.length} track{activeProject.tracks.length === 1 ? "" : "s"}</span>
+          </div>
+          {activeSubmission && <div className={`card-sm ${activeSubmission.status === "held" ? "text-rust" : "text-muted"}`}>
+            {activeSubmission.status === "under_review" ? `A&R review returns week ${activeSubmission.reviewWeek}.` : activeSubmission.status === "approved" ? "A&R approved — ready to launch." : activeSubmission.status === "revision_requested" ? "A&R requested one revision." : "A&R has put this release on hold."}
+          </div>}
+          <div className="music-detail-actions">
+            {activeSubmission?.status === "approved" ? <button className="btn btn-sm btn-lime" onClick={() => launch(activeProject.id, activeSubmission.leadTrackIndex, activeSubmission.allocation, false, activeSubmission.releaseFormat)}>Launch approved release</button>
+              : activeSubmission?.status === "held" ? <><button className="btn btn-sm btn-danger" onClick={() => launch(activeProject.id, activeSubmission.leadTrackIndex, activeSubmission.allocation, true, activeSubmission.releaseFormat)}>Override & release</button><button className="btn btn-sm" onClick={() => setReleaseTarget(activeProject)}>View campaign</button></>
+                : <button className="btn btn-sm btn-lime" disabled={activeLocked} onClick={() => setReleaseTarget(activeProject)}>{activeSubmission?.status === "revision_requested" ? "Revise campaign" : activeLocked ? "Under review" : label ? "Release campaign" : "Choose lead"}</button>}
+            <button className="btn btn-sm btn-danger" disabled={!!activeSubmission} onClick={() => doDeleteUnreleased(activeProject.id)}>Delete</button>
+          </div>
+          <p className="tip-text">The campaign builder chooses the lead single, format, and label allocation.</p>
+        </> : activeCatalog ? <>
+          <div className="music-detail-head">
+            <div><div className="music-section-kicker">{activeCatalog.type} · {getReleaseFormat(activeCatalog.format || "streaming").short}</div><h2>{activeCatalog.title}</h2></div>
+            <span className={`tag ${activeCatalog.outcome === "Viral" ? "t-gold" : activeCatalog.outcome === "Hit" ? "t-lime" : activeCatalog.outcome === "Moderate" ? "t-orange" : "t-red"}`}>{activeCatalog.outcome}</span>
+          </div>
+          <div className="music-detail-metrics">
+            <span>Quality {(activeCatalog.quality / 10).toFixed(1)}</span>
+            <span>Appeal {(activeCatalog.appeal ?? 5).toFixed(1)}</span>
+            <span>Lifecycle {activeCatalog.lifecycle}</span>
+            <span>{fmt(activeCatalog.weeklyStreams)} / wk</span>
+            <span>Peak {fmt(activeCatalog.peakStreams)}</span>
+            <span>{fmtMoney(activeCatalog.weeklyRevenue || 0)} this week</span>
+            <span>Lifetime streaming {fmtMoney(activeCatalog.streamStats?.totalRevenue ?? 0)}</span>
+            <span>Rate ${(activeCatalog.streamStats?.effectiveRate ?? BASE_STREAMING_RATE).toFixed(4)}/stream</span>
+            <span>Premium {Math.round((activeCatalog.streamStats?.premiumRatio ?? activeCatalog.premiumRatio ?? 0.45) * 100)}%</span>
+            <span>US {Math.round((activeCatalog.streamStats?.usShare ?? activeCatalog.geoDist?.US ?? 0.62) * 100)}%</span>
+            <span>Radio {activeCatalog.radioAdds ?? 0} adds</span>
+            <span>Playlist {activeCatalog.playlistTier ?? "—"}</span>
+          </div>
+          <div className="text-muted">Gross market: {fmtMoney(sales.physical)} physical · {fmtMoney(sales.download)} downloads · {fmtMoney(sales.streaming)} streaming</div>
+          {lead && <div className="tip-text">Lead: <b>{lead.name}</b></div>}
+          {state.pendingReissue?.releaseId === activeCatalog.id && <div className="text-sage">Reissue arrives next week.</div>}
+          {activeCatalog.campaign && <div className="text-muted">Campaign: {activeCatalog.campaign.allocation.streaming}% streaming · {activeCatalog.campaign.allocation.radio}% radio · {activeCatalog.campaign.allocation.press}% press · {activeCatalog.campaign.allocation.live}% live {activeCatalog.campaign.approvalOverride ? "· overridden label notes" : ""}</div>}
+          {activeCatalog.totalStreams < SPOTIFY_MIN_STREAMS && <div className="text-rust">{fmt(SPOTIFY_MIN_STREAMS - activeCatalog.totalStreams)} to streaming threshold</div>}
+          <div className="music-detail-actions">
+            <button className="btn btn-sm btn-lime" onClick={() => { doFocusPromotion(activeCatalog.id); onOpenDrawer("promote"); }}>Push this release</button>
+            {canReissue && <button className="btn btn-sm btn-lime" disabled={state.money < RELEASE_FORMATS[era.formats[0]].reissueCost} onClick={() => doReissueRelease(activeCatalog.id, era.formats.includes("streaming") ? "streaming" : era.formats.includes("cd") ? "cd" : era.formats[0])}>Reissue for {era.name}</button>}
+          </div>
+          <details className="music-nested-detail"><summary>Platform and audience breakdown</summary><div className="music-detail-metrics">{STREAMING_PLATFORMS.map(platform => <span key={platform.id}>{platform.name}: {Math.round((activeCatalog.platformMix?.[platform.id] || 0) * 100)}%</span>)}</div></details>
+        </> : activeRelease ? <>
+          <div className="music-detail-head"><div><div className="music-section-kicker">{activeRelease.type}</div><h2>{activeRelease.title}</h2></div><span className={`tag ${activeRelease.outcome === "Viral" ? "t-gold" : activeRelease.outcome === "Hit" ? "t-lime" : activeRelease.outcome === "Moderate" ? "t-orange" : "t-red"}`}>{activeRelease.outcome}</span></div>
+          <div className="music-detail-metrics"><span>Peak {fmt(activeRelease.peakStreams)} streams</span><span>{fmtMoney(historyRevenue)} release revenue</span></div>
+          <p className="tip-text">Catalog performance data is unavailable for this older release.</p>
+        </> : <div className="empty-state">Select a project or release to see details.</div>}
+      </section>
     </div>}
 
-    {view === "insights" && <div className="music-insights stagger-1"><section className="music-insight-summary"><div><span>Weekly streams</span><strong>{fmt(weeklyStreams)}</strong></div><div><span>Weekly revenue</span><strong className="text-sage">{fmtMoney(weeklyRevenue)}</strong></div><div><span>Charting songs</span><strong>{mySongs.length}</strong></div><div><span>Chart</span><strong>{chartPosition ? `#${chartPosition}` : "—"}</strong><small>Peak {peakChart ? `#${peakChart}` : "—"}</small></div></section>
-      {chartHistory.length > 0 && <div className="chart-history" aria-label="Chart history">
-        <div className="chart-history-bars">
-          {chartHistory.map((position, index) => {
-            const height = position > 0 ? Math.max(12, 100 - Math.min(position, 100) * 0.9) : 4;
-            return <span key={index} className={`chart-history-bar ${position > 0 ? "" : "empty"}`} style={{ height: `${height}%` }} title={position > 0 ? `#${position}` : "Not charting"} />;
-          })}
-        </div>
-        <span className="tip-text">Last {chartHistory.length} weeks</span>
-      </div>}
-      <details className="music-insight-panel"><summary><span>Catalog performance</span><small>{state.catalog.length} active release{state.catalog.length === 1 ? "" : "s"}</small></summary><div className="music-insight-body">{state.catalog.length === 0 ? <div className="empty-state">No releases in catalog.</div> : state.catalog.map((item) => { const selected = selectedTrack === item.id; const sales = item.weeklyRevenueBreakdown || { physical:0, download:0, streaming:0 }; const lead = item.leadTrackIndex !== undefined ? item.tracks?.[item.leadTrackIndex] : null; const canReissue = !item.reissuedEraIds?.includes(era.id) && !state.pendingReissue; return <article className="music-catalog-item" key={item.id}><button className="music-catalog-main" aria-expanded={selected} onClick={() => setSelectedTrack(selected ? null : item.id)}><span><b>{item.title}</b><small>{item.type} · {getReleaseFormat(item.format || "streaming").short} · {item.lifecycle}{lead ? ` · Lead: ${lead.name}` : ""}</small></span><span>{fmt(item.weeklyStreams)} / wk</span></button>{selected && <div className="music-catalog-detail"><div className="music-detail-metrics"><span>Quality {(item.quality / 10).toFixed(1)}</span><span>Appeal {(item.appeal ?? 5).toFixed(1)}</span><span>Peak {fmt(item.peakStreams)}</span><span>{fmtMoney(item.weeklyRevenue || 0)} this week</span><span>Lifetime streaming {fmtMoney(item.streamStats?.totalRevenue ?? 0)}</span><span>Rate ${(item.streamStats?.effectiveRate ?? BASE_STREAMING_RATE).toFixed(4)}/stream</span><span>Premium {Math.round((item.streamStats?.premiumRatio ?? item.premiumRatio ?? 0.45) * 100)}%</span><span>US {Math.round((item.streamStats?.usShare ?? item.geoDist?.US ?? 0.62) * 100)}%</span><span>Radio {item.radioAdds ?? 0} adds</span><span>Playlist {item.playlistTier ?? "—"}</span></div><div className="text-muted">Gross market: {fmtMoney(sales.physical)} physical · {fmtMoney(sales.download)} downloads · {fmtMoney(sales.streaming)} streaming</div>{state.pendingReissue?.releaseId === item.id && <div className="text-sage">Reissue arrives next week.</div>}{item.campaign && <div className="text-muted">Campaign: {item.campaign.allocation.streaming}% streaming · {item.campaign.allocation.radio}% radio · {item.campaign.allocation.press}% press · {item.campaign.allocation.live}% live {item.campaign.approvalOverride ? "· overridden label notes" : ""}</div>}{item.totalStreams < SPOTIFY_MIN_STREAMS && <div className="text-rust">{fmt(SPOTIFY_MIN_STREAMS - item.totalStreams)} to streaming threshold</div>}<div className="music-release-actions"><button className="btn btn-sm btn-lime" onClick={() => { doFocusPromotion(item.id); onOpenDrawer("promote"); }}>Push this release</button>{canReissue && <button className="btn btn-sm btn-lime" disabled={state.money < RELEASE_FORMATS[era.formats[0]].reissueCost} onClick={() => doReissueRelease(item.id, era.formats.includes("streaming") ? "streaming" : era.formats.includes("cd") ? "cd" : era.formats[0])}>Reissue for {era.name}</button>}</div><details className="music-nested-detail"><summary>Platform and audience breakdown</summary><div className="music-detail-metrics">{STREAMING_PLATFORMS.map((platform) => <span key={platform.id}>{platform.name}: {Math.round((item.platformMix?.[platform.id] || 0) * 100)}%</span>)}</div></details></div>}</article>; })}</div></details>
-      <details className="music-insight-panel"><summary><span>Charts</span><small>{mySongs.length ? `${mySongs.length} of your songs charting` : "No songs charting"}</small></summary><div className="music-insight-body">{mySongs.map((item) => <div key={item.id} className="chart-row me"><div className="chart-pos">#{item.pos}</div><div style={{ flex: 1 }}>{item.title}</div><div>{fmt(item.streams)}</div></div>)}<details className="music-nested-detail"><summary>Top 20 chart</summary>{chart.slice(0, 20).map((item) => <div className={`chart-row ${item.isMe ? "me" : ""}`} key={`${item.pos}-${item.title}`}><div className="chart-pos">#{item.pos}</div><div style={{ flex: 1 }}>{item.title}</div><div className="text-muted">{item.artist}</div></div>)}</details></div></details>
+    {view === "insights" && <div className="music-insights stagger-1"><section className="music-insight-summary"><div><span>Weekly streams</span><strong>{fmt(weeklyStreams)}</strong></div><div><span>Weekly revenue</span><strong className="text-sage">{fmtMoney(weeklyRevenue)}</strong></div><div><span>Charting songs</span><strong>{mySongs.length}</strong></div></section>
+      <details className="music-insight-panel"><summary><span>Charts</span><small>{mySongs.length ? `${mySongs.length} of your songs charting` : "No songs charting"}</small></summary><div className="music-insight-body">{mySongs.map(item => <div key={item.id} className="chart-row me"><div className="chart-pos">#{item.pos}</div><div style={{ flex: 1 }}>{item.title}</div><div>{fmt(item.streams)}</div></div>)}<details className="music-nested-detail"><summary>Top 20 chart</summary>{chart.slice(0, 20).map(item => <div className={`chart-row ${item.isMe ? "me" : ""}`} key={`${item.pos}-${item.title}`}><div className="chart-pos">#{item.pos}</div><div style={{ flex: 1 }}>{item.title}</div><div className="text-muted">{item.artist}</div></div>)}</details></div></details>
     </div>}
     {releaseTarget && <ReleaseCampaignBuilder project={releaseTarget} state={state} onClose={() => setReleaseTarget(null)} onLaunch={(index: number, allocation?: CampaignAllocation, override?: boolean, format?: ReleaseFormat) => launch(releaseTarget.id, index, allocation, override, format)} onSubmit={(index: number, allocation: CampaignAllocation, format: ReleaseFormat) => { doSubmitLabelRelease(releaseTarget.id, index, allocation, format); setReleaseTarget(null); }} onRevise={(index: number, allocation: CampaignAllocation, format: ReleaseFormat) => { doReviseLabelSubmission(releaseTarget.id, index, allocation, format); setReleaseTarget(null); }} />}
   </div>;

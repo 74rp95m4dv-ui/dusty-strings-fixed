@@ -330,6 +330,22 @@ button.city-row { width: 100%; color: inherit; font: inherit; text-align: left; 
 .legacy-stat-grid strong { display: block; margin-top: 4px; color: var(--text); font-size: 15px; }
 .legacy-list { display: grid; gap: 6px; }
 .fanbase-card { margin-top: var(--space-4); }
+.career-hub-hero { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.career-hub-title { margin-top: 4px; color: var(--text); font-family: var(--head); font-size: 28px; font-weight: 900; }
+.career-hub-score { flex: 0 0 auto; text-align: right; }
+.career-hub-score strong { display: block; color: var(--amber); font-family: var(--head); font-size: 36px; font-weight: 900; line-height: 1; }
+.career-hub-score span { color: var(--muted2); font-family: var(--mono); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; }
+.career-hub-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: var(--space-3) 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--border); }
+.career-hub-stats > div { padding: 12px 10px; background: var(--bg3); }
+.career-hub-stats span { display: block; color: var(--muted2); font-family: var(--mono); font-size: 8px; letter-spacing: .1em; text-transform: uppercase; }
+.career-hub-stats strong { display: block; margin-top: 4px; color: var(--text); font-family: var(--mono); font-size: 14px; }
+.career-hub-hof { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; color: var(--text2); font-size: 13px; }
+.career-hub-hof strong { color: var(--amber); font-family: var(--mono); font-size: 12px; }
+@media (max-width: 700px) {
+  .career-hub-hero { flex-direction: column; align-items: flex-start; }
+  .career-hub-score { text-align: left; }
+  .career-hub-stats { grid-template-columns: 1fr 1fr; }
+}
 .fanbase-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
 .fanbase-split > div { padding: 10px; background: var(--bg3); border-radius: var(--radius-sm); }
 .fanbase-split span { display: block; color: var(--muted2); font-family: var(--mono); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
@@ -528,6 +544,14 @@ button.city-row { width: 100%; color: inherit; font: inherit; text-align: left; 
 }
 
 .badge-dot { min-width: 7px; min-height: 7px; }
+
+@media (max-width: 520px) {
+  .bottom-nav { padding-inline: 6px; }
+  .nav-btn { flex: 1; min-width: 0; padding: 4px 2px; }
+  .nav-btn .nav-icon { font-size: 18px; }
+  .header-dashboard .header-tier-compact { display: none; }
+  .header-settings { width: 28px; height: 28px; font-size: 12px; }
+}
 
 .nav-btn .nav-icon {
   font-size: 20px;
@@ -2755,10 +2779,30 @@ hr {
 .music-release-result small { color: var(--muted2); font-family: var(--mono); font-size: 9px; white-space: nowrap; }
 
 .music-insights { display: grid; gap: var(--space-2); }
+.music-workspace-grid { display: grid; grid-template-columns: minmax(220px, 320px) minmax(0, 1fr); gap: var(--space-3); align-items: start; }
+.music-master-list { display: grid; gap: var(--space-3); }
+.music-list-section { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg3); }
+.music-list-heading { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 4px; color: var(--text); font-family: var(--mono); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; }
+.music-list-heading small { color: var(--muted2); font-size: 9px; }
+.music-list-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 9px 8px; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.music-list-row:hover { background: var(--bg4); }
+.music-list-row.selected { border-color: var(--amber); background: var(--amber-d); }
+.music-list-row span:first-child { min-width: 0; }
+.music-list-row b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.music-list-row small { display: block; margin-top: 2px; color: var(--muted2); font-size: 9px; }
+.music-list-meta { flex: 0 0 auto; color: var(--muted2); font-family: var(--mono); font-size: 9px; }
+.music-detail-panel { position: sticky; top: var(--space-4); display: grid; gap: var(--space-3); }
+.music-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.music-detail-head h2 { margin: 2px 0 0; color: var(--text); font-family: var(--head); font-size: clamp(22px, 4vw, 32px); letter-spacing: -.03em; line-height: 1; }
+.music-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 900px) {
+  .music-workspace-grid { grid-template-columns: 1fr; }
+  .music-detail-panel { position: static; }
+}
 
 .music-insight-summary {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1px;
   margin-bottom: var(--space-2);
   border: 1px solid var(--border);
@@ -3241,6 +3285,21 @@ hr {
   gap: 10px;
   flex-shrink: 0;
 }
+
+.header-settings {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border2);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.header-settings:hover { border-color: var(--amber); color: var(--amber); }
 
 .header-stat {
   display: grid;

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { fmt, fmtMoney, getCareerTierIdx, getCareerReadiness, CAREER_TIERS, getBurnoutTier, getFeature } from "../gameLogic";
-import type { FestivalBooking, GameState, WeeklyLedgerEntry } from "../gameLogic";
+import type { FestivalBooking, GameState } from "../gameLogic";
 import type { GameController } from "../useGameState";
 import type { DrawerType, TabId } from "./GameScreen";
 import Dialog from "./ui/Dialog";
@@ -21,34 +21,11 @@ type DashboardProps = Pick<GameController,
 export default function DashboardTab(props: DashboardProps) {
   const s = props.state;
   const [confirmation, setConfirmation] = useState<"scrub" | "abort" | null>(null);
-  const readiness = getCareerReadiness(s);
   const tier = CAREER_TIERS[getCareerTierIdx(s.fame)];
-  const nextTier = CAREER_TIERS[tier.idx + 1];
-  const fameCap = readiness.fameCap;
-  const phaseGoals = readiness.phase === "foundation"
-    ? [
-        { label: "Releases", current: s.totalReleases, target: 3 },
-        { label: "Shows", current: s.totalShows, target: 4 },
-        { label: "Fans", current: s.fans, target: 500 },
-      ]
-    : readiness.phase === "building"
-      ? [
-          { label: "Releases", current: s.totalReleases, target: 6 },
-          { label: "Shows", current: s.totalShows, target: 10 },
-          { label: "Fans", current: s.fans, target: 2_500 },
-        ]
-      : [];
+  const fameCap = getCareerReadiness(s).fameCap;
   const burn = getBurnoutTier(s.burnout ?? 0);
   const street = s.streetHustle && !s.streetHustle.graduated ? s.streetHustle : null;
   const streetSetBooked = !!street?.pendingPerformance || street?.lastCircuitWeek === s.week;
-  const superfans = s.superfans ?? 0;
-  const casuals = Math.max(0, s.fans - superfans);
-  const superfanPct = s.fans > 0 ? Math.round((superfans / s.fans) * 100) : 0;
-  const topRegions = Object.entries(s.regional ?? {})
-    .filter(([, count]) => count > 0)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3);
-  const churnRisk = s.weeksSinceRelease > 8 && !s.tourActive;
   const focusStreetHustle = () => document.getElementById("street-hustle-command")?.scrollIntoView({ behavior: "smooth", block: "center" });
 
   const quickActions: { id: DrawerType; icon: string; label: string; highlight?: boolean }[] = [
@@ -138,41 +115,6 @@ export default function DashboardTab(props: DashboardProps) {
           {!s.project && !s.tourActive && !s.activePromotion && <li><b>Open week:</b> choose a recording, release, live, or business action before advancing.</li>}
           <li><b>End week:</b> pays recurring income and expenses, advances active work, and may trigger industry events.</li>
         </ul>
-      </section>
-
-      <section className="card career-phase-card" aria-label="Career phase goals">
-        <div className="card-title">
-          Career phase · {readiness.phase === "foundation" ? "Foundation" : readiness.phase === "building" ? "Building" : "Established"}
-        </div>
-        {phaseGoals.length > 0 ? (
-          <>
-            <p className="tip-text">Clear these to unlock industry access.</p>
-            {phaseGoals.map(goal => {
-              const pct = Math.min(100, goal.target > 0 ? (goal.current / goal.target) * 100 : 100);
-              return (
-                <div className="career-goal" key={goal.label}>
-                  <div className="career-goal-row"><span>{goal.label}</span><strong>{fmt(Math.min(goal.current, goal.target))} / {fmt(goal.target)}</strong></div>
-                  <div className="recoup-bar-bg"><div className="recoup-bar-fill" style={{ width: `${pct}%`, background: "var(--sage)" }} /></div>
-                </div>
-              );
-            })}
-          </>
-        ) : (
-          <p className="tip-text">Industry access unlocked.{nextTier ? ` Next tier: ${nextTier.name} at ${nextTier.fameReq} fame.` : " You've reached the top tier."}</p>
-        )}
-      </section>
-
-      <section className="card fanbase-card" aria-label="Fanbase breakdown">
-        <div className="card-title">Fanbase</div>
-        <div className="fanbase-split">
-          <div><span>Casuals</span><strong>{fmt(casuals)}</strong><small>{100 - superfanPct}%</small></div>
-          <div><span>Superfans</span><strong>{fmt(superfans)}</strong><small>{superfanPct}%</small></div>
-        </div>
-        {topRegions.length > 0 && <div className="fanbase-regions">
-          <span>Strongest regions</span>
-          {topRegions.map(([region, count]) => <span className="tag" key={region}>{region} · {count} shows</span>)}
-        </div>}
-        {churnRisk && <div className="tip-text text-rust">Casuals are drifting. Release something or tour to keep them engaged.</div>}
       </section>
 
       {street && <section id="street-hustle-command" className="street-hustle-command animate-fadeInUp" tabIndex={-1} aria-label="Street Hustle command center">
@@ -433,9 +375,12 @@ export default function DashboardTab(props: DashboardProps) {
         </button>
 
         {/* News Feed */}
-        <div className="sec-div">Recent News</div>
+        <div className="sec-div" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+          <span>Recent News</span>
+          <button className="btn btn-sm btn-ghost" onClick={() => props.onSwitchTab("career")}>All news</button>
+        </div>
         <div className="news-feed">
-          {s.log.slice(0, 8).map((entry, i: number) => (
+          {s.log.slice(0, 3).map((entry, i: number) => (
             <div className={`news-item type-${entry.type || "neutral"}`} key={i}>
               <div className="news-week">W{entry.week}</div>
               <div className="news-text">{entry.msg}</div>
@@ -446,46 +391,6 @@ export default function DashboardTab(props: DashboardProps) {
           )}
         </div>
 
-        <details className="career-ledger">
-          <summary><span>Career ledger</span><small>Why recent weeks moved</small></summary>
-          <div className="career-ledger-list">
-            <div className="career-ledger-context">
-              <span>Recurring pressure: {fmtMoney(s.weeklyExpenses)}/wk</span>
-              <span>Burnout: {Math.round(s.burnout ?? 0)}/100</span>
-              {s.currentLabel && <span>Label term: {s.currentLabel.weeksLeft}wk</span>}
-              {s.tourActive && <span>On tour: fatigue {Math.round(s.tourFatigue ?? 0)}</span>}
-            </div>
-            {(s.weeklyLedger ?? []).length === 0 && <div className="empty-state">End a week to start your career ledger.</div>}
-            {(s.weeklyLedger ?? []).slice(0, 6).map((entry: WeeklyLedgerEntry) => (
-              <article className="career-ledger-entry" key={entry.week}>
-                <div className="career-ledger-topline"><b>Week {entry.week}</b><span>{entry.rolls} career roll{entry.rolls === 1 ? "" : "s"}</span></div>
-                <div className="career-ledger-deltas">
-                  <span className={entry.cashDelta >= 0 ? "text-sage" : "text-rust"}>{entry.cashDelta >= 0 ? "+" : ""}{fmtMoney(entry.cashDelta)}</span>
-                  <span className={entry.fanDelta >= 0 ? "text-sage" : "text-rust"}>{entry.fanDelta >= 0 ? "+" : ""}{fmt(entry.fanDelta)} fans</span>
-                  <span>Fame {entry.fameDelta >= 0 ? "+" : ""}{entry.fameDelta}</span>
-                  <span>Rep {entry.repDelta >= 0 ? "+" : ""}{entry.repDelta}</span>
-                </div>
-                {(entry.incomeByCategory || entry.costByCategory) && <details className="career-ledger-breakdown">
-                  <summary>Money breakdown</summary>
-                  <div className="career-ledger-deltas">
-                    {Object.entries(entry.incomeByCategory ?? {}).map(([label, amount]) => <span className="text-sage" key={`in-${label}`}>+{fmtMoney(amount ?? 0)} {label}</span>)}
-                    {Object.entries(entry.costByCategory ?? {}).map(([label, amount]) => <span className="text-rust" key={`out-${label}`}>-{fmtMoney(amount ?? 0)} {label}</span>)}
-                  </div>
-                  <p>Cash: {fmtMoney(entry.openingCash ?? 0)} → {fmtMoney(entry.closingCash ?? 0)}</p>
-                </details>}
-                {entry.fameBySource && Object.keys(entry.fameBySource).length > 0 && <details className="career-ledger-breakdown">
-                  <summary>Fame breakdown</summary>
-                  <div className="career-ledger-deltas">
-                    {Object.entries(entry.fameBySource).map(([label, amount]) => (
-                      <span className={amount >= 0 ? "text-sage" : "text-rust"} key={`fame-${label}`}>{amount > 0 ? "+" : ""}{amount} {label}</span>
-                    ))}
-                  </div>
-                </details>}
-                {entry.highlights?.length > 0 && <p>{entry.highlights.join(" · ")}</p>}
-              </article>
-            ))}
-          </div>
-        </details>
       </div>
       {confirmation && <div className="modal-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmation(null); }}>
         <Dialog titleId="confirm-action-title" onClose={() => setConfirmation(null)}>

@@ -346,6 +346,13 @@ button.city-row { width: 100%; color: inherit; font: inherit; text-align: left; 
   .career-hub-score { text-align: left; }
   .career-hub-stats { grid-template-columns: 1fr 1fr; }
 }
+.career-panel-grid { display: grid; gap: var(--space-3); }
+.career-panel-grid > .card + .card { margin-top: 0; }
+@media (min-width: 701px) {
+  .career-panel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .career-panel-grid > .span-full { grid-column: 1 / -1; }
+  .career-panel-grid .career-hub-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .fanbase-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
 .fanbase-split > div { padding: 10px; background: var(--bg3); border-radius: var(--radius-sm); }
 .fanbase-split span { display: block; color: var(--muted2); font-family: var(--mono); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }

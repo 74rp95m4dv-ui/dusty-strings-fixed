@@ -15,7 +15,9 @@ describe("CareerTab", () => {
     expect(html).toContain("Career phase");
     expect(html).toContain("Fanbase");
     expect(html).toContain("Hall of Fame");
-    expect(html).toContain("Charts");
+    expect(html).toContain("Scene");
+    expect(html).toContain("Ledger");
+    expect(html).toContain("Press");
     expect(html).toContain("Legacy");
   });
 });

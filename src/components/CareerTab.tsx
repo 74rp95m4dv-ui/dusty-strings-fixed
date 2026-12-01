@@ -8,10 +8,10 @@ import type { NewspaperIssue } from "../nashvilleTimes";
 import { formatNewspaperDate } from "../newspaperFormat";
 import type { GameController } from "../useGameState";
 
-type CareerSubtab = "overview" | "charts" | "fanbase" | "ledger" | "press" | "legacy" | "rivals" | "awards";
+type CareerSubtab = "overview" | "scene" | "ledger" | "press" | "legacy";
 type CareerTabProps = Pick<GameController, "state" | "openArchivedNewspaper">;
 
-const CAREER_SUBTABS: ReadonlyArray<CareerSubtab> = ["overview", "charts", "fanbase", "ledger", "press", "legacy", "rivals", "awards"];
+const CAREER_SUBTABS: ReadonlyArray<CareerSubtab> = ["overview", "scene", "ledger", "press", "legacy"];
 
 export default function CareerTab({ state, openArchivedNewspaper }: CareerTabProps) {
   const [sub, setSub] = useState<CareerSubtab>("overview");
@@ -120,7 +120,7 @@ export default function CareerTab({ state, openArchivedNewspaper }: CareerTabPro
               <span>Strongest regions</span>
               {topRegions.slice(0, 3).map(([region, count]) => <span className="tag" key={region}>{region} · {count} shows</span>)}
             </div>}
-            <button className="btn btn-sm btn-ghost" style={{ marginTop: 10 }} onClick={() => setSub("fanbase")}>Open fanbase</button>
+            <button className="btn btn-sm btn-ghost" style={{ marginTop: 10 }} onClick={() => setSub("scene")}>Open scene</button>
           </section>
 
           <section className="card" aria-label="Hall of Fame progress">
@@ -134,9 +134,9 @@ export default function CareerTab({ state, openArchivedNewspaper }: CareerTabPro
         </div>
       )}
 
-      {sub === "charts" && (
-        <div className="stagger-1">
-          <section className="card">
+      {sub === "scene" && (
+        <div className="stagger-1 career-panel-grid">
+          <section className="card" aria-label="Chart Watch">
             <div className="card-title">Chart Watch</div>
             <div className="career-hub-stats">
               <div><span>Current</span><strong>{state.chartPosition ? `#${state.chartPosition}` : "—"}</strong></div>
@@ -155,12 +155,8 @@ export default function CareerTab({ state, openArchivedNewspaper }: CareerTabPro
               </div>
             ) : <p className="tip-text">No chart history yet. Release something and build an audience.</p>}
           </section>
-        </div>
-      )}
 
-      {sub === "fanbase" && (
-        <div className="stagger-1">
-          <section className="card">
+          <section className="card" aria-label="Fanbase">
             <div className="card-title">Fanbase</div>
             <div className="fanbase-split">
               <div><span>Casuals</span><strong>{fmt(casuals)}</strong><small>{100 - superfanPct}%</small></div>
@@ -172,6 +168,20 @@ export default function CareerTab({ state, openArchivedNewspaper }: CareerTabPro
             </div> : <p className="tip-text">No regional touring data yet.</p>}
             {churnRisk && <div className="tip-text text-rust" style={{ marginTop: 8 }}>Casuals are drifting. Release something or tour to keep them engaged.</div>}
             <p className="tip-text" style={{ marginTop: 8 }}>Superfans spend more on merch and raise premium streaming. Live shows convert casuals into superfans.</p>
+          </section>
+
+          <section className="card span-full" aria-label="Scene rivals">
+            <div className="card-title">Scene Rivals</div>
+            {state.rivals.length === 0 ? <div className="empty-state">No rivals yet. The scene will find you.</div> : state.rivals.map(rival => {
+              const def = RIVALS.find(item => item.id === rival.id);
+              return (
+                <div className="card-sm" key={rival.id} style={{ marginBottom: 6 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700 }}>{def?.name ?? rival.id}</div>
+                  <div className="tip-text">Fame {rival.fame.toFixed(0)} · Fans {fmt(rival.fans)} · Rel {rival.relationship > 0 ? "+" : ""}{rival.relationship}</div>
+                  {rival.lastReleaseTitle && <div className="tip-text" style={{ marginTop: 2 }}>Last drop: <i>{rival.lastReleaseTitle}</i></div>}
+                </div>
+              );
+            })}
           </section>
         </div>
       )}
@@ -314,30 +324,8 @@ export default function CareerTab({ state, openArchivedNewspaper }: CareerTabPro
               <div className="tip-text">Week {biggestShow.week} · {fmt(biggestShow.seats)} seats · {fmtMoney(biggestShow.net)} net</div>
             </div>
           </section>}
-        </div>
-      )}
 
-      {sub === "rivals" && (
-        <div className="stagger-1">
-          <section className="card">
-            <div className="card-title">Scene Rivals</div>
-            {state.rivals.length === 0 ? <div className="empty-state">No rivals yet. The scene will find you.</div> : state.rivals.map(rival => {
-              const def = RIVALS.find(item => item.id === rival.id);
-              return (
-                <div className="card-sm" key={rival.id} style={{ marginBottom: 6 }}>
-                  <div style={{ fontSize: 13, fontWeight: 700 }}>{def?.name ?? rival.id}</div>
-                  <div className="tip-text">Fame {rival.fame.toFixed(0)} · Fans {fmt(rival.fans)} · Rel {rival.relationship > 0 ? "+" : ""}{rival.relationship}</div>
-                  {rival.lastReleaseTitle && <div className="tip-text" style={{ marginTop: 2 }}>Last drop: <i>{rival.lastReleaseTitle}</i></div>}
-                </div>
-              );
-            })}
-          </section>
-        </div>
-      )}
-
-      {sub === "awards" && (
-        <div className="stagger-1">
-          <section className="card">
+          <section className="card" aria-label="Awards">
             <div className="card-title">Awards</div>
             {state.awardsWon.length === 0 ? <div className="tip-text">None yet. Keep grinding!</div> : state.awardsWon.map(id => {
               const award = AWARDS.find(item => item.id === id);
@@ -351,17 +339,6 @@ export default function CareerTab({ state, openArchivedNewspaper }: CareerTabPro
                 </div>
               );
             })}
-          </section>
-
-          <section className="card">
-            <div className="card-title">Career Tier</div>
-            {CAREER_TIERS.map(item => (
-              <div key={item.idx} style={{ opacity: state.fame >= item.fameReq ? 1 : 0.35, marginBottom: 6, fontSize: 12 }}>
-                <b>{item.icon} {item.name}</b>
-                {state.fame >= item.fameReq ? " ✓" : ` (need ${item.fameReq} fame)`}
-                <div className="tip-text">{item.flavor}</div>
-              </div>
-            ))}
           </section>
         </div>
       )}

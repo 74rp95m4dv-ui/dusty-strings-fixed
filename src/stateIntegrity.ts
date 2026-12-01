@@ -59,6 +59,9 @@ export function normalizeGameState(state: GameState): GameState {
   state.superfans = Math.min(state.fans, wholeAtLeast(state.superfans, 0));
   state.totalStreams = wholeAtLeast(state.totalStreams, 0);
   state.totalEarned = wholeAtLeast(state.totalEarned, 0);
+  state.chartPosition = typeof state.chartPosition === "number" && Number.isInteger(state.chartPosition) && state.chartPosition > 0 ? state.chartPosition : null;
+  state.peakChart = typeof state.peakChart === "number" && Number.isInteger(state.peakChart) && state.peakChart > 0 ? state.peakChart : null;
+  state.chartHistory = (Array.isArray(state.chartHistory) ? state.chartHistory : []).slice(-52).map(value => wholeAtLeast(value, 0));
   state.energy = bounded(state.energy, 0, 100);
   state.fame = bounded(state.fame, 0, 100);
   state.rep = bounded(state.rep, 0, 100);

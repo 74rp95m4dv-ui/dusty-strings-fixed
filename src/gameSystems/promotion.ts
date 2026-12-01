@@ -194,8 +194,11 @@ export function resolvePromotionWeek(state: GameState, random: () => number, awa
         state.hype = clamp(state.hype + 8, 0, 100);
         const fans = Math.floor(160 + appeal * 90);
         state.fans += fans;
+        const tier = appeal >= 8 ? "flagship" : appeal >= 6.5 ? "editorial" : "discovery";
+        const rank = { none: 0, discovery: 1, editorial: 2, flagship: 3 } as const;
+        if (rank[tier] > rank[release.playlistTier ?? "none"]) release.playlistTier = tier;
         awardIdentity(state, "radio_favorite", 1);
-        outcome = `"${release.title}" landed on a curated playlist (+${fmt(fans)} fans).`;
+        outcome = `"${release.title}" landed on ${tier === "editorial" ? "an" : "a"} ${tier} playlist (+${fmt(fans)} fans).`;
         logType = "great";
       } else {
         boostStreams(1.06, 0);
@@ -215,7 +218,8 @@ export function resolvePromotionWeek(state: GameState, random: () => number, awa
         boostStreams(1.6, 500);
         state.fame = clamp(state.fame + 4, 0, 100);
         state.hype = clamp(state.hype + 10, 0, 100);
-        outcome = `Radio broke for "${name}" — streams and fame climbed.`;
+        release.radioAdds = Math.min(40, (release.radioAdds ?? 0) + 1 + Math.floor(appeal));
+        outcome = `Radio broke for "${name}" — ${release.radioAdds} station adds, streams and fame climbed.`;
         awardIdentity(state, "radio_favorite", 3);
         logType = "great";
       } else {

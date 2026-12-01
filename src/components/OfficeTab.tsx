@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   BRAND_DEALS, AWARDS, CAREER_TIERS, fmtMoney, RIVALS, fmtPercent, fmt,
   recoupProgress, get360Summary, getRiskLabel, getLabel, getManager, getLabelDeliverySummary, syncPayoutFor,
+  getCareerTierIdx, getLegacySummary,
   MANAGERS, CAREER_IDENTITIES, labelMerchRoyalty, weeklyLabelMerchRoyalty, weeklyLabelMerchBreakdown, type GameState, type LabelOffer,
 } from "../gameLogic";
 import type { GameController } from "../useGameState";
@@ -12,7 +13,7 @@ import { forecastRecurringEconomy } from "../weeklyEconomy";
 import { getLoanDue, getLoanEligibility, LOAN_OFFERS } from "../loanSystem";
 import Dialog from "./ui/Dialog";
 
-type OfficeSubtab = "deals" | "merch" | "awards" | "rivals" | "press" | "finances" | "options";
+type OfficeSubtab = "deals" | "merch" | "awards" | "rivals" | "press" | "finances" | "legacy" | "options";
 
 type OfficeTabProps = Pick<GameController,
   "state" | "doSignBrandDeal" | "doDropLabel" | "doDropManager" | "doSwitchGenre" |
@@ -34,11 +35,18 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
   const [subTab, setSubTab] = useState<OfficeSubtab>("deals");
   // Dropping a label removes the Merch tab; fall back to Deals instead of a blank pane.
   const sub: OfficeSubtab = subTab === "merch" && !state.currentLabel ? "deals" : subTab;
-  const subtabs: ReadonlyArray<OfficeSubtab> = ["deals", ...(state.currentLabel ? (["merch"] as const) : []), "awards", "rivals", "press", "finances", "options"];
+  const subtabs: ReadonlyArray<OfficeSubtab> = ["deals", ...(state.currentLabel ? (["merch"] as const) : []), "awards", "rivals", "press", "finances", "legacy", "options"];
   const [confirmNewCareer, setConfirmNewCareer] = useState(false);
   const [confirmLoanId, setConfirmLoanId] = useState<string | null>(null);
   const recurringForecast = forecastRecurringEconomy(state);
   const merch = weeklyLabelMerchBreakdown(state);
+  const tier = CAREER_TIERS[getCareerTierIdx(state.fame)];
+  const legacy = getLegacySummary(state);
+  const releaseHistory = state.discography.length > 0
+    ? state.discography
+    : state.catalog.map(item => ({ id: item.id, title: item.title, type: item.type, outcome: item.outcome, peakStreams: item.peakStreams, revenue: item.weeklyRevenue ?? 0 }));
+  const topReleases = [...releaseHistory].sort((a, b) => b.peakStreams - a.peakStreams).slice(0, 5);
+  const biggestShow = [...state.tourHistory].sort((a, b) => b.net - a.net)[0];
   const newspaperIssues = (state.newspaperArchive ?? []).flatMap((json, index) => {
     try {
       return [{ json, index, issue: JSON.parse(json) as Partial<NewspaperIssue> }];
@@ -212,6 +220,7 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
                 <div className="rel-meta">Lifetime royalties</div>
               </div>
             </div>
+            <div className="tip-text" style={{ marginTop: 10 }}>Superfans spend more on merch and raise premium streaming. Live shows convert casuals into superfans.</div>
           </div>
         </div>
       )}
@@ -302,6 +311,93 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
         </div>
       )}
 
+      {/* LEGACY */}
+      {sub === "legacy" && (
+        <div className="stagger-1">
+          <div className="card">
+            <div className="card-title">Hall of Fame</div>
+            <div className="legacy-score-row">
+              <div>
+                <div className="legacy-score">{legacy.score}<small>/100</small></div>
+                <div className="tip-text">{legacy.eligible ? "Induction ready — the Hall is waiting." : "Keep building the case."}</div>
+              </div>
+              <span className={`legacy-badge ${legacy.eligible ? "eligible" : ""}`}>{legacy.eligible ? "Eligible" : "In progress"}</span>
+            </div>
+            <div className="legacy-checks">
+              {legacy.checks.map(check => (
+                <div className="legacy-check" key={check.id}>
+                  <span>{check.met ? "✓" : "○"} {check.label}</span>
+                  <span>{check.format === "money" ? fmtMoney(check.current) : fmt(check.current)} / {check.format === "money" ? fmtMoney(check.target) : fmt(check.target)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="card">
+            <div className="card-title">Career Retrospective</div>
+            <div className="legacy-stat-grid">
+              <div><span>Career tier</span><strong>{tier?.name ?? "Independent Artist"}</strong></div>
+              <div><span>Total earned</span><strong>{fmtMoney(state.totalEarned)}</strong></div>
+              <div><span>Career streams</span><strong>{fmt(state.totalStreams)}</strong></div>
+              <div><span>Peak chart</span><strong>{state.peakChart ? `#${state.peakChart}` : "—"}</strong></div>
+              <div><span>Awards</span><strong>{state.awardsWon.length}</strong></div>
+              <div><span>Newspaper issues</span><strong>{newspaperIssues.length}</strong></div>
+            </div>
+          </div>
+
+          <div className="card">
+            <div className="card-title">Awards</div>
+            {state.awardsWon.length === 0 ? <div className="empty-state">No awards yet.</div> : (
+              <div className="legacy-list">
+                {state.awardsWon.map(id => {
+                  const award = AWARDS.find(item => item.id === id);
+                  return <div className="card-sm" key={id}><div className="pick-name">{award?.name ?? id}</div>{award && <div className="tip-text">{award.desc}</div>}</div>;
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="card">
+            <div className="card-title">Signature Releases</div>
+            {topReleases.length === 0 ? <div className="empty-state">No releases yet.</div> : (
+              <div className="legacy-list">
+                {topReleases.map(release => (
+                  <div className="card-sm" key={release.id}>
+                    <div className="pick-name">{release.title}</div>
+                    <div className="tip-text">{release.type} · {release.outcome} · Peak {fmt(release.peakStreams)} streams · {fmtMoney(release.revenue)}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {biggestShow && <div className="card">
+            <div className="card-title">Biggest Show</div>
+            <div className="card-sm">
+              <div className="pick-name">{biggestShow.venueName} · {biggestShow.cityName}</div>
+              <div className="tip-text">Week {biggestShow.week} · {fmt(biggestShow.seats)} seats · {fmtMoney(biggestShow.net)} net</div>
+            </div>
+          </div>}
+
+          <div className="card">
+            <div className="card-title">Front Pages</div>
+            {newspaperIssues.length === 0 ? <div className="empty-state">No front pages yet.</div> : (
+              <div className="newspaper-archive-list">
+                {newspaperIssues.slice(0, 4).map(({ json, index, issue }) => (
+                  <button type="button" className="pick-card newspaper-archive-item" key={`${issue.week ?? "issue"}-${index}`} onClick={() => openArchivedNewspaper(json)}>
+                    <div>
+                      <div className="pick-name">{issue.stories?.[0]?.headline ?? "The Nashville Times"}</div>
+                      <div className="pick-meta">{typeof issue.week === "number" ? `${formatNewspaperDate(issue.week)} · Week ${issue.week}` : "The Nashville Times"}</div>
+                    </div>
+                    <span className="newspaper-archive-read">Read</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* FINANCES */}
       {sub === "finances" && (
         <div className="stagger-1">
@@ -365,6 +461,11 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
               <span className="finance-label">Total Earned</span>
               <span className="finance-value text-sage">{fmtMoney(state.totalEarned)}</span>
             </div>
+            <details className="finance-explainer">
+              <summary>How money and contracts work</summary>
+              <p>360 cuts come off each revenue stream before royalties. Advances and recording-fund spending are recouped from the label's share; royalties start after recoupment.</p>
+              <p>Fan-scaled actions are capped by fame. Ending a week in the red charges an overdraft fee; four straight negative weeks can trigger emergency day work.</p>
+            </details>
           </div>
 
           {state.activeLoan ? (

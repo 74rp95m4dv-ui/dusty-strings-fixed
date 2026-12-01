@@ -89,6 +89,20 @@ describe("release push system", () => {
     expect(state.log[0].msg).toContain("no breakthrough");
   });
 
+  it("records lasting radio adds and playlist tiers from successful pushes", () => {
+    const state = promotionState("Single", 2);
+    state.money = 5_000;
+    state.energy = 100;
+    queuePromotionAction(state, "radio_push");
+    resolvePromotionWeek(state, () => 0, () => undefined);
+    const release = state.catalog[0];
+    expect(release.radioAdds).toBeGreaterThan(0);
+
+    queuePromotionAction(state, "playlist_pitch");
+    resolvePromotionWeek(state, () => 0, () => undefined);
+    expect(release.playlistTier).toBe("editorial");
+  });
+
   it("opens the acoustic session late in a release and converts listeners without inventing fans", () => {
     const early = promotionState("Single", 1);
     expect(promotionActionUnavailable(early, "acoustic_session")).not.toBeNull();

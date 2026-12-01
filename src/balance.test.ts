@@ -68,6 +68,24 @@ describe("phase 3 streaming economy", () => {
     expect(legacyNext.catalog[0].streamStats?.effectiveRate).toBe(0.00272);
   });
 
+  it("persists weekly chart position, peak, and history", () => {
+    const state = clone();
+    state.balanceProfile = "progression_v2";
+    state.simulation = createSimulation(42);
+    state.money = 1000;
+    state.weeklyExpenses = 0;
+    const release = streamingRelease();
+    release.weeklyStreams = 10_000_000;
+    release.peakStreams = 10_000_000;
+    release.totalStreams = 10_000_000;
+    state.catalog = [release] as any;
+    const next = advanceWithSimulation(state);
+    expect(next.chartPosition).toBeGreaterThan(0);
+    expect(next.chartHistory[next.chartHistory.length - 1]).toBe(next.chartPosition);
+    expect(next.peakChart).not.toBeNull();
+    expect(next.peakChart!).toBeLessThanOrEqual(next.chartPosition!);
+  });
+
   it("raises the effective rate when the audience is premium and Apple-heavy", () => {
     const state = clone();
     state.balanceProfile = "progression_v2";

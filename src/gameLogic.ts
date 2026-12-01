@@ -383,6 +383,7 @@ export interface LabelOffer {
   riskLevel: DealRisk;
   dealScore: number;        // 0-100 computed attractiveness
   lawyerNote: string;       // flavor text from "your attorney"
+  counterUsed?: boolean;    // one counter-offer per deal
 }
 
 export interface SignedLabel {
@@ -956,6 +957,71 @@ export function generateLabelOffers(s: GameState): LabelOffer[] {
 
     return offer;
   });
+}
+
+export type LabelCounterFocus = "advance" | "royalty" | "term" | "cuts";
+
+export interface LabelCounterResult {
+  accepted: boolean;
+  offer: LabelOffer;
+  message: string;
+}
+
+/** One counter-offer per deal. The label may accept or pull the advance back. */
+export function counterLabelOffer(offer: LabelOffer, state: GameState, focus: LabelCounterFocus): LabelCounterResult {
+  if (offer.counterUsed) {
+    return { accepted: false, offer, message: "You already countered this offer." };
+  }
+  const leverage = clamp(
+    (state.fame + state.rep * 2 + Math.min(20, Math.log10(1 + Math.max(0, state.fans ?? 0)) * 4)) / 140,
+    0,
+    1,
+  );
+  const accepted = Math.random() < clamp(0.2 + leverage * 0.6, 0.2, 0.8);
+  const next: LabelOffer = { ...offer, counterUsed: true };
+
+  if (!accepted) {
+    next.advance = Math.max(0, Math.round(offer.advance * 0.97));
+    next.fitNote = "They heard the counter and came back cooler. The advance slipped.";
+    next.riskLevel = assessRisk(next);
+    next.dealScore = Math.round(scoreDeal(next));
+    next.lawyerNote = generateLawyerNote(next);
+    return {
+      accepted: false,
+      offer: next,
+      message: `${getLabel(offer.labelId)?.name ?? "The label"} passed on the counter. The advance came down slightly.`,
+    };
+  }
+
+  switch (focus) {
+    case "advance":
+      next.advance = Math.round(offer.advance * (1.15 + Math.random() * 0.1));
+      break;
+    case "royalty":
+      next.royaltyRate = clamp(offer.royaltyRate + 0.02, 0, 0.30);
+      break;
+    case "term":
+      next.termWeeks = Math.max(52, Math.round(offer.termWeeks * 0.85));
+      next.options = Math.max(0, offer.options - 1);
+      break;
+    case "cuts":
+      next.streamingCut = clamp(offer.streamingCut - 0.02, 0, 0.40);
+      next.tourGrossCut = clamp(offer.tourGrossCut - 0.02, 0, 0.30);
+      next.merchCut = clamp(offer.merchCut - 0.02, 0, 0.25);
+      next.syncCut = clamp(offer.syncCut - 0.02, 0, 0.30);
+      next.publishingCut = clamp(offer.publishingCut - 0.02, 0, 0.25);
+      break;
+  }
+
+  next.fitNote = "They came back to the table. The revised terms are on the page.";
+  next.riskLevel = assessRisk(next);
+  next.dealScore = Math.round(scoreDeal(next));
+  next.lawyerNote = generateLawyerNote(next);
+  return {
+    accepted: true,
+    offer: next,
+    message: `${getLabel(offer.labelId)?.name ?? "The label"} accepted the counter.`,
+  };
 }
 
 export function generateManagerOffers(s: GameState): ManagerOffer[] {
@@ -4210,6 +4276,8 @@ export function pickTrendTheme(current: string | null | undefined): string {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
+export type PlaylistTier = "none" | "discovery" | "editorial" | "flagship";
+
 export interface CatalogEntry {
   id: string;
   title: string;
@@ -4230,6 +4298,10 @@ export interface CatalogEntry {
   /** @deprecated retained only so older saves and fixtures still type-check. */
   promoted?: boolean;
   comebackCooldown: number;
+  /** Lasting radio support from successful radio pushes. */
+  radioAdds?: number;
+  /** Best playlist placement earned from successful pitches. */
+  playlistTier?: PlaylistTier;
   tracks: TrackEntry[];
   hasMusicVideo: boolean;
   format?: ReleaseFormat;
@@ -4817,6 +4889,7 @@ export interface GameState {
   // charts
   chartPosition: number | null;
   peakChart: number | null;
+  chartHistory: number[];
   // touring
   tourQueue: TourStop[];
   tourActive: ActiveTour | null;
@@ -4927,6 +5000,7 @@ export interface WeeklyLedgerEntry {
   costByCategory?: WeeklyFinanceCategories;
   fanDelta: number;
   fameDelta: number;
+  fameBySource?: Record<string, number>;
   repDelta: number;
   energyDelta: number;
   burnoutDelta: number;
@@ -4975,6 +5049,45 @@ export function getCareerReadiness(state: Pick<GameState, "balanceProfile" | "to
     return { phase:"building", releaseMultiplier:0.65, outcomeCap:"Hit", fameCap:25, repCap:35, canAccessIndustry:false };
   }
   return { phase:"established", releaseMultiplier:1, outcomeCap:"Viral", fameCap:100, repCap:100, canAccessIndustry:true };
+}
+
+export interface LegacyCheck {
+  id: "fame" | "rep" | "awards" | "earnings" | "streams";
+  label: string;
+  current: number;
+  target: number;
+  met: boolean;
+  format: "number" | "money";
+}
+
+export interface LegacySummary {
+  score: number;
+  eligible: boolean;
+  checks: LegacyCheck[];
+}
+
+/** Hall of Fame progress and a rough career legacy score. */
+export function getLegacySummary(state: Pick<GameState, "fame" | "rep" | "awardsWon" | "totalEarned" | "totalStreams">): LegacySummary {
+  const fame = state.fame ?? 0;
+  const rep = state.rep ?? 0;
+  const awards = state.awardsWon?.length ?? 0;
+  const totalEarned = state.totalEarned ?? 0;
+  const totalStreams = state.totalStreams ?? 0;
+  const checks: LegacyCheck[] = [
+    { id: "fame", label: "Fame", current: fame, target: 95, met: fame >= 95, format: "number" },
+    { id: "rep", label: "Reputation", current: rep, target: 70, met: rep >= 70, format: "number" },
+    { id: "awards", label: "Awards won", current: awards, target: 3, met: awards >= 3, format: "number" },
+    { id: "earnings", label: "Career earnings", current: totalEarned, target: 1_000_000, met: totalEarned >= 1_000_000, format: "money" },
+    { id: "streams", label: "Career streams", current: totalStreams, target: 5_000_000, met: totalStreams >= 5_000_000, format: "number" },
+  ];
+  const score = clamp(Math.round(
+    Math.min(30, fame * 0.3) +
+    Math.min(20, rep * 0.2) +
+    Math.min(20, awards * 5) +
+    Math.min(15, Math.log10(1 + Math.max(0, totalStreams)) * 3) +
+    Math.min(15, Math.log10(1 + Math.max(0, totalEarned)) * 2.5)
+  ), 0, 100);
+  return { score, eligible: checks.every(check => check.met), checks };
 }
 
 export function applyCareerProgressionCaps(state: GameState): void {
@@ -5091,6 +5204,7 @@ export const INITIAL_STATE: GameState = {
   currentCareerIdentity: null,
   chartPosition: null,
   peakChart: null,
+  chartHistory: [],
   tourQueue: [],
   tourActive: null,
   tourVenue: 1,

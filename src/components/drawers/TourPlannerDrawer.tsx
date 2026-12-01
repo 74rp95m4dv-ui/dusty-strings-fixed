@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { CITIES, VENUES, fmtMoney } from "../../gameLogic";
-import { regionalDemandLabel } from "../../gameSystems/careerDepth";
+import { CITIES, VENUES, fmt, fmtMoney } from "../../gameLogic";
+import { getTourRouteSnapshot, regionalDemandLabel } from "../../gameSystems/careerDepth";
 
 export default function TourPlannerDrawer({ state, doToggleTourCity, doSetVenueTier, doSetTicketMult, doStartTour, onClose, onSwitchTab }: any) {
   const [confirmLaunch, setConfirmLaunch] = useState(false);
   const inQueue = new Set(state.tourQueue.map((q: any) => q.cityName));
   const upfront = state.tourQueue.reduce((s: number, q: any) => s + q.travelCost + q.venueCost, 0);
+  const route = getTourRouteSnapshot(state);
 
   return (
     <div className="drawer-overlay" onClick={onClose}>
@@ -29,6 +30,12 @@ export default function TourPlannerDrawer({ state, doToggleTourCity, doSetVenueT
           <div className="card-title">Ticket Price</div>
           <input aria-label="Ticket price multiplier" type="range" min={0.5} max={2.5} step={0.1} value={state.tourTicketMult} onChange={(e) => doSetTicketMult(parseFloat(e.target.value))} />
           <div style={{ textAlign: "center", fontSize: 12, marginTop: 4 }}>×{state.tourTicketMult.toFixed(1)}</div>
+        </div>
+
+        <div className="card" style={{ marginBottom: 10 }}>
+          <div className="card-title">Route Snapshot</div>
+          <div className="tip-text">{route.stops} stops · {fmt(route.seats)} seats · base door {fmtMoney(route.soldOutDoor)}</div>
+          <div className="tip-text">Launch {fmtMoney(route.launchCost)} · projected fatigue +{route.fatigue}</div>
         </div>
 
         <div className="card" style={{ marginBottom: 10, maxHeight: 300, overflowY: "auto" }}>

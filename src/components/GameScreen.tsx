@@ -87,7 +87,7 @@ const s = game.state;
   // The tour intro should be triggered by game state changes, not component logic.
   // We'll leave the cinematic component in place but ensure it's properly connected to the game state.
 
-  const activeOffer = viewingOffer;
+  const activeOffer = viewingOffer ? s.pendingLabelOffers.find(offer => offer.labelId === viewingOffer.labelId) ?? viewingOffer : null;
   const officeAlerts = (s.pendingLabelOffers?.length || 0) + (s.pendingManagerOffers?.length || 0) + (s.pendingPublishingOffers?.length || 0) + (s.pendingSyncOffers?.length || 0);
   const liveAlerts = (s.pendingOpeningActOffers?.length || 0) + (s.pendingFestivalOffers?.length || 0);
   const musicAlerts = (s.unreleased?.length || 0) + (s.project ? 1 : 0);
@@ -193,6 +193,7 @@ const s = game.state;
           allOffers={s.pendingLabelOffers ?? []}
           state={s}
           onSign={handleSignLabel}
+          onCounter={(labelId, focus) => game.doCounterLabelOffer(labelId, focus)}
           onClose={() => {
             setViewingOffer(null);
           }}

@@ -224,6 +224,18 @@ describe("weekly economy", () => {
     expect(next.currentLabel?.advanceRecouped).toBeGreaterThan(0);
   });
 
+  it("records a fame source breakdown for weekly decay", () => {
+    const state = clone();
+    state.fame = 20;
+    state.weeksSinceRelease = 10;
+    state.weeklyExpenses = 0;
+    const next = advanceWithSimulation(state);
+    const entry = next.weeklyLedger[0];
+    expect(entry.fameBySource?.["Career decay"]).toBeLessThan(0);
+    const total = Object.values(entry.fameBySource ?? {}).reduce((sum, amount) => sum + amount, 0);
+    expect(total).toBeCloseTo(entry.fameDelta, 1);
+  });
+
   it("records studio rent and focused session cash from a real career week", () => {
     const state = clone();
     state.energy = 100;

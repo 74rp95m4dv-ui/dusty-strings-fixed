@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   INITIAL_STATE, calculateRecordingWeeks, clamp, createLabelMoment, getLabelRelationshipMood,
-  fmtMoney, labelMerchRoyalty, recoupProgress, runLabelAccounting, runPublishingAccounting, settleLabelShare,
-  syncPayoutFor, weeklyLabelMerchBreakdown, weeklyLabelMerchRoyalty, type SignedLabel, type SignedPublishing,
+  counterLabelOffer, fmtMoney, getLegacySummary, labelMerchRoyalty, recoupProgress, runLabelAccounting, runPublishingAccounting, settleLabelShare,
+  syncPayoutFor, weeklyLabelMerchBreakdown, weeklyLabelMerchRoyalty, type LabelOffer, type SignedLabel, type SignedPublishing,
 } from "./gameLogic";
 
 function signedLabel(overrides: Partial<SignedLabel> = {}): SignedLabel {
@@ -30,6 +30,23 @@ describe("core career economy", () => {
     expect(fmtMoney(-0.4)).toBe("$0");
     expect(fmtMoney(-1.6)).toBe("−$2");
     expect(fmtMoney(0)).toBe("$0");
+  });
+
+  it("scores Hall of Fame progress", () => {
+    const hall = structuredClone(INITIAL_STATE);
+    hall.fame = 95;
+    hall.rep = 75;
+    hall.awardsWon = ["a", "b", "c"];
+    hall.totalEarned = 1_200_000;
+    hall.totalStreams = 6_000_000;
+    const summary = getLegacySummary(hall);
+    expect(summary.eligible).toBe(true);
+    expect(summary.score).toBeGreaterThan(80);
+
+    const early = structuredClone(INITIAL_STATE);
+    early.fame = 10;
+    early.rep = 10;
+    expect(getLegacySummary(early).eligible).toBe(false);
   });
 
   it("caps player-facing values to their requested bounds", () => {
@@ -86,6 +103,37 @@ describe("core career economy", () => {
     expect(merch.artistRoyalty).toBeGreaterThan(0);
     expect(merch.labelShare).toBe(Math.floor(merch.artistRoyalty * 0.15));
     expect(merch.artistNet).toBe(merch.artistRoyalty - merch.labelShare);
+  });
+});
+
+describe("label negotiation", () => {
+  it("allows one counter-offer and can improve or weaken the deal", () => {
+    const offer: LabelOffer = {
+      labelId: "test", advance: 10_000, recordingFund: 20_000, royaltyRate: 0.15, recoupRate: 1,
+      streamingCut: 0.2, tourGrossCut: 0.1, merchCut: 0.1, syncCut: 0.1, publishingCut: 0.1,
+      marketingCommitment: 10_000, marketingBoost: 1.1, albumsCommitted: 1, options: 2, optionWeeks: 52, termWeeks: 104,
+      crossCollateralization: false, controlledComposition: 1, controlledCompositionCap: 12,
+      suspensionRights: false, keyPersonClause: false, creativeControl: 50, approvalRights: [],
+      fitNote: "", riskLevel: "moderate", dealScore: 50, lawyerNote: "",
+    };
+    const state = structuredClone(INITIAL_STATE);
+    state.fame = 50;
+    state.rep = 50;
+    state.fans = 100_000;
+
+    const acceptSpy = vi.spyOn(Math, "random").mockReturnValue(0);
+    const accepted = counterLabelOffer(offer, state, "advance");
+    expect(accepted.accepted).toBe(true);
+    expect(accepted.offer.advance).toBeGreaterThan(offer.advance);
+    expect(accepted.offer.counterUsed).toBe(true);
+    acceptSpy.mockRestore();
+
+    const rejectSpy = vi.spyOn(Math, "random").mockReturnValue(0.99);
+    const rejected = counterLabelOffer(offer, state, "advance");
+    expect(rejected.accepted).toBe(false);
+    expect(rejected.offer.advance).toBeLessThan(offer.advance);
+    expect(rejected.offer.counterUsed).toBe(true);
+    rejectSpy.mockRestore();
   });
 });
 

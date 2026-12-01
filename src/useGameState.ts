@@ -6,7 +6,7 @@ import {
   ScenarioEffect, CatalogEntry, TourStop,
   RIVALS, RivalState, STORY_ARCS, SCENARIO_STORIES, getStoryArc, ArcInstance, StoryArc,
   Award, TourWrapPresentation, SigningPresentation, AwardPresentation, CareerMilestonePresentation,
-  CAREER_TIERS, getCareerTierIdx, getCareerReadiness, applyCareerProgressionCaps,
+  CAREER_TIERS, getCareerTierIdx, getCareerReadiness, applyCareerProgressionCaps, buildChart,
   burnoutQualityPenalty, burnoutShowMult, burnoutCancelChance, getBurnoutTier, pickRivalTitle,
   effectiveStreamingRate, computeReachMultiplier, performanceActionIncome,
   computeReleaseFameGain, computeFameDecay, computeFameTicketPremium,
@@ -21,7 +21,7 @@ import {
   countFocusedStages, getFocusedSessionCost, SONG_STAGES,
   getHook, getLyric,
   LABELS, MANAGERS, getLabel, getManager,
-  generateLabelOffers, generateManagerOffers,
+  generateLabelOffers, generateManagerOffers, counterLabelOffer, type LabelCounterFocus,
   getLabelDeliverySummary, getLabelRecoupableBalance,
   createLabelMoment, getLabelRelationshipMood,
   rnd, roll, clamp, fmt, fmtMoney,
@@ -670,8 +670,12 @@ function maybeSpawnStory(s: GameState): void {
 }
 
 // ─── ADVANCE WEEK ─────────────────────────────────────────
-export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras = {}): GameState {
+export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras = {}, fameBySource: Record<string, number> = {}): GameState {
   const s:GameState = JSON.parse(JSON.stringify(prev));
+  const addFame = (source: string, amount: number) => {
+    if (!Number.isFinite(amount) || Math.abs(amount) < 0.05) return;
+    fameBySource[source] = Number(((fameBySource[source] ?? 0) + amount).toFixed(1));
+  };
   s.pendingEvent = null; s.modal = null;
   s.week++; s.weeksSinceRelease++;
   // Street Circuit shows are chosen during the week and settle alongside the
@@ -719,7 +723,9 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     if (s.campaignRadioBoostWeeks === 0) s.campaignRadioBoost = 0;
   }
   const promotionCashBefore = s.money;
+  const fameBeforePromotion = s.fame;
   resolvePromotionWeekSystem(s, Math.random, addIdentityScore);
+  addFame("Promotion", s.fame - fameBeforePromotion);
   const promotionSpend = promotionCashBefore - s.money;
   if (promotionSpend > 0) accounting.promotionCost = (accounting.promotionCost ?? 0) + promotionSpend;
   for (const k of Object.keys(s.cooldowns)) if(s.cooldowns[k]>0) s.cooldowns[k]--;
@@ -730,9 +736,11 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   s.marketSaturation = Math.max(0, (s.marketSaturation??0) - 5);
   s.hype   = Math.max(0,   s.hype-5);
   if (s.weeksSinceRelease > (s.balanceProfile === "progression_v2" ? 8 : 6)) {
+    const fameBeforeDecay = s.fame;
     const decayed = computeFameDecay(s.fame, s.rep, s.balanceProfile);
     s.fame = decayed.fame;
     s.rep = decayed.rep;
+    addFame("Career decay", s.fame - fameBeforeDecay);
   }
   processLabelSubmissionReview(s);
   // Recording: studio fee charged every active week; energy drained & progress ticks only if not exhausted.
@@ -808,8 +816,11 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
         t.comebackCooldown=12;
       }
     }
+    const radioSupport = Math.min(0.03, (t.radioAdds ?? 0) * 0.001);
+    const playlistSupport = ({ none: 0, discovery: 0.008, editorial: 0.016, flagship: 0.03 } as Record<string, number>)[t.playlistTier ?? "none"] ?? 0;
+    const effectiveDecay = Math.min(0.995, t.decayRate + radioSupport + playlistSupport);
     const age=Math.max(0.6,1-t.weeksActive*0.005);
-    t.weeklyStreams=Math.max(t.streamFloor,Math.floor(t.weeklyStreams*t.decayRate*age));
+    t.weeklyStreams=Math.max(t.streamFloor,Math.floor(t.weeklyStreams*effectiveDecay*age));
     t.totalStreams+=t.weeklyStreams; s.totalStreams+=t.weeklyStreams;
 
     // ── Platform mix evolution ──
@@ -902,6 +913,12 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   const curWeekStreams = s.catalog.reduce((t,c)=>t+c.weeklyStreams,0);
   s.streamHistory = [...(s.streamHistory??[]), curWeekStreams].slice(-104);
   s.peakWeeklyStreams = Math.max(s.peakWeeklyStreams??0, curWeekStreams);
+
+  const chart = buildChart(s.catalog, s.week);
+  const chartEntry = chart.find(entry => entry.isMe);
+  s.chartPosition = chartEntry?.pos ?? null;
+  if (chartEntry) s.peakChart = s.peakChart === null || s.peakChart === undefined ? chartEntry.pos : Math.min(s.peakChart, chartEntry.pos);
+  s.chartHistory = [...(s.chartHistory ?? []), chartEntry?.pos ?? 0].slice(-52);
 
   // Expenses
   s.money -= s.weeklyExpenses;
@@ -1231,7 +1248,9 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
           s.totalEarned += booking.pay;
           const fanGain = Math.floor(booking.fanExposure * (1 + s.fame / 100));
           s.fans += fanGain;
+          const fameBeforeFestival = s.fame;
           s.fame = clamp(s.fame + 3, 0, 100);
+          addFame("Festival", s.fame - fameBeforeFestival);
           s.rep = clamp(s.rep + 2, 0, 100);
           booking.completed = true;
           if (!s.completedFestivals) s.completedFestivals = [];
@@ -1358,7 +1377,9 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     } catch { /* non-fatal */ }
   }
 
+  const fameBeforeAwards = s.fame;
   const wonAward=runAwardCheck(s);
+  addFame("Awards", s.fame - fameBeforeAwards);
   if (wonAward) {
     accounting.awardsIncome = (accounting.awardsIncome ?? 0) + wonAward.money;
     notifMsg=`Award: ${wonAward.name}`;
@@ -1464,7 +1485,9 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   // Spawn first so a one-shot story can fire in the same week it appears.
   maybeSpawnStory(s);
   const storyCashBefore = s.money;
+  const storyFameBefore = s.fame;
   tickArcs(s);
+  addFame("Story events", s.fame - storyFameBefore);
   const storyCashDelta = s.money - storyCashBefore;
   if (storyCashDelta > 0) accounting.storyIncome = (accounting.storyIncome ?? 0) + storyCashDelta;
   else if (storyCashDelta < 0) accounting.storyCost = (accounting.storyCost ?? 0) - storyCashDelta;
@@ -1477,12 +1500,20 @@ export function advanceWithSimulation(prev: GameState): GameState {
   const before = JSON.parse(JSON.stringify(prev)) as GameState;
   const loanBalanceBefore = before.activeLoan?.remainingBalance ?? 0;
   const accounting: WeeklyLedgerExtras = {};
-  const simulation = withSimulationRandom(prev, () => advanceCareerWeek(prev, accounting));
+  const fameBySource: Record<string, number> = {};
+  const simulation = withSimulationRandom(prev, () => advanceCareerWeek(prev, accounting, fameBySource));
   const s = simulation.result;
   // advanceCareerWeek works on a snapshot. Carry the PRNG state updated on the
   // source snapshot onto the returned career so the next week continues the run.
   s.simulation = { ...prev.simulation };
+  const fameBeforeCaps = s.fame;
   applyCareerProgressionCaps(s);
+  const capDelta = Number((s.fame - fameBeforeCaps).toFixed(1));
+  if (Math.abs(capDelta) >= 0.05) fameBySource["Fame cap"] = Number(((fameBySource["Fame cap"] ?? 0) + capDelta).toFixed(1));
+  const fameDelta = Number((s.fame - before.fame).toFixed(1));
+  const attributedFame = Object.values(fameBySource).reduce((sum, amount) => sum + amount, 0);
+  const fameRemainder = Number((fameDelta - attributedFame).toFixed(1));
+  if (Math.abs(fameRemainder) >= 0.05) fameBySource["Other"] = fameRemainder;
   const highlights = s.log
     .filter(entry => entry.week === s.week)
     .slice(0, 3)
@@ -1491,7 +1522,8 @@ export function advanceWithSimulation(prev: GameState): GameState {
     week: s.week,
     cashDelta: Math.round(s.money - before.money),
     fanDelta: Math.round(s.fans - before.fans),
-    fameDelta: Number((s.fame - before.fame).toFixed(1)),
+    fameDelta,
+    fameBySource,
     repDelta: Number((s.rep - before.rep).toFixed(1)),
     energyDelta: Math.round(s.energy - before.energy),
     burnoutDelta: Number(((s.burnout ?? 0) - (before.burnout ?? 0)).toFixed(1)),
@@ -2698,6 +2730,16 @@ export function useGameState() {
     return s;
   }),[upd]);
 
+  const doCounterLabelOffer = useCallback((labelId:string, focus:LabelCounterFocus)=>upd(s=>{
+    const offer = s.pendingLabelOffers.find(o => o.labelId === labelId);
+    if (!offer) return s;
+    const result = counterLabelOffer(offer, s, focus);
+    s.pendingLabelOffers = s.pendingLabelOffers.map(o => o.labelId === labelId ? result.offer : o);
+    s.pendingEvent = { msg: result.message, type: result.accepted ? "good" : "bad" };
+    s.log.unshift({ week:s.week, msg:result.message, type: result.accepted ? "good" : "bad" });
+    return s;
+  }),[upd]);
+
   const doDismissLabelOffers = useCallback(()=>upd(s=>{
     if (s.pendingLabelOffers.length) {
       s.log.unshift({week:s.week,msg:"Walked away from label offers.",type:"neutral"});
@@ -3148,7 +3190,7 @@ export function useGameState() {
     doGrind, doStreetCircuit, doSetStreetLodging, doToggleTourCity, doSetVenueTier, doSetTicketMult, doStartTour,
     doPromotionAction, doFocusPromotion,
     doTakeLoan, doPayOffLoan, doSignBrandDeal, doSignLabel, doSwitchGenre,
-    doAcceptLabelOffer, doDismissLabelOffers, doAcceptManagerOffer, doDismissManagerOffers,
+    doAcceptLabelOffer, doCounterLabelOffer, doDismissLabelOffers, doAcceptManagerOffer, doDismissManagerOffers,
     doResolveLabelMoment,
     doAcceptFeatureRequest, doDismissFeatureRequests,
     doDropLabel, doDropManager,

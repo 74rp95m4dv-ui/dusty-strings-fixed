@@ -53,6 +53,35 @@ export function getLiveCatalogMultiplier(state: GameState): number {
   return clamp(1 + (average - 5) * 0.025, 0.9, 1.125);
 }
 
+export interface TourRouteSnapshot {
+  stops: number;
+  seats: number;
+  travel: number;
+  venue: number;
+  launchCost: number;
+  fatigue: number;
+  soldOutDoor: number;
+}
+
+/** Rough route totals before show-by-show demand and costs resolve. */
+export function getTourRouteSnapshot(state: GameState): TourRouteSnapshot {
+  const stops = state.tourQueue.length;
+  const seats = state.tourQueue.reduce((sum, stop) => sum + stop.venueCap, 0);
+  const travel = state.tourQueue.reduce((sum, stop) => sum + stop.travelCost, 0);
+  const venue = state.tourQueue.reduce((sum, stop) => sum + stop.venueCost, 0);
+  const baseTicketByTier = [8, 12, 18, 25, 35, 55, 85];
+  const tierBase = baseTicketByTier[Math.min(state.tourVenue - 1, 6)] || 10;
+  return {
+    stops,
+    seats,
+    travel,
+    venue,
+    launchCost: travel + venue,
+    fatigue: stops * 10,
+    soldOutDoor: Math.floor(seats * tierBase * state.tourTicketMult),
+  };
+}
+
 export function regionalDemandLabel(state: GameState, cityName: string): string {
   const demand = getRegionalDemand(state, cityName);
   const percent = Math.round((demand.multiplier - 1) * 100);

@@ -1,8 +1,8 @@
 import { fmtMoney, fmtPercent, getLabel, getRiskLabel, get360Summary } from "../gameLogic";
-import type { LabelOffer } from "../gameLogic";
+import type { LabelCounterFocus, LabelOffer } from "../gameLogic";
 
-export default function LabelOfferModal({ offer, allOffers, state, onSign, onClose }: {
-  offer: LabelOffer; allOffers: LabelOffer[]; state: any; onSign: (o: LabelOffer) => void; onClose: () => void;
+export default function LabelOfferModal({ offer, allOffers, state, onSign, onCounter, onClose }: {
+  offer: LabelOffer; allOffers: LabelOffer[]; state: any; onSign: (o: LabelOffer) => void; onCounter: (labelId: string, focus: LabelCounterFocus) => void; onClose: () => void;
 }) {
   const def = getLabel(offer.labelId);
   const risk = getRiskLabel(offer.riskLevel);
@@ -76,6 +76,22 @@ export default function LabelOfferModal({ offer, allOffers, state, onSign, onClo
               );
             })}
           </div>
+        </div>
+        <div className="offer-section">
+          <div className="offer-section-title">Counter-offer</div>
+          {offer.counterUsed ? (
+            <div className="tip-text">You already countered this offer. The label's answer is on the page.</div>
+          ) : (
+            <>
+              <div className="tip-text">Ask for one improvement. They may accept — or pull the advance back.</div>
+              <div className="offer-counter-grid">
+                <button className="btn btn-sm" onClick={() => onCounter(offer.labelId, "advance")}>More advance</button>
+                <button className="btn btn-sm" onClick={() => onCounter(offer.labelId, "royalty")}>Higher royalty</button>
+                <button className="btn btn-sm" onClick={() => onCounter(offer.labelId, "term")}>Shorter term</button>
+                <button className="btn btn-sm" onClick={() => onCounter(offer.labelId, "cuts")}>Lower 360 cuts</button>
+              </div>
+            </>
+          )}
         </div>
         <div className="offer-actions-footer">
           <button className="btn btn-lg btn-lime" onClick={() => onSign(offer)}>Sign Deal</button>

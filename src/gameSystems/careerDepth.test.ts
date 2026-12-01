@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CITIES, INITIAL_STATE, createTrackDevelopment, type GameState, type RecordingProject } from "../gameLogic";
 import { normalizeGameState } from "../stateIntegrity";
 import { getTrackRatingBounds } from "../recordingForecast";
-import { canChangeProjectDirection, getLiveCatalogMultiplier, getRegionalDemand, getSongStrengths } from "./careerDepth";
+import { canChangeProjectDirection, getLiveCatalogMultiplier, getRegionalDemand, getSongStrengths, getTourRouteSnapshot } from "./careerDepth";
 import { advanceWithSimulation } from "../useGameState";
 import { createSimulation } from "../simulation";
 
@@ -46,6 +46,27 @@ describe("regional audiences", () => {
     expect(next.cityLastPlayed?.[city.name]).toBe(next.week);
     expect(next.regional[city.region]).toBe(1);
     expect(next.tourWrapPresentation?.bestShow?.attendancePct).toBeLessThanOrEqual(100);
+  });
+
+  it("sums route capacity, costs, and fatigue for the planner", () => {
+    const s = state();
+    const first = CITIES[0];
+    const second = CITIES[1];
+    const firstVenue = first.venues[0];
+    const secondVenue = second.venues[0];
+    s.tourVenue = 2;
+    s.tourTicketMult = 1.5;
+    s.tourQueue = [
+      { cityName: first.name, region: first.region, genreMod: first.genreMod, travelCost: first.travelCost, venueName: firstVenue.name, venueTier: firstVenue.tier, venueCap: firstVenue.cap, venueCost: firstVenue.cost },
+      { cityName: second.name, region: second.region, genreMod: second.genreMod, travelCost: second.travelCost, venueName: secondVenue.name, venueTier: secondVenue.tier, venueCap: secondVenue.cap, venueCost: secondVenue.cost },
+    ];
+    const snapshot = getTourRouteSnapshot(s);
+    const totalSeats = firstVenue.cap + secondVenue.cap;
+    expect(snapshot.stops).toBe(2);
+    expect(snapshot.seats).toBe(totalSeats);
+    expect(snapshot.launchCost).toBe(firstVenue.cost + first.travelCost + secondVenue.cost + second.travelCost);
+    expect(snapshot.fatigue).toBe(20);
+    expect(snapshot.soldOutDoor).toBe(Math.floor(totalSeats * 12 * 1.5));
   });
 
   it("requires an after-show choice before a non-final tour stop can advance", () => {

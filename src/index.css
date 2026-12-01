@@ -309,6 +309,37 @@ button.city-row { width: 100%; color: inherit; font: inherit; text-align: left; 
 .career-ledger-topline span { color: var(--muted2); font-family: var(--mono); }
 .career-ledger-deltas { margin-top: 6px; color: var(--text2); }
 .career-ledger-entry p { margin-top: 7px; color: var(--muted2); font-size: 11px; line-height: 1.35; }
+.career-phase-card { margin-top: var(--space-4); }
+.career-goal { margin-top: 8px; }
+.career-goal-row { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; color: var(--text2); font-size: 12px; }
+.career-goal-row strong { color: var(--muted2); font-family: var(--mono); font-size: 10px; }
+.vitals-explainer { margin-top: 10px; }
+.vitals-explainer summary, .finance-explainer summary { cursor: pointer; color: var(--muted2); font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.vitals-explainer p, .finance-explainer p, .finance-explainer li { margin-top: 6px; color: var(--muted2); font-size: 11px; line-height: 1.45; }
+.legacy-score-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.legacy-score { color: var(--amber); font-family: var(--head); font-size: 42px; font-weight: 900; line-height: 1; }
+.legacy-score small { color: var(--muted2); font-size: 14px; }
+.legacy-badge { border: 1px solid var(--border2); border-radius: 999px; padding: 4px 10px; color: var(--muted2); font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
+.legacy-badge.eligible { border-color: var(--sage); color: var(--sage); }
+.legacy-checks { display: grid; gap: 6px; margin-top: 12px; }
+.legacy-check { display: flex; justify-content: space-between; gap: 8px; padding-bottom: 4px; border-bottom: 1px solid var(--border); color: var(--text2); font-size: 12px; }
+.legacy-check span:last-child { color: var(--muted2); font-family: var(--mono); font-size: 10px; }
+.legacy-stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.legacy-stat-grid > div { padding: 10px; background: var(--bg3); border-radius: var(--radius-sm); }
+.legacy-stat-grid span { display: block; color: var(--muted2); font-family: var(--mono); font-size: 9px; text-transform: uppercase; }
+.legacy-stat-grid strong { display: block; margin-top: 4px; color: var(--text); font-size: 15px; }
+.legacy-list { display: grid; gap: 6px; }
+.fanbase-card { margin-top: var(--space-4); }
+.fanbase-split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+.fanbase-split > div { padding: 10px; background: var(--bg3); border-radius: var(--radius-sm); }
+.fanbase-split span { display: block; color: var(--muted2); font-family: var(--mono); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
+.fanbase-split strong { display: block; margin-top: 4px; color: var(--text); font-size: 18px; }
+.fanbase-split small { color: var(--muted2); font-size: 10px; }
+.fanbase-regions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.fanbase-regions > span:first-child { color: var(--muted2); font-family: var(--mono); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
+@media (max-width: 700px) {
+  .legacy-stat-grid { grid-template-columns: 1fr 1fr; }
+}
 
 .week-summary ul { display: grid; gap: 7px; margin: 0; padding-left: 18px; color: var(--text2); font-size: 12px; line-height: 1.4; }
 .week-summary b, .action-impact strong, .save-help strong, .save-notice strong { color: var(--amber); font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
@@ -2138,6 +2169,8 @@ hr {
 }
 
 .offer-actions { display: flex; gap: var(--space-2); }
+.offer-counter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+@media (max-width: 560px) { .offer-counter-grid { grid-template-columns: 1fr; } }
 
 /* ─── SIGNING / DROP PRESENTATIONS (preserved) ─────────────── */
 .signing-panel { max-width: 480px; text-align: center; padding: 0; overflow: hidden; }
@@ -2725,7 +2758,7 @@ hr {
 
 .music-insight-summary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1px;
   margin-bottom: var(--space-2);
   border: 1px solid var(--border);
@@ -2737,6 +2770,12 @@ hr {
 .music-insight-summary > div { min-width: 0; padding: 11px 10px; background: var(--bg3); }
 .music-insight-summary span { display: block; overflow: hidden; color: var(--muted2); font-family: var(--mono); font-size: 8px; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
 .music-insight-summary strong { display: block; margin-top: 4px; overflow: hidden; color: var(--text); font-family: var(--mono); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.music-insight-summary small { display: block; margin-top: 2px; color: var(--muted2); font-family: var(--mono); font-size: 9px; }
+.chart-history { display: flex; align-items: flex-end; gap: 10px; margin-bottom: var(--space-2); padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg3); }
+.chart-history-bars { display: flex; align-items: flex-end; gap: 3px; flex: 1; height: 36px; }
+.chart-history-bar { flex: 1; min-width: 3px; background: var(--amber); border-radius: 1px 1px 0 0; }
+.chart-history-bar.empty { background: var(--border2); }
+.chart-history > .tip-text { flex: 0 0 auto; font-size: 10px; }
 
 .music-market-summary { grid-template-columns: 92px minmax(0, 2fr) minmax(92px, 1fr); }
 .music-market-summary .music-market-brief { display: grid; align-content: start; gap: 3px; }

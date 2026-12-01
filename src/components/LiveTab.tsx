@@ -7,7 +7,7 @@ import {
   type SetlistConfig,
 } from "../gameLogic";
 import Dialog from "./ui/Dialog";
-import { regionalDemandLabel } from "../gameSystems/careerDepth";
+import { getTourRouteSnapshot, regionalDemandLabel } from "../gameSystems/careerDepth";
 import type { GameController } from "../useGameState";
 import { getSavedSetlist, getSetlistIssue, getSetlistRewards, getSetlistSlots, getTourSetlistIssue } from "../gameSystems/setlist";
 
@@ -39,6 +39,7 @@ export default function LiveTab(game: LiveTabProps) {
     draft.hitCount !== savedSetlist.hitCount || draft.newMaterialCount !== savedSetlist.newMaterialCount ||
     draft.totalSlots !== savedSetlist.totalSlots;
   const launchSetlistIssue = state.tourQueue.length > 0 ? getTourSetlistIssue(state) : null;
+  const route = getTourRouteSnapshot(state);
   const setlistPreview = state.catalog?.length > 0
     ? calculateSetlistSatisfaction(draft, state.catalog, totalSlots)
     : null;
@@ -138,6 +139,10 @@ export default function LiveTab(game: LiveTabProps) {
                     );
                   })}
                 </div>
+              </div>
+              <div className="card-sm" style={{ marginBottom: 8 }}>
+                <div className="tip-text">{route.stops} stops · {fmt(route.seats)} seats · base door {fmtMoney(route.soldOutDoor)}</div>
+                <div className="tip-text">Launch {fmtMoney(route.launchCost)} · projected fatigue +{route.fatigue}</div>
               </div>
               <div className="tip-text" style={{ marginBottom: 8 }}>Upfront route cost: {fmtMoney(state.tourQueue.reduce((s, q) => s + q.travelCost + q.venueCost, 0))}. One stop resolves per week and builds fatigue.</div>
               {state.streetHustle?.microRouteReady && !state.streetHustle.microRouteUsed && <div className="tip-text" style={{ marginBottom: 8 }}>Street Hustle Micro Route ready: choose up to 3 stops and your street contacts cover the crew advance.</div>}

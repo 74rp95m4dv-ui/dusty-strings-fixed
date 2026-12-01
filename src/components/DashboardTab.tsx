@@ -21,11 +21,34 @@ type DashboardProps = Pick<GameController,
 export default function DashboardTab(props: DashboardProps) {
   const s = props.state;
   const [confirmation, setConfirmation] = useState<"scrub" | "abort" | null>(null);
+  const readiness = getCareerReadiness(s);
   const tier = CAREER_TIERS[getCareerTierIdx(s.fame)];
-  const fameCap = getCareerReadiness(s).fameCap;
+  const nextTier = CAREER_TIERS[tier.idx + 1];
+  const fameCap = readiness.fameCap;
+  const phaseGoals = readiness.phase === "foundation"
+    ? [
+        { label: "Releases", current: s.totalReleases, target: 3 },
+        { label: "Shows", current: s.totalShows, target: 4 },
+        { label: "Fans", current: s.fans, target: 500 },
+      ]
+    : readiness.phase === "building"
+      ? [
+          { label: "Releases", current: s.totalReleases, target: 6 },
+          { label: "Shows", current: s.totalShows, target: 10 },
+          { label: "Fans", current: s.fans, target: 2_500 },
+        ]
+      : [];
   const burn = getBurnoutTier(s.burnout ?? 0);
   const street = s.streetHustle && !s.streetHustle.graduated ? s.streetHustle : null;
   const streetSetBooked = !!street?.pendingPerformance || street?.lastCircuitWeek === s.week;
+  const superfans = s.superfans ?? 0;
+  const casuals = Math.max(0, s.fans - superfans);
+  const superfanPct = s.fans > 0 ? Math.round((superfans / s.fans) * 100) : 0;
+  const topRegions = Object.entries(s.regional ?? {})
+    .filter(([, count]) => count > 0)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3);
+  const churnRisk = s.weeksSinceRelease > 8 && !s.tourActive;
   const focusStreetHustle = () => document.getElementById("street-hustle-command")?.scrollIntoView({ behavior: "smooth", block: "center" });
 
   const quickActions: { id: DrawerType; icon: string; label: string; highlight?: boolean }[] = [
@@ -115,6 +138,41 @@ export default function DashboardTab(props: DashboardProps) {
           {!s.project && !s.tourActive && !s.activePromotion && <li><b>Open week:</b> choose a recording, release, live, or business action before advancing.</li>}
           <li><b>End week:</b> pays recurring income and expenses, advances active work, and may trigger industry events.</li>
         </ul>
+      </section>
+
+      <section className="card career-phase-card" aria-label="Career phase goals">
+        <div className="card-title">
+          Career phase · {readiness.phase === "foundation" ? "Foundation" : readiness.phase === "building" ? "Building" : "Established"}
+        </div>
+        {phaseGoals.length > 0 ? (
+          <>
+            <p className="tip-text">Clear these to unlock industry access.</p>
+            {phaseGoals.map(goal => {
+              const pct = Math.min(100, goal.target > 0 ? (goal.current / goal.target) * 100 : 100);
+              return (
+                <div className="career-goal" key={goal.label}>
+                  <div className="career-goal-row"><span>{goal.label}</span><strong>{fmt(Math.min(goal.current, goal.target))} / {fmt(goal.target)}</strong></div>
+                  <div className="recoup-bar-bg"><div className="recoup-bar-fill" style={{ width: `${pct}%`, background: "var(--sage)" }} /></div>
+                </div>
+              );
+            })}
+          </>
+        ) : (
+          <p className="tip-text">Industry access unlocked.{nextTier ? ` Next tier: ${nextTier.name} at ${nextTier.fameReq} fame.` : " You've reached the top tier."}</p>
+        )}
+      </section>
+
+      <section className="card fanbase-card" aria-label="Fanbase breakdown">
+        <div className="card-title">Fanbase</div>
+        <div className="fanbase-split">
+          <div><span>Casuals</span><strong>{fmt(casuals)}</strong><small>{100 - superfanPct}%</small></div>
+          <div><span>Superfans</span><strong>{fmt(superfans)}</strong><small>{superfanPct}%</small></div>
+        </div>
+        {topRegions.length > 0 && <div className="fanbase-regions">
+          <span>Strongest regions</span>
+          {topRegions.map(([region, count]) => <span className="tag" key={region}>{region} · {count} shows</span>)}
+        </div>}
+        {churnRisk && <div className="tip-text text-rust">Casuals are drifting. Release something or tour to keep them engaged.</div>}
       </section>
 
       {street && <section id="street-hustle-command" className="street-hustle-command animate-fadeInUp" tabIndex={-1} aria-label="Street Hustle command center">
@@ -323,6 +381,10 @@ export default function DashboardTab(props: DashboardProps) {
           <div className="tip-text" style={{ marginTop: 6, fontStyle: "italic" }}>
             {burn.desc}
           </div>
+          <details className="vitals-explainer">
+            <summary>How fame works</summary>
+            <p className="tip-text">Fame grows from releases, radio, festivals, awards, and story moments. It decays after a stretch without a release. Early-career caps convert extra fame into hype.</p>
+          </details>
         </div>
 
         {/* Active Deals Summary */}
@@ -410,6 +472,14 @@ export default function DashboardTab(props: DashboardProps) {
                     {Object.entries(entry.costByCategory ?? {}).map(([label, amount]) => <span className="text-rust" key={`out-${label}`}>-{fmtMoney(amount ?? 0)} {label}</span>)}
                   </div>
                   <p>Cash: {fmtMoney(entry.openingCash ?? 0)} → {fmtMoney(entry.closingCash ?? 0)}</p>
+                </details>}
+                {entry.fameBySource && Object.keys(entry.fameBySource).length > 0 && <details className="career-ledger-breakdown">
+                  <summary>Fame breakdown</summary>
+                  <div className="career-ledger-deltas">
+                    {Object.entries(entry.fameBySource).map(([label, amount]) => (
+                      <span className={amount >= 0 ? "text-sage" : "text-rust"} key={`fame-${label}`}>{amount > 0 ? "+" : ""}{amount} {label}</span>
+                    ))}
+                  </div>
                 </details>}
                 {entry.highlights?.length > 0 && <p>{entry.highlights.join(" · ")}</p>}
               </article>

@@ -1,4 +1,4 @@
-import { GameState, getTheme, fmtMoney, MANAGERS, fmtDuration, fmtPercent } from "./gameLogic";
+import { GameState, buildChart, getTheme, fmtMoney, MANAGERS, fmtDuration, fmtPercent } from "./gameLogic";
 
 export interface NewspaperStory {
   section: "Front Page" | "Country" | "Blues" | "Industry" | "Scene" | "Charts" | "Local";
@@ -23,6 +23,15 @@ export interface LetterToEditor {
   tone: "praise" | "critical" | "fan" | "industry" | "weird";
 }
 
+export interface ChartWatchEntry {
+  pos: number;
+  title: string;
+  artist: string;
+  isPlayer?: boolean;
+}
+
+export type NewspaperEdition = "extra" | "special" | "final";
+
 export interface NewspaperIssue {
   volume: number;
   issue: number;
@@ -31,6 +40,8 @@ export interface NewspaperIssue {
   stories: NewspaperStory[];
   letters?: LetterToEditor[];
   automaticRepDelta?: number;
+  edition?: NewspaperEdition;
+  chartWatch?: ChartWatchEntry[];
 }
 
 const NPC_ARTISTS = [
@@ -973,6 +984,27 @@ function milestone(me: string, title: string, body: string): NewspaperStory {
      const monthsIn = Math.floor(s.week / 4);
      const automaticRepDelta = stories.reduce((total, story) =>
        total + (story.reputation?.type === "automatic" ? story.reputation.repDelta ?? 0 : 0), 0);
+
+     const chart = buildChart(s.catalog, s.week);
+     const playerAtNumberOne = chart.some(entry => entry.isMe && entry.pos === 1);
+     const justSignedLabel = !!s.currentLabel && s.week - s.currentLabel.signedAtWeek <= 1;
+     const firstReleaseWindow = s.totalReleases === 1 && s.weeksSinceRelease <= 1;
+     const edition: NewspaperEdition | undefined = playerAtNumberOne
+       ? "extra"
+       : justSignedLabel || firstReleaseWindow
+         ? "special"
+         : undefined;
+     const topChart = chart.slice(0, 5).map(entry => ({
+       pos: entry.pos,
+       title: entry.title,
+       artist: entry.artist,
+       isPlayer: !!entry.isMe,
+     }));
+     const playerEntry = chart.find(entry => entry.isMe);
+     const chartWatch = playerEntry && playerEntry.pos > 5
+       ? [...topChart, { pos: playerEntry.pos, title: playerEntry.title, artist: "You", isPlayer: true }]
+       : topChart;
+
      return {
        volume: 1 + Math.floor(monthsIn / 12),
        issue: (monthsIn % 12) + 1,
@@ -981,5 +1013,7 @@ function milestone(me: string, title: string, body: string): NewspaperStory {
        stories,
        letters: generateLetters(s),
        automaticRepDelta,
+       edition,
+       chartWatch,
      };
    }

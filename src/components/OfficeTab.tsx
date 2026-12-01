@@ -5,18 +5,20 @@ import {
   MANAGERS, CAREER_IDENTITIES, labelMerchRoyalty, weeklyLabelMerchRoyalty, weeklyLabelMerchBreakdown, type GameState, type LabelOffer,
 } from "../gameLogic";
 import type { GameController } from "../useGameState";
+import type { NewspaperIssue } from "../nashvilleTimes";
+import { formatNewspaperDate } from "../newspaperFormat";
 import ActionCard from "./ui/ActionCard";
 import { forecastRecurringEconomy } from "../weeklyEconomy";
 import { getLoanDue, getLoanEligibility, LOAN_OFFERS } from "../loanSystem";
 import Dialog from "./ui/Dialog";
 
-type OfficeSubtab = "deals" | "merch" | "awards" | "rivals" | "finances" | "options";
+type OfficeSubtab = "deals" | "merch" | "awards" | "rivals" | "press" | "finances" | "options";
 
 type OfficeTabProps = Pick<GameController,
   "state" | "doSignBrandDeal" | "doDropLabel" | "doDropManager" | "doSwitchGenre" |
   "doDismissLabelOffers" | "doDismissManagerOffers" | "doAcceptLabelOffer" |
   "doAcceptManagerOffer" | "doAcceptPublishingOffer" | "doDismissPublishingOffers" |
-  "doAcceptSyncOffer" | "doDismissSyncOffers" |
+  "doAcceptSyncOffer" | "doDismissSyncOffers" | "openArchivedNewspaper" |
   "beginNewCareer" | "doTakeLoan" | "doPayOffLoan"
 > & { onViewLabelOffer: (offer: LabelOffer) => void };
 
@@ -26,17 +28,24 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
     doDismissLabelOffers, doDismissManagerOffers, doAcceptLabelOffer,
     doAcceptManagerOffer, doAcceptPublishingOffer,
     doDismissPublishingOffers, doAcceptSyncOffer, doDismissSyncOffers,
-    beginNewCareer, doTakeLoan, doPayOffLoan,
+    openArchivedNewspaper, beginNewCareer, doTakeLoan, doPayOffLoan,
   } = game;
 
   const [subTab, setSubTab] = useState<OfficeSubtab>("deals");
   // Dropping a label removes the Merch tab; fall back to Deals instead of a blank pane.
   const sub: OfficeSubtab = subTab === "merch" && !state.currentLabel ? "deals" : subTab;
-  const subtabs: ReadonlyArray<OfficeSubtab> = ["deals", ...(state.currentLabel ? (["merch"] as const) : []), "awards", "rivals", "finances", "options"];
+  const subtabs: ReadonlyArray<OfficeSubtab> = ["deals", ...(state.currentLabel ? (["merch"] as const) : []), "awards", "rivals", "press", "finances", "options"];
   const [confirmNewCareer, setConfirmNewCareer] = useState(false);
   const [confirmLoanId, setConfirmLoanId] = useState<string | null>(null);
   const recurringForecast = forecastRecurringEconomy(state);
   const merch = weeklyLabelMerchBreakdown(state);
+  const newspaperIssues = (state.newspaperArchive ?? []).flatMap((json, index) => {
+    try {
+      return [{ json, index, issue: JSON.parse(json) as Partial<NewspaperIssue> }];
+    } catch {
+      return [];
+    }
+  });
   const loanOfferToConfirm = LOAN_OFFERS.find(offer => offer.id === confirmLoanId) ?? null;
 
   const totalIncome =
@@ -261,6 +270,34 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
                 </div>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {/* PRESS */}
+      {sub === "press" && (
+        <div className="stagger-1">
+          <div className="card">
+            <div className="card-title">The Nashville Times <span className="text-muted" style={{ fontSize: 12 }}>{newspaperIssues.length} archived</span></div>
+            <p className="tip-text">Every four weeks, Music Row puts your career in print. Reopen any past issue below.</p>
+            {newspaperIssues.length === 0 ? (
+              <div className="empty-state">No issues yet. The paper will find you once the story is worth telling.</div>
+            ) : (
+              <div className="newspaper-archive-list">
+                {newspaperIssues.map(({ json, index, issue }) => (
+                  <button type="button" className="pick-card newspaper-archive-item" key={`${issue.week ?? "issue"}-${index}`} onClick={() => openArchivedNewspaper(json)}>
+                    <div>
+                      <div className="pick-name">{issue.stories?.[0]?.headline ?? "The Nashville Times"}</div>
+                      <div className="pick-meta">
+                        {typeof issue.week === "number" ? `${formatNewspaperDate(issue.week)} · ` : ""}
+                        Vol. {issue.volume ?? 1} · No. {issue.issue ?? 1} · Week {issue.week ?? "—"} · {issue.weather ?? "No weather report"}
+                      </div>
+                    </div>
+                    <span className="newspaper-archive-read">Read</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

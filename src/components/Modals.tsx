@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { fmt, fmtMoney, getStoryArc, type GameState } from "../gameLogic";
 import type { LetterToEditor, NewspaperIssue, NewspaperStory } from "../nashvilleTimes";
+import { formatNewspaperDate } from "../newspaperFormat";
 import SignComponent from "./SignComponent";
 import { ReleaseCinematic } from "./CinematicModals";
 
@@ -291,9 +292,10 @@ function NewspaperStoryArticle({ story, index, variant, onResolve }: {
 }) {
   const rep = story.reputation;
   const resolved = rep?.resolvedChoice;
+  const resolvedChoice = typeof resolved === "number" ? rep?.choices?.[resolved] : undefined;
   return (
     <article className={`newspaper-story newspaper-story--${variant}${story.isPlayer ? " newspaper-story--player" : ""}`}>
-      {story.section && <div className="newspaper-section">{story.section}</div>}
+      {story.section && <div className="newspaper-section">{story.section}{variant === "lead" && <span className="newspaper-page-mark">A1</span>}</div>}
       <h2 className="newspaper-headline">{story.headline || "Untitled"}</h2>
       {story.byline && <div className="newspaper-byline">{story.byline}</div>}
       {variant === "lead"
@@ -309,7 +311,10 @@ function NewspaperStoryArticle({ story, index, variant, onResolve }: {
           {typeof resolved === "number" ? (
             <div className="newspaper-editor-note">
               <span className="newspaper-stamp">Printed</span>
-              <p>{rep.choices?.[resolved]?.detail ?? "Your response ran in the next edition."}</p>
+              <p>
+                {resolvedChoice?.detail ?? "Your response ran in the next edition."}
+                {resolvedChoice ? ` · Rep ${resolvedChoice.repDelta > 0 ? "+" : ""}${resolvedChoice.repDelta}` : ""}
+              </p>
             </div>
           ) : (
             rep.choices?.map((choice, choiceIndex) => (
@@ -327,12 +332,16 @@ function NewspaperStoryArticle({ story, index, variant, onResolve }: {
 }
 
 type NewspaperModalProps = {
-  state: Pick<GameState, "pendingNewspaperJson" | "currentYear" | "week">;
+  state: Pick<GameState, "pendingNewspaperJson" | "currentYear" | "week"> & Partial<Pick<GameState, "newspaperArchive">>;
   dismissNewspaper: () => void;
   doResolveNewspaperResponse: (storyIndex: number, choiceIndex: number) => void;
+  openArchivedNewspaper?: (json: string) => void;
 };
 
-export function NewspaperModal({ state, dismissNewspaper, doResolveNewspaperResponse }: NewspaperModalProps) {
+export function NewspaperModal({ state, dismissNewspaper, doResolveNewspaperResponse, openArchivedNewspaper }: NewspaperModalProps) {
+  const modalRef = useRef<HTMLDivElement>(null);
+  const isOpen = Boolean(state.pendingNewspaperJson);
+
   useEffect(() => {
     if (!state.pendingNewspaperJson) return;
     const handleKey = (event: KeyboardEvent) => {
@@ -341,6 +350,38 @@ export function NewspaperModal({ state, dismissNewspaper, doResolveNewspaperResp
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
   }, [state.pendingNewspaperJson, dismissNewspaper]);
+
+  useEffect(() => {
+    modalRef.current?.scrollTo({ top: 0 });
+  }, [state.pendingNewspaperJson]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const modal = modalRef.current;
+    if (!modal) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    modal.focus();
+    const selector = 'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+    const handleTab = (event: KeyboardEvent) => {
+      if (event.key !== "Tab") return;
+      const items = Array.from(modal.querySelectorAll<HTMLElement>(selector));
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    modal.addEventListener("keydown", handleTab);
+    return () => {
+      modal.removeEventListener("keydown", handleTab);
+      previous?.focus();
+    };
+  }, [isOpen]);
 
   if (!state.pendingNewspaperJson) return null;
   let news: Partial<NewspaperIssue> = {};
@@ -353,26 +394,56 @@ export function NewspaperModal({ state, dismissNewspaper, doResolveNewspaperResp
   const stories = news.stories ?? [];
   const letters: LetterToEditor[] = news.letters ?? [];
   const week = news.week ?? state.week;
-  const year = state.currentYear;
   const lead = stories[0];
   const rest = stories.slice(1);
   const sections = [...new Set(stories.map(story => story.section))];
   const hasPlayerStory = stories.some(story => story.isPlayer);
   const weather = news.weather || "No weather report";
+  const issueDate = formatNewspaperDate(week);
+  const chartWatch = news.chartWatch ?? [];
+  const editionLabel = news.edition === "extra"
+    ? "Extra"
+    : news.edition === "special"
+      ? "Special Edition"
+      : news.edition === "final"
+        ? "Final Edition"
+        : hasPlayerStory
+          ? "Artist Edition"
+          : null;
+  const editionClass = news.edition ?? (hasPlayerStory ? "artist" : "standard");
+  const appliedRep = stories.reduce((total, story) => {
+    const rep = story.reputation;
+    if (rep?.type === "automatic") return total + (rep.repDelta ?? 0);
+    if (rep?.type === "choice") {
+      const resolved = rep.resolvedChoice;
+      if (typeof resolved === "number") return total + (rep.choices?.[resolved]?.repDelta ?? 0);
+    }
+    return total;
+  }, 0);
+  const pendingChoices = stories.some(story => story.reputation?.type === "choice" && typeof story.reputation.resolvedChoice !== "number");
+  const archive = (state.newspaperArchive ?? []).filter(json => {
+    try { JSON.parse(json); return true; } catch { return false; }
+  });
+  const archiveIndex = archive.indexOf(state.pendingNewspaperJson);
+  const olderIssue = archiveIndex >= 0 ? archive[archiveIndex + 1] ?? null : null;
+  const newerIssue = archiveIndex > 0 ? archive[archiveIndex - 1] : null;
+  const canBrowseArchive = !!openArchivedNewspaper && archiveIndex >= 0 && archive.length > 1;
 
   return (
     <div className="modal-overlay" onClick={dismissNewspaper}>
       <div
+        ref={modalRef}
         className="modal-box newspaper-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="newspaper-title"
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
       >
         <header className="newspaper-masthead">
           <div className="newspaper-dateline">
             <span>Nashville, Tenn.</span>
-            <span>Week {week} · {year}</span>
+            <span>{issueDate}</span>
             <span>25¢</span>
           </div>
           <div className="newspaper-rule newspaper-rule--thick" />
@@ -386,12 +457,26 @@ export function NewspaperModal({ state, dismissNewspaper, doResolveNewspaperResp
             <div className="newspaper-weather"><span>Weather</span><strong>{weather}</strong></div>
           </div>
           {sections.length > 0 && <div className="newspaper-index">Inside: {sections.join(" · ")}</div>}
-          {hasPlayerStory && <div className="newspaper-edition-stamp">Artist Edition</div>}
+          {editionLabel && <div className={`newspaper-edition-stamp newspaper-edition-stamp--${editionClass}`}>{editionLabel}</div>}
         </header>
 
         {lead ? (
           <div className="newspaper-body-grid">
             <NewspaperStoryArticle story={lead} index={0} variant="lead" onResolve={doResolveNewspaperResponse} />
+            {chartWatch.length > 0 && (
+              <aside className="newspaper-chart-watch" aria-label="Chart watch">
+                <div className="newspaper-chart-title">Chart Watch</div>
+                <ol className="newspaper-chart-list">
+                  {chartWatch.map(entry => (
+                    <li key={`${entry.pos}-${entry.title}`} className={entry.isPlayer ? "is-player" : undefined}>
+                      <span className="newspaper-chart-pos">#{entry.pos}</span>
+                      <span className="newspaper-chart-song">{entry.title}</span>
+                      <span className="newspaper-chart-artist">{entry.artist}</span>
+                    </li>
+                  ))}
+                </ol>
+              </aside>
+            )}
             {rest.length > 0 && (
               <div className="newspaper-columns">
                 {rest.map((story, index) => (
@@ -408,7 +493,7 @@ export function NewspaperModal({ state, dismissNewspaper, doResolveNewspaperResp
           <section className="newspaper-opinion" aria-label="Letters to the editor">
             <div className="newspaper-opinion-header">
               <span>Opinion</span>
-              <span>Letters to the Editor</span>
+              <span>Letters to the Editor · A2</span>
             </div>
             <div className="newspaper-letters">
               {letters.map((letter, index) => (
@@ -422,9 +507,27 @@ export function NewspaperModal({ state, dismissNewspaper, doResolveNewspaperResp
           </section>
         )}
 
+        {stories.length > 0 && (
+          <section className="newspaper-issue-summary" aria-label="Issue reputation summary">
+            <span className="newspaper-summary-label">This issue</span>
+            <span className={`newspaper-summary-value ${appliedRep >= 0 ? "up" : "down"}`}>{appliedRep > 0 ? "+" : ""}{appliedRep} rep</span>
+            {pendingChoices && <span className="newspaper-summary-note">Reader replies pending</span>}
+          </section>
+        )}
+
         <footer className="newspaper-footer">
-          <span className="newspaper-footer-line">The Nashville Times · Week {week} · {year}</span>
-          <button className="newspaper-close" onClick={dismissNewspaper} aria-label="Close newspaper">Fold the paper</button>
+          <span className="newspaper-footer-line">A1 · The Nashville Times · {issueDate} · Week {week}</span>
+          <div className="newspaper-footer-actions">
+            {canBrowseArchive && (
+              <div className="newspaper-archive-nav" aria-label="Issue archive navigation">
+                <button type="button" className="newspaper-nav-btn" disabled={!olderIssue} onClick={() => olderIssue && openArchivedNewspaper?.(olderIssue)}>← Older</button>
+                <span className="newspaper-nav-position">{archiveIndex + 1} / {archive.length}</span>
+                <button type="button" className="newspaper-nav-btn" disabled={!newerIssue} onClick={() => newerIssue && openArchivedNewspaper?.(newerIssue)}>Newer →</button>
+              </div>
+            )}
+            <button type="button" className="newspaper-nav-btn" onClick={() => window.print()} aria-label="Print newspaper">Print edition</button>
+            <button type="button" className="newspaper-close" onClick={dismissNewspaper} aria-label="Close newspaper">Fold the paper</button>
+          </div>
         </footer>
       </div>
     </div>

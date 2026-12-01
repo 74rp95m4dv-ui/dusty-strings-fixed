@@ -59,6 +59,58 @@ describe("NewspaperModal", () => {
     expect(html).toContain("newspaper-choice");
     expect(html).toContain("Artist Edition");
     expect(html).toContain("Letters to the Editor");
+    expect(html).toContain("A1");
+    expect(html).toContain("March");
     expect(html).toContain("Fold the paper");
+  });
+
+  it("renders special editions, chart watch, and the issue reputation summary", () => {
+    const special = {
+      ...issue,
+      edition: "special",
+      chartWatch: [
+        { pos: 1, title: "Big Song", artist: "Someone Else" },
+        { pos: 7, title: "My Song", artist: "You", isPlayer: true },
+      ],
+      stories: [
+        { ...issue.stories[0], reputation: { type: "automatic", repDelta: 2 } },
+        { ...issue.stories[1], reputation: undefined },
+      ],
+    };
+    const html = renderToStaticMarkup(createElement(NewspaperModal, {
+      state: {
+        pendingNewspaperJson: JSON.stringify(special),
+        currentYear: 1992,
+        week: 12,
+      },
+      dismissNewspaper: vi.fn(),
+      doResolveNewspaperResponse: vi.fn(),
+    }));
+
+    expect(html).toContain("Special Edition");
+    expect(html).toContain("Chart Watch");
+    expect(html).toContain("#7");
+    expect(html).toContain("This issue");
+    expect(html).toContain("+2 rep");
+  });
+
+  it("renders archive navigation when the issue is in the archive", () => {
+    const first = JSON.stringify(issue);
+    const second = JSON.stringify({ ...issue, week: 16 });
+    const html = renderToStaticMarkup(createElement(NewspaperModal, {
+      state: {
+        pendingNewspaperJson: first,
+        currentYear: 1992,
+        week: 12,
+        newspaperArchive: [first, second],
+      },
+      dismissNewspaper: vi.fn(),
+      doResolveNewspaperResponse: vi.fn(),
+      openArchivedNewspaper: vi.fn(),
+    }));
+
+    expect(html).toContain("← Older");
+    expect(html).toContain("Newer →");
+    expect(html).toContain("1 / 2");
   });
 });

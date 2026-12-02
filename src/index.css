@@ -9,48 +9,48 @@
 
 :root {
   /* ── Base Palette ── */
-  --bg:      #0c0a06;
-  --bg2:     #16120c;
-  --bg3:     #1e1912;
-  --bg4:     #282218;
-  --bg5:     #322a1e;
-  --card:    #16120c;
-  --panel:   #1e1912;
-  --panel2:  #282218;
+  --bg:      #0b0a08;
+  --bg2:     #13110c;
+  --bg3:     #191611;
+  --bg4:     #221d15;
+  --bg5:     #2b2418;
+  --card:    #13110c;
+  --panel:   #191611;
+  --panel2:  #221d15;
 
   /* ── Accents ── */
-  --amber:    #d4952a;
-  --amber-d:  rgba(212,149,42,0.12);
-  --amber-l:  #e8b04a;
-  --amber-glow: rgba(212,149,42,0.25);
-  --rust:     #e2704f;
-  --rust-d:   rgba(192,68,44,0.12);
-  --sage:     #6a9e5a;
-  --sage-d:   rgba(106,158,90,0.12);
-  --sage-glow: rgba(106,158,90,0.2);
-  --denim:    #6fa3c4;
-  --denim-d:  rgba(74,127,165,0.12);
-  --gold:     #d4a820;
-  --gold-d:   rgba(212,168,32,0.12);
+  --amber:    #c9973a;
+  --amber-d:  rgba(201,151,58,0.12);
+  --amber-l:  #dbae5a;
+  --amber-glow: rgba(201,151,58,0.22);
+  --rust:     #b0563f;
+  --rust-d:   rgba(176,86,63,0.12);
+  --sage:     #7d9470;
+  --sage-d:   rgba(125,148,112,0.12);
+  --sage-glow: rgba(125,148,112,0.16);
+  --denim:    #6f8fa3;
+  --denim-d:  rgba(111,143,163,0.12);
+  --gold:     #c9a23a;
+  --gold-d:   rgba(201,162,58,0.12);
 
   /* ── Text ── */
-  --text:     #e8d8b0;
-  --text2:    #c8b880;
-  --muted:    #a08a58;
-  --muted2:   #a08850;
-  --ink:      #e8d8b0;
+  --text:     #e9dfc6;
+  --text2:    #c9bfa7;
+  --muted:    #8d846f;
+  --muted2:   #8d846f;
+  --ink:      #e9dfc6;
 
   /* ── Semantic ── */
-  --success:  #5aad6a;
-  --danger:   #e2704f;
-  --warn:     #c8861a;
-  --info:     #6fa3c4;
+  --success:  #7d9470;
+  --danger:   #b0563f;
+  --warn:     #c9973a;
+  --info:     #6f8fa3;
 
   /* ── Borders ── */
-  --border:   rgba(210,175,100,0.08);
-  --border2:  rgba(210,175,100,0.14);
-  --border3:  rgba(210,175,100,0.24);
-  --border-glow: rgba(212,149,42,0.12);
+  --border:   rgba(233,223,198,0.09);
+  --border2:  rgba(233,223,198,0.16);
+  --border3:  rgba(233,223,198,0.28);
+  --border-glow: rgba(201,151,58,0.12);
 
   /* ── Typography ── */
   --font:  'Lora', Georgia, serif;
@@ -68,18 +68,18 @@
   --space-10: 40px;
 
   /* ── Radius ── */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 4px;
   --radius-full: 999px;
 
   /* ── Shadows ── */
-  --shadow-sm: 0 1px 4px rgba(0,0,0,0.4);
-  --shadow-md: 0 4px 16px rgba(0,0,0,0.5);
-  --shadow-lg: 0 8px 32px rgba(0,0,0,0.6);
-  --shadow-glow: 0 0 20px var(--amber-glow);
-  --shadow-glow-sage: 0 0 20px var(--sage-glow);
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --shadow-glow: none;
+  --shadow-glow-sage: none;
 
   /* ── Z-Index Scale ── */
   --z-base: 1;
@@ -828,12 +828,10 @@ button.city-row { width: 100%; color: inherit; font: inherit; text-align: left; 
   font-weight: 800;
   font-family: var(--head);
   font-style: italic;
-  box-shadow: 0 2px 12px rgba(212,149,42,0.25);
 }
 
 .btn-lime:hover {
   background: var(--amber-l);
-  box-shadow: 0 4px 20px rgba(212,149,42,0.35);
 }
 
 .btn-lime:active { background: var(--amber-l); }
@@ -875,7 +873,7 @@ button.city-row { width: 100%; color: inherit; font: inherit; text-align: left; 
 
 /* End week button */
 .btn-end-week {
-  background: linear-gradient(135deg, var(--amber), var(--amber-l));
+  background: var(--amber);
   color: var(--bg);
   border: none;
   font-family: var(--head);
@@ -883,13 +881,11 @@ button.city-row { width: 100%; color: inherit; font: inherit; text-align: left; 
   font-weight: 900;
   font-style: italic;
   letter-spacing: 0.02em;
-  box-shadow: 0 4px 24px rgba(212,149,42,0.3);
   padding: var(--space-4) var(--space-6);
 }
 
 .btn-end-week:hover {
-  box-shadow: 0 6px 32px rgba(212,149,42,0.4);
-  transform: translateY(-1px);
+  background: var(--amber-l);
 }
 
 .btn-end-week:active {

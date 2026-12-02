@@ -23,15 +23,16 @@ import { IntroCinematic } from "./IntroCinematic";
 import { TourCinematicDetails } from "./CinematicFramework";
 import SettingsModal from "./SettingsModal";
 import Dialog from "./ui/Dialog";
+import Icon, { type IconName } from "./ui/Icon";
 
 export type TabId = "home" | "career" | "music" | "office" | "live";
 
-const TABS: ReadonlyArray<{ id: TabId; label: string; icon: string }> = [
-  { id: "home", label: "Home", icon: "🏠" },
-  { id: "career", label: "Career", icon: "📈" },
-  { id: "music", label: "Music", icon: "🎵" },
-  { id: "live", label: "Live", icon: "🚐" },
-  { id: "office", label: "Office", icon: "💼" },
+const TABS: ReadonlyArray<{ id: TabId; label: string; icon: IconName }> = [
+  { id: "home", label: "Home", icon: "home" },
+  { id: "career", label: "Career", icon: "career" },
+  { id: "music", label: "Studio", icon: "studio" },
+  { id: "live", label: "Live", icon: "live" },
+  { id: "office", label: "Office", icon: "office" },
 ];
 
 export type DrawerType =
@@ -95,72 +96,95 @@ const s = game.state;
   const officeAlerts = (s.pendingLabelOffers?.length || 0) + (s.pendingManagerOffers?.length || 0) + (s.pendingPublishingOffers?.length || 0) + (s.pendingSyncOffers?.length || 0);
   const liveAlerts = (s.pendingOpeningActOffers?.length || 0) + (s.pendingFestivalOffers?.length || 0);
   const musicAlerts = (s.unreleased?.length || 0) + (s.project ? 1 : 0);
+  const era = getMarketEra(s.currentYear).name;
+  const tierName = CAREER_TIERS[getCareerTierIdx(s.fame)]?.name || "Independent Artist";
+
+  const alertCount = (id: TabId) =>
+    id === "office" ? officeAlerts : id === "live" ? liveAlerts : id === "music" ? musicAlerts : 0;
 
   return (
-    <div className="app-shell">
-      {/* Sticky Header */}
-      <header className="app-header">
-        <div className="header-artist">{s.artistName}</div>
-        <div className="header-meta">
-          {s.currentYear} • Wk {s.week} • {getMarketEra(s.currentYear).name} • {s.genre}
+    <div className="ds-shell">
+      {/* Channel rail — vertical on desktop, bottom bar on phones */}
+      <aside className="ds-rail" aria-label="Sections">
+        <div className="ds-rail__brand">
+          <span className="ds-monogram">DS</span>
+          <span className="ds-catalog">EST. 74</span>
+        </div>
+        <nav className="ds-rail__nav">
+          {TABS.map((t) => {
+            const count = alertCount(t.id);
+            return (
+              <button
+                key={t.id}
+                className={`ds-nav ${tab === t.id ? "is-active" : ""}`}
+                onClick={() => setTab(t.id)}
+                aria-current={tab === t.id ? "page" : undefined}
+                aria-label={`${t.label}${count ? `, ${count} pending` : ""}`}
+              >
+                <Icon name={t.icon} />
+                <span className="ds-nav__label">{t.label}</span>
+                {count > 0 && <span className="ds-nav__dot" aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="ds-rail__foot">SIDE A</div>
+      </aside>
+
+      {/* Console strip */}
+      <header className="ds-topbar">
+        <div className="ds-topbar__id">
+          <span className="ds-wordmark">Dusty Strings</span>
+          <span className="ds-artist" title={s.artistName}>{s.artistName}</span>
+        </div>
+        <div className="ds-topbar__meta" aria-label="Career summary">
+          <span>{s.currentYear}</span>
+          <i>·</i>
+          <span>Week {s.week}</span>
+          <i>·</i>
+          <span>{era}</span>
+          <i>·</i>
+          <span>{s.genre}</span>
           {s.currentLabel && (
-            <span style={{ marginLeft: 8, color: "var(--amber)" }}>
-              • {s.currentLabel.name}
-            </span>
+            <>
+              <i>·</i>
+              <span style={{ color: "var(--ds-amber)" }}>{s.currentLabel.name}</span>
+            </>
           )}
         </div>
-        <div className="header-tier">
-          <span>⭐</span>
-          <span>{CAREER_TIERS[getCareerTierIdx(s.fame)]?.name || "Unknown"}</span>
-        </div>
-        <div className="header-dashboard" aria-label="Career summary">
-          <div className="header-tier header-tier-compact">
-            <span>{CAREER_TIERS[getCareerTierIdx(s.fame)]?.name || "Unknown"}</span>
-          </div>
-          <button className="header-settings" onClick={() => setSettingsOpen(true)} aria-label="Settings">⚙</button>
-          <button className="header-advance" onClick={game.advance} aria-label="End the current week and advance your career">
-            <span>End</span>
-            <strong>Week</strong>
+        <div className="ds-topbar__actions">
+          <span className="ds-tier">{tierName}</span>
+          <button className="ds-iconbtn" onClick={() => setSettingsOpen(true)} aria-label="Settings">
+            <Icon name="settings" />
+          </button>
+          <button className="ds-endweek" onClick={game.advance} aria-label="End Week">
+            End Week
+            <Icon name="arrow" />
           </button>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="app-content">
-        {tab === "home" && (
-          <DashboardTab
-            {...game}
-            onOpenDrawer={openDrawer}
-            onSwitchTab={setTab}
-          />
-        )}
-        {tab === "career" && <CareerTab {...game} />}
-        {tab === "music" && <MusicTab {...game} onOpenDrawer={openDrawer} />}
-        {tab === "office" && (
-          <OfficeTab
-            {...game}
-            onViewLabelOffer={handleViewLabelOffer}
-          />
-        )}
-        {tab === "live" && <LiveTab {...game} />}
+      <main className="ds-content">
+        <div className="ds-page">
+          {tab === "home" && (
+            <DashboardTab
+              {...game}
+              onOpenDrawer={openDrawer}
+              onSwitchTab={setTab}
+            />
+          )}
+          {tab === "career" && <CareerTab {...game} />}
+          {tab === "music" && <MusicTab {...game} onOpenDrawer={openDrawer} />}
+          {tab === "office" && (
+            <OfficeTab
+              {...game}
+              onViewLabelOffer={handleViewLabelOffer}
+            />
+          )}
+          {tab === "live" && <LiveTab {...game} />}
+        </div>
       </main>
-
-      {/* Bottom Navigation */}
-      <nav className="bottom-nav">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            className={`nav-btn ${tab === t.id ? "active" : ""}`}
-            onClick={() => setTab(t.id)}
-            aria-current={tab === t.id ? "page" : undefined}
-            aria-label={`${t.label}${t.id === "office" && officeAlerts ? `, ${officeAlerts} pending offers` : t.id === "live" && liveAlerts ? `, ${liveAlerts} pending bookings` : t.id === "music" && musicAlerts ? `, ${musicAlerts} active music items` : ""}`}
-          >
-            <span className="nav-icon">{t.icon}</span>
-            <span>{t.label}</span>
-            {((t.id === "office" && officeAlerts > 0) || (t.id === "live" && liveAlerts > 0) || (t.id === "music" && musicAlerts > 0)) && <span className="badge-dot" aria-hidden="true" />}
-          </button>
-        ))}
-      </nav>
 
       {/* Drawers */}
       {drawer === "studio" && <StudioDrawer {...game} onClose={closeDrawer} />}

@@ -1,11 +1,17 @@
 import { useState } from "react";
 import { fmt, fmtMoney, getCareerTierIdx, getCareerReadiness, CAREER_TIERS, getBurnoutTier, getFeature } from "../gameLogic";
-import type { FestivalBooking, GameState } from "../gameLogic";
+import type { FestivalBooking } from "../gameLogic";
 import type { GameController } from "../useGameState";
 import { getSignatureSongView } from "../gameSystems/songbook";
 import type { DrawerType, TabId } from "./GameScreen";
 import Dialog from "./ui/Dialog";
-import ActionCard from "./ui/ActionCard";
+import Icon from "./ui/Icon";
+import PageHead from "./ui/PageHead";
+import Section from "./ui/Section";
+import StatBand from "./ui/StatBand";
+import Meter from "./ui/Meter";
+import Toolbar from "./ui/Toolbar";
+import EmptyState from "./ui/EmptyState";
 
 type DashboardProps = Pick<GameController,
   "state" | "advance" | "doTakeVacation" | "doAbortTour" | "doFinishProject" |
@@ -30,14 +36,10 @@ export default function DashboardTab(props: DashboardProps) {
   const streetSetBooked = !!street?.pendingPerformance || street?.lastCircuitWeek === s.week;
   const focusStreetHustle = () => document.getElementById("street-hustle-command")?.scrollIntoView({ behavior: "smooth", block: "center" });
 
-  const quickActions: { id: DrawerType; icon: string; label: string; highlight?: boolean }[] = [
-    { id: "studio", icon: "🎙", label: "Record" },
-    { id: "unreleased", icon: "📀", label: "Release" },
-    { id: "tour", icon: "🚐", label: "Tour" },
-    { id: "promote", icon: "📢", label: "Promote" },
-    { id: "grind", icon: "⚡", label: "Hustle" },
-    { id: "offers", icon: "📋", label: "Deals" },
-  ];
+  const nextTier = CAREER_TIERS[(tier?.idx ?? 0) + 1];
+  const tierPct = nextTier
+    ? Math.max(0, Math.min(100, ((s.fame - (tier?.fameReq ?? 0)) / Math.max(1, nextTier.fameReq - (tier?.fameReq ?? 0))) * 100))
+    : 100;
 
   const totalPending =
     (s.pendingLabelOffers?.length || 0) +
@@ -59,352 +61,322 @@ export default function DashboardTab(props: DashboardProps) {
           ? { label: "Plan this week's release push", detail: `Keep "${s.activePromotion.releaseTitle}" hot, or let it breathe.`, action: () => props.onOpenDrawer("promote") }
           : { label: "Choose this week's move", detail: "Record, release, book a route, or build your name.", action: () => props.onOpenDrawer("studio") };
 
+  const activeDeals = s.activeBrandDeals.length + (s.currentLabel ? 1 : 0) + (s.currentManager ? 1 : 0) + (s.currentPublishing ? 1 : 0);
+
   return (
-    <div className="animate-fadeIn">
-      <section className="home-hero">
-        <div>
-          <div className="home-eyebrow">Career dashboard</div>
-          <h1>{tier?.name || "Independent Artist"}</h1>
-          <p>{burn.desc}</p>
-        </div>
-        <button className="btn btn-end-week home-advance" onClick={props.advance}>
-          End week
-        </button>
-      </section>
-
-      <section className="next-move" aria-label="Recommended next move">
-        <div>
-          <span className="next-move-kicker">Recommended next move</span>
-          <strong>{primaryAction.label}</strong>
-          <p>{primaryAction.detail}</p>
-        </div>
-        <button className="btn btn-lime btn-sm" onClick={primaryAction.action}>Go</button>
-      </section>
-
-      {signature && (
-        <section className="next-move signature-callout" aria-label="Your signature song">
-          <div>
-            <span className="next-move-kicker">Your signature song</span>
-            <strong>{signature.title}</strong>
-            <p>{signature.origin?.text ?? "The one they know you for."}</p>
+    <div className="ds-dash">
+      <PageHead
+        kicker={`Career dashboard · Week ${s.week}`}
+        title={tier?.name || "Independent Artist"}
+        dek={burn.desc}
+        aside={
+          <div className="ds-tierprogress">
+            <div className="ds-tierprogress__row">
+              <span>{nextTier ? `Tier ${tier?.idx + 1} — ${tier?.name}` : "Top of the bill"}</span>
+              <span>{nextTier ? `Next: ${nextTier.name}` : "No higher tier"}</span>
+            </div>
+            <div className="ds-progress">
+              <i style={{ width: `${tierPct}%` }} />
+            </div>
+            <div className="ds-tierprogress__row">
+              <span>Fame {Math.round(s.fame)}</span>
+              <span>{nextTier ? `${Math.max(0, Math.round(nextTier.fameReq - s.fame))} to go` : "Maxed"}</span>
+            </div>
+            {fameCap < 100 && (
+              <p className="ds-tierprogress__note">
+                Fame is capped at {fameCap} until your foundation grows. Extra fame converts to hype.
+              </p>
+            )}
           </div>
-          <button className="btn btn-sm" onClick={() => props.onSwitchTab("music")}>Songbook</button>
-        </section>
-      )}
+        }
+      />
+
+      <StatBand
+        label="Career totals"
+        cells={[
+          { label: "Cash on hand", value: fmtMoney(s.money), tone: s.money < 0 ? "oxblood" : "bone", hint: s.money < 0 ? "In the red" : "Available this week" },
+          { label: "Fans", value: fmt(s.fans), tone: "sage", hint: "Your audience" },
+          { label: "Superfans", value: fmt(s.superfans ?? 0), tone: "amber", hint: "The ones who carry the room" },
+        ]}
+      />
 
       {s.money < 0 && (
-        <section className="next-move" aria-label="Financial warning">
+        <div className="ds-alert" role="alert">
           <div>
-            <span className="next-move-kicker">Financial warning</span>
-            <strong className="text-rust">You're in the red</strong>
+            <strong>You're in the red</strong>
             <p>Trim costs, take a loan, or book income before the next week.</p>
           </div>
-          <button className="btn btn-sm" onClick={() => props.onSwitchTab("office")}>Open office</button>
+          <button className="ds-link" onClick={() => props.onSwitchTab("office")}>Open office</button>
+        </div>
+      )}
+
+      <section className="ds-lead" aria-label="Recommended next move">
+        <div>
+          <span className="ds-kicker">This week's call</span>
+          <h2>{primaryAction.label}</h2>
+          <p>{primaryAction.detail}</p>
+        </div>
+        <button className="ds-action" onClick={primaryAction.action}>
+          Go
+          <Icon name="arrow" />
+        </button>
+      </section>
+
+      <Toolbar
+        label="Quick actions"
+        items={[
+          { key: "studio", index: "01", label: "Record", onClick: () => props.onOpenDrawer("studio") },
+          { key: "unreleased", index: "02", label: "Release", onClick: () => props.onOpenDrawer("unreleased") },
+          { key: "tour", index: "03", label: "Tour", onClick: () => props.onOpenDrawer("tour") },
+          { key: "promote", index: "04", label: "Promote", onClick: () => props.onOpenDrawer("promote") },
+          { key: "grind", index: "05", label: "Hustle", onClick: () => props.onOpenDrawer("grind") },
+          { key: "offers", index: "06", label: "Deals", onClick: () => props.onOpenDrawer("offers") },
+          {
+            key: "vacation",
+            index: "07",
+            label: "Rest",
+            onClick: props.doTakeVacation,
+            disabled: (s.vacationCooldown ?? 0) > 0 || s.money < 2200,
+            title: (s.vacationCooldown ?? 0) > 0 ? "Rest cooldown is still running" : s.money < 2200 ? "A week off costs $2,200" : "Take a week off",
+          },
+        ]}
+      />
+
+      {street && (
+        <section id="street-hustle-command" className="ds-board" tabIndex={-1} aria-label="Street Hustle command center">
+          <div className="ds-board__head">
+            <span className="ds-kicker">Street Hustle</span>
+            <h2>Make this week count.</h2>
+            <p className="ds-board__copy">
+              {street.pendingPerformance
+                ? `${street.pendingPerformance.name} is booked. Tips and listeners settle when you end the week.`
+                : street.lastCircuitWeek === s.week
+                  ? "You already played a Street Circuit set this week. Take care of your lodging and settle up at week’s end."
+                  : "Pick one legal set. Each crowd builds cash, listeners, and your name."}
+            </p>
+            <div className="ds-cred">
+              <strong>{street.credibility}</strong>
+              <span>Street Cred</span>
+            </div>
+          </div>
+
+          <div className="ds-board__grid">
+            <div>
+              <span className="ds-board__label">Tonight's set</span>
+              <div className="ds-picks">
+                {([
+                  ["tunnel", "Park Tunnel", "$55", "+18 listeners", "-10 energy"],
+                  ["platform", "Subway Platform", "$80", "+25 listeners", "-18 energy"],
+                  ["patio", "Late-night Patio", "$115", "+30 listeners", "-25 energy · burnout"],
+                ] as const).map(([id, name, cash, listeners, cost]) => (
+                  <button key={id} className="ds-pick" disabled={streetSetBooked} onClick={() => props.doStreetCircuit(id)}>
+                    <strong>{name}</strong>
+                    <span>{cash} · {listeners}</span>
+                    <small>{cost}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <span className="ds-board__label">This week's lodging</span>
+              <div className="ds-picks">
+                {([
+                  ["couch", "Couch", "$0 · -8 energy"],
+                  ["room", "Weekly room", "$75 · -2 energy"],
+                  ["motel", "Cheap motel", "$160 · rested"],
+                ] as const).map(([id, name, terms]) => (
+                  <button key={id} className={`ds-pick ${street.lodging === id ? "is-selected" : ""}`} onClick={() => props.doSetStreetLodging(id)}>
+                    <strong>{name}</strong>
+                    <span>{terms}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <p className="ds-board__note">
+              {!street.diyReleased ? street.credibility >= 3 ? <><strong>DIY Single unlocked.</strong> Self-produce one track for $150 in <button className="ds-link" onClick={() => props.onOpenDrawer("studio")}>Studio</button>.</> : <>Next unlock: earn <strong>{3 - street.credibility} more Street Cred</strong> for a $150 DIY Single.</> : !street.microRouteUsed && street.credibility >= 4 ? <><strong>Micro Route ready.</strong> Your street contacts cover the crew advance for a three-stop route in <button className="ds-link" onClick={() => props.onSwitchTab("live")}>Live</button>.</> : !street.microRouteUsed ? <>Next unlock: earn <strong>{4 - street.credibility} more Street Cred</strong> for a contact-backed Micro Route.</> : <>Keep building toward graduation: 3 releases, 4 shows, and 500 fans ends survival lodging.</>}
+            </p>
+          </div>
         </section>
       )}
 
-      {/* Big Stats */}
-      <div className="bigstat-row stagger-1">
-        <div className="bigstat">
-          <div className="bigstat-num">{fmtMoney(s.money)}</div>
-          <div className="bigstat-lbl">Cash</div>
-        </div>
-        <div className="bigstat">
-          <div className="bigstat-num sage">{fmt(s.fans)}</div>
-          <div className="bigstat-lbl">Fans</div>
-        </div>
-        <div className="bigstat">
-          <div className="bigstat-num gold">{fmt(s.superfans ?? 0)}</div>
-          <div className="bigstat-lbl">Superfans</div>
-        </div>
-      </div>
-
-      <section className="week-summary" aria-label="This week summary">
-        <div className="card-title">This week</div>
-        <ul>
-          {s.project && <li><b>Studio:</b> {s.project.pipelineStage ?? "writing"} pass for <i>{s.project.title}</i> · {s.project.weeksLeft} week{s.project.weeksLeft === 1 ? "" : "s"} remaining.</li>}
-          {s.tourActive && <li><b>Live:</b> {s.tourActive.shows[s.tourActive.progress]?.cityName ?? "tour wrap"} is next · show {s.tourActive.progress + 1} of {s.tourActive.shows.length}.</li>}
-          {s.activePromotion && <li><b>Push:</b> {s.activePromotion.pendingAction ? `${s.activePromotion.releaseTitle} has a move locked in` : `choose a release push for "${s.activePromotion.releaseTitle}" or hold steady`} before ending the week.</li>}
-          {!s.project && !s.tourActive && !s.activePromotion && <li><b>Open week:</b> choose a recording, release, live, or business action before advancing.</li>}
-          <li><b>End week:</b> pays recurring income and expenses, advances active work, and may trigger industry events.</li>
-        </ul>
-      </section>
-
-      {street && <section id="street-hustle-command" className="street-hustle-command animate-fadeInUp" tabIndex={-1} aria-label="Street Hustle command center">
-        <div className="street-hustle-heading">
-          <div><span className="next-move-kicker">Street Hustle</span><h2>Make this week count.</h2></div>
-          <div className="street-cred"><strong>{street.credibility}</strong><span>Street Cred</span></div>
-        </div>
-        <p className="street-hustle-copy">{street.pendingPerformance ? `${street.pendingPerformance.name} is booked. Tips and listeners settle when you end the week.` : street.lastCircuitWeek === s.week ? "You already played a Street Circuit set this week. Take care of your lodging and settle up at week’s end." : "Pick one legal set. Each crowd builds cash, listeners, and your name."}</p>
-        <span className="street-section-label">Tonight's set</span>
-        <div className="street-set-grid">
-          {([
-            ["tunnel", "Park Tunnel", "$55", "+18 listeners", "-10 energy"],
-            ["platform", "Subway Platform", "$80", "+25 listeners", "-18 energy"],
-            ["patio", "Late-night Patio", "$115", "+30 listeners", "-25 energy · burnout"],
-          ] as const).map(([id, name, cash, listeners, cost]) => <button key={id} className="street-set" disabled={streetSetBooked} onClick={() => props.doStreetCircuit(id)}><strong>{name}</strong><span>{cash} · {listeners}</span><small>{cost}</small></button>)}
-        </div>
-        <span className="street-section-label">This week's lodging</span>
-        <div className="street-lodging-grid">
-          {([
-            ["couch", "Couch", "$0 · -8 energy"],
-            ["room", "Weekly room", "$75 · -2 energy"],
-            ["motel", "Cheap motel", "$160 · rested"],
-          ] as const).map(([id, name, terms]) => <button key={id} className={`street-lodging ${street.lodging === id ? "selected" : ""}`} onClick={() => props.doSetStreetLodging(id)}><strong>{name}</strong><span>{terms}</span></button>)}
-        </div>
-        <div className="street-next-unlock">
-          {!street.diyReleased ? street.credibility >= 3 ? <><strong>DIY Single unlocked.</strong> Self-produce one track for $150 in <button onClick={() => props.onOpenDrawer("studio")}>Studio</button>.</> : <>Next unlock: earn <strong>{3 - street.credibility} more Street Cred</strong> for a $150 DIY Single.</> : !street.microRouteUsed && street.credibility >= 4 ? <><strong>Micro Route ready.</strong> Your street contacts cover the crew advance for a three-stop route in <button onClick={() => props.onSwitchTab("live")}>Live</button>.</> : !street.microRouteUsed ? <>Next unlock: earn <strong>{4 - street.credibility} more Street Cred</strong> for a contact-backed Micro Route.</> : <>Keep building toward graduation: 3 releases, 4 shows, and 500 fans ends survival lodging.</>}
-        </div>
-      </section>}
-
-      {/* Quick Actions */}
-      <div className="quick-actions quick-actions-primary">
-        {quickActions.map((a) => (
-          <button
-            key={a.id}
-            className={`quick-action-btn ${a.highlight ? "highlight" : ""}`}
-            onClick={() => a.id && props.onOpenDrawer(a.id)}
-          >
-            <span className="qa-icon">{a.icon}</span>
-            <span>{a.label}</span>
-          </button>
-        ))}
-        <button
-          className="quick-action-btn"
-          onClick={props.doTakeVacation}
-          disabled={(s.vacationCooldown ?? 0) > 0 || s.money < 2200}
-        >
-          <span className="qa-icon">🏖</span>
-          <span>Vacation</span>
-        </button>
-      </div>
-
-      <details className="home-more-actions">
-        <summary>More actions <span>Hustle, deals, rest</span></summary>
-        <div className="quick-actions quick-actions-secondary">
-          <button className="quick-action-btn" onClick={() => props.onOpenDrawer("grind")}><span>Hustle</span></button>
-          <button className="quick-action-btn" onClick={() => props.onOpenDrawer("offers")}><span>Deals</span></button>
-          <button className="quick-action-btn" onClick={props.doTakeVacation} disabled={(s.vacationCooldown ?? 0) > 0 || s.money < 2200}><span>Vacation</span></button>
-        </div>
-      </details>
-
-      {/* Active Situation Cards */}
-      <div className="stagger-1 dashboard-flow">
-        {/* In Studio */}
-        {s.project && (
-          <div className="card card-active animate-fadeInUp">
-            <div className="card-title">🎙 In Studio</div>
-            <div className="rel-title" style={{ marginBottom: 4 }}>{s.project.title}</div>
-            <div className="rel-meta">
-              {s.project.type} • {s.project.tracks.length} track{s.project.tracks.length === 1 ? "" : "s"} • {s.project.weeksLeft}wk left
-              {s.project.mode && s.project.mode !== "standard" && (
-                <span style={{ marginLeft: 8, color: "var(--amber)" }}>
-                  • {s.project.mode}
-                </span>
-              )}
-            </div>
-            <div className="sbar-track" style={{ marginTop: 10 }}>
-              <div
-                className="sbar-fill f-lime"
-                style={{
-                  width: `${((s.project.totalWeeks - s.project.weeksLeft) / Math.max(1, s.project.totalWeeks)) * 100}%`,
-                }}
-              />
-            </div>
-            <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-              <button className="btn btn-sm btn-lime" onClick={props.doFinishProject}>
-                Finish
-              </button>
-              <button className="btn btn-sm btn-danger" onClick={() => setConfirmation("scrub")}>
-                Scrub
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* On Tour */}
-        {s.tourActive && (
-          <div className="card card-active animate-fadeInUp">
-            <div className="card-title">🚐 On Tour</div>
-            <div style={{ fontSize: 14, fontWeight: 700 }}>
-              Show {s.tourActive.progress + 1} of {s.tourActive.shows.length}
-            </div>
-            <div className="tip-text" style={{ marginTop: 4 }}>
-              Next: {s.tourActive.shows[s.tourActive.progress]?.cityName ?? "Wrapping up..."}
-            </div>
-            {s.pendingTourAftercare && <div className="tip-text" style={{ marginTop: 8, color: "var(--amber)" }}>🌃 Choose your after-show move before the next stop.</div>}
-            <div className="sbar-track" style={{ marginTop: 10 }}>
-              <div
-                className="sbar-fill f-gold"
-                style={{
-                  width: `${(s.tourActive.progress / Math.max(1, s.tourActive.shows.length)) * 100}%`,
-                }}
-              />
-            </div>
-            <button className="btn btn-sm btn-danger" style={{ marginTop: 12 }} onClick={() => setConfirmation("abort")}>
-              Abort Tour
-            </button>
-          </div>
-        )}
-
-        {/* Pending Offers */}
-        {totalPending > 0 && (
-          <div className="card animate-fadeInUp">
-            <div className="card-title">📋 Pending Offers ({totalPending})</div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {s.pendingLabelOffers?.length > 0 && (
-                <ActionCard onClick={() => props.onSwitchTab("office")}>
-                  <div>
-                    <div className="pick-name">🏢 {s.pendingLabelOffers.length} Label Offer{s.pendingLabelOffers.length > 1 ? "s" : ""}</div>
-                    <div className="pick-meta">Tap to review in Office</div>
+      <div className="ds-spread">
+        <div className="ds-col">
+          <Section title="In the works" meta={s.project || s.tourActive ? "Active" : "Open calendar"}>
+            {s.project && (
+              <div className="ds-manifest__row is-active">
+                <span className="ds-manifest__index">01</span>
+                <div className="ds-manifest__body">
+                  <div className="ds-manifest__title">{s.project.title}</div>
+                  <div className="ds-manifest__meta">
+                    {s.project.type} · {s.project.tracks.length} track{s.project.tracks.length === 1 ? "" : "s"} · {s.project.weeksLeft} week{s.project.weeksLeft === 1 ? "" : "s"} left
+                    {s.project.mode && s.project.mode !== "standard" ? ` · ${s.project.mode}` : ""}
                   </div>
-                </ActionCard>
-              )}
-              {s.pendingManagerOffers?.length > 0 && (
-                <ActionCard onClick={() => props.onSwitchTab("office")}>
-                  <div>
-                    <div className="pick-name">👔 {s.pendingManagerOffers.length} Manager Offer{s.pendingManagerOffers.length > 1 ? "s" : ""}</div>
-                    <div className="pick-meta">Tap to review in Office</div>
+                  <div className="ds-manifest__progress">
+                    <i style={{ width: `${((s.project.totalWeeks - s.project.weeksLeft) / Math.max(1, s.project.totalWeeks)) * 100}%` }} />
                   </div>
-                </ActionCard>
-              )}
-              {s.pendingFeatureRequests?.length > 0 && (
-                <ActionCard onClick={() => props.onOpenDrawer("offers")}>
-                  <div>
-                    <div className="pick-name">🎤 Feature Request</div>
-                    <div className="pick-meta">From {getFeature(s.pendingFeatureRequests[0]?.featureId ?? "")?.name ?? "an artist"}</div>
+                  <div className="ds-manifest__actions">
+                    <button className="ds-link" onClick={props.doFinishProject}>Finish</button>
+                    <button className="ds-link ds-link--danger" onClick={() => setConfirmation("scrub")}>Scrub</button>
                   </div>
-                </ActionCard>
-              )}
-              {s.pendingOpeningActOffers?.length > 0 && (
-                <ActionCard onClick={() => props.onSwitchTab("live")}>
-                  <div>
-                    <div className="pick-name">🎤 Opening Act Offer</div>
-                    <div className="pick-meta">{s.pendingOpeningActOffers[0]?.headlinerName}</div>
-                  </div>
-                </ActionCard>
-              )}
-              {s.pendingFestivalOffers?.length > 0 && (
-                <ActionCard onClick={() => props.onSwitchTab("live")}>
-                  <div>
-                    <div className="pick-name">🎪 Festival Offer</div>
-                    <div className="pick-meta">{s.pendingFestivalOffers[0]?.festivalName}</div>
-                  </div>
-                </ActionCard>
-              )}
-              {s.pendingPublishingOffers?.length > 0 && (
-                <ActionCard onClick={() => props.onSwitchTab("office")}>
-                  <div>
-                    <div className="pick-name">📚 Publishing Offer</div>
-                    <div className="pick-meta">{s.pendingPublishingOffers[0]?.publisherName}</div>
-                  </div>
-                </ActionCard>
-              )}
-              {s.pendingSyncOffers?.length > 0 && (
-                <ActionCard onClick={() => props.onSwitchTab("office")}>
-                  <div>
-                    <div className="pick-name">📺 Sync Offer</div>
-                    <div className="pick-meta">{s.pendingSyncOffers[0]?.showName}</div>
-                  </div>
-                </ActionCard>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Festival Reminder */}
-        {s.festivalBookings?.filter((b: FestivalBooking) => !b.completed).length > 0 && (
-          <div className="card animate-fadeInUp">
-            <div className="card-title">🎪 Upcoming Festivals</div>
-            {s.festivalBookings.filter((b: FestivalBooking) => !b.completed).map((b: FestivalBooking) => (
-              <div key={b.festivalId} className="tip-text" style={{ marginBottom: 4 }}>
-                {b.festivalName} — Week {b.performanceWeek} • {b.stage} stage
+                </div>
+                <span className="ds-tag is-amber">Session</span>
               </div>
-            ))}
-          </div>
-        )}
+            )}
 
-        {/* Vitals */}
-        <div className="card">
-          <div className="card-title">Vitals</div>
-          <StatBar name="Fame" val={s.fame} max={100} color="f-lime" />
-          {fameCap < 100 && <div className="tip-text">Fame is capped at {fameCap} until your foundation grows. Extra fame converts to hype.</div>}
-          <StatBar name="Rep" val={s.rep} max={100} color="f-green" />
-          <StatBar name="Energy" val={s.energy} max={100} color="f-blue" />
-          <StatBar name="Hype" val={s.hype} max={100} color="f-purple" />
-          <StatBar name="Burnout" val={s.burnout ?? 0} max={100} color="f-orange" />
-          <div className="tip-text" style={{ marginTop: 6, fontStyle: "italic" }}>
-            {burn.desc}
-          </div>
-          <details className="vitals-explainer">
-            <summary>How fame works</summary>
-            <p className="tip-text">Fame grows from releases, radio, festivals, awards, and story moments. It decays after a stretch without a release. Early-career caps convert extra fame into hype.</p>
-          </details>
+            {s.tourActive && (
+              <div className="ds-manifest__row is-active">
+                <span className="ds-manifest__index">02</span>
+                <div className="ds-manifest__body">
+                  <div className="ds-manifest__title">On tour</div>
+                  <div className="ds-manifest__meta">
+                    Show {s.tourActive.progress + 1} of {s.tourActive.shows.length} · next: {s.tourActive.shows[s.tourActive.progress]?.cityName ?? "wrapping up"}
+                  </div>
+                  {s.pendingTourAftercare && <div className="ds-manifest__note">Choose your after-show move before the next stop.</div>}
+                  <div className="ds-manifest__progress">
+                    <i style={{ width: `${(s.tourActive.progress / Math.max(1, s.tourActive.shows.length)) * 100}%` }} />
+                  </div>
+                  <div className="ds-manifest__actions">
+                    <button className="ds-link ds-link--danger" onClick={() => setConfirmation("abort")}>Abort tour</button>
+                  </div>
+                </div>
+                <span className="ds-tag is-sage">Route</span>
+              </div>
+            )}
+
+            {!s.project && !s.tourActive && (
+              <EmptyState>The calendar is open. Book a session, cut a release, or map a route.</EmptyState>
+            )}
+          </Section>
+
+          <Section title="This week" meta={`Week ${s.week}`}>
+            <div className="ds-facts">
+              {s.project && <div className="ds-facts__row"><span>Studio</span><p>{s.project.pipelineStage ?? "writing"} pass for <i>{s.project.title}</i> · {s.project.weeksLeft} week{s.project.weeksLeft === 1 ? "" : "s"} remaining.</p></div>}
+              {s.tourActive && <div className="ds-facts__row"><span>Live</span><p>{s.tourActive.shows[s.tourActive.progress]?.cityName ?? "tour wrap"} is next · show {s.tourActive.progress + 1} of {s.tourActive.shows.length}.</p></div>}
+              {s.activePromotion && <div className="ds-facts__row"><span>Push</span><p>{s.activePromotion.pendingAction ? `${s.activePromotion.releaseTitle} has a move locked in` : `choose a release push for "${s.activePromotion.releaseTitle}" or hold steady`} before ending the week.</p></div>}
+              {!s.project && !s.tourActive && !s.activePromotion && <div className="ds-facts__row"><span>Open week</span><p>Choose a recording, release, live, or business action before advancing.</p></div>}
+              <div className="ds-facts__row"><span>End week</span><p>Pays recurring income and expenses, advances active work, and may trigger industry events.</p></div>
+            </div>
+          </Section>
+
+          <Section title="Condition" meta={burn.label ?? undefined}>
+            <div className="ds-condition">
+              <Meter label="Fame" value={s.fame} max={100} tone="amber" />
+              <Meter label="Reputation" value={s.rep} max={100} tone="sage" />
+              <Meter label="Energy" value={s.energy} max={100} tone="steel" />
+              <Meter label="Hype" value={s.hype} max={100} tone="copper" />
+              <Meter label="Burnout" value={s.burnout ?? 0} max={100} tone="oxblood" />
+            </div>
+            <p className="ds-caption">{burn.desc}</p>
+            <details className="ds-note">
+              <summary>How fame works</summary>
+              <p>Fame grows from releases, radio, festivals, awards, and story moments. It decays after a stretch without a release. Early-career caps convert extra fame into hype.</p>
+            </details>
+          </Section>
         </div>
 
-        {/* Active Deals Summary */}
-        <div className="card">
-          <div className="card-title">Active Deals</div>
-          {s.activeBrandDeals.length === 0 && s.currentLabel == null && s.currentManager == null && (
-            <div className="tip-text">No active deals. Build your rep to get offers.</div>
+        <div className="ds-col">
+          {totalPending > 0 && (
+            <Section title="Waiting on you" meta={`${totalPending} open`}>
+              <div className="ds-list">
+                {s.pendingLabelOffers?.length > 0 && <OfferRow label="Label offer" detail="Review terms in Office" count={s.pendingLabelOffers.length} onClick={() => props.onSwitchTab("office")} />}
+                {s.pendingManagerOffers?.length > 0 && <OfferRow label="Manager offer" detail="Review terms in Office" count={s.pendingManagerOffers.length} onClick={() => props.onSwitchTab("office")} />}
+                {s.pendingFeatureRequests?.length > 0 && <OfferRow label="Feature request" detail={`From ${getFeature(s.pendingFeatureRequests[0]?.featureId ?? "")?.name ?? "an artist"}`} onClick={() => props.onOpenDrawer("offers")} />}
+                {s.pendingOpeningActOffers?.length > 0 && <OfferRow label="Opening act offer" detail={s.pendingOpeningActOffers[0]?.headlinerName ?? "Support slot"} onClick={() => props.onSwitchTab("live")} />}
+                {s.pendingFestivalOffers?.length > 0 && <OfferRow label="Festival offer" detail={s.pendingFestivalOffers[0]?.festivalName ?? "Festival"} onClick={() => props.onSwitchTab("live")} />}
+                {s.pendingPublishingOffers?.length > 0 && <OfferRow label="Publishing offer" detail={s.pendingPublishingOffers[0]?.publisherName ?? "Publisher"} onClick={() => props.onSwitchTab("office")} />}
+                {s.pendingSyncOffers?.length > 0 && <OfferRow label="Sync offer" detail={s.pendingSyncOffers[0]?.showName ?? "Placement"} onClick={() => props.onSwitchTab("office")} />}
+              </div>
+            </Section>
           )}
-          {s.activeBrandDeals.map((d) => (
-            <div key={d.id} style={{ fontSize: 12, marginBottom: 4 }}>
-              <span className="tag t-lime">{d.name}</span>
-              <span className="tip-text" style={{ marginLeft: 8 }}>
-                {d.weeksLeft}wk left • {fmtMoney(d.weeklyIncome)}/wk
-              </span>
-            </div>
-          ))}
-          {s.currentLabel && (
-            <div style={{ fontSize: 12, marginTop: 6 }}>
-              <span className="tag t-gold">Label</span>
-              <span className="tip-text" style={{ marginLeft: 8 }}>
-                {s.currentLabel.name} • {s.currentLabel.weeksLeft}wk left
-              </span>
-            </div>
-          )}
-          {s.currentManager && (
-            <div style={{ fontSize: 12, marginTop: 6 }}>
-              <span className="tag t-blue">Manager</span>
-              <span className="tip-text" style={{ marginLeft: 8 }}>
-                {s.currentManager.name}
-              </span>
-            </div>
-          )}
-          {s.currentPublishing && (
-            <div style={{ fontSize: 12, marginTop: 6 }}>
-              <span className="tag t-purple">Publishing</span>
-              <span className="tip-text" style={{ marginLeft: 8 }}>
-                {s.currentPublishing.publisherName}
-              </span>
-            </div>
-          )}
-        </div>
 
-        {/* End Week */}
-        <button className="btn btn-end-week btn-block" onClick={props.advance}>
-          ⏭ End Week
-        </button>
-
-        {/* News Feed */}
-        <div className="sec-div" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-          <span>Recent News</span>
-          <button className="btn btn-sm btn-ghost" onClick={() => props.onSwitchTab("career")}>All news</button>
-        </div>
-        <div className="news-feed">
-          {s.log.slice(0, 3).map((entry, i: number) => (
-            <div className={`news-item type-${entry.type || "neutral"}`} key={i}>
-              <div className="news-week">W{entry.week}</div>
-              <div className="news-text">{entry.msg}</div>
-            </div>
-          ))}
-          {s.log.length === 0 && (
-            <div className="empty-state">No events yet. Start your career!</div>
+          {s.festivalBookings?.filter((b: FestivalBooking) => !b.completed).length > 0 && (
+            <Section title="Festival calendar" meta={`${s.festivalBookings.filter((b: FestivalBooking) => !b.completed).length} booked`}>
+              <div className="ds-list">
+                {s.festivalBookings.filter((b: FestivalBooking) => !b.completed).map((b: FestivalBooking) => (
+                  <div className="ds-list__row" key={b.festivalId}>
+                    <div className="ds-list__main">
+                      <span className="ds-list__title">{b.festivalName}</span>
+                      <span className="ds-list__sub">{b.stage} stage</span>
+                    </div>
+                    <span className="ds-list__value">Wk {b.performanceWeek}</span>
+                  </div>
+                ))}
+              </div>
+            </Section>
           )}
-        </div>
 
+          <Section title="Business" meta={activeDeals ? `${activeDeals} active` : "No deals"}>
+            {activeDeals === 0 ? (
+              <EmptyState>No active deals. Build your rep to get offers.</EmptyState>
+            ) : (
+              <div className="ds-list">
+                {s.activeBrandDeals.map((d) => (
+                  <div className="ds-list__row" key={d.id}>
+                    <div className="ds-list__main">
+                      <span className="ds-list__title">{d.name} <span className="ds-tag is-amber">Brand</span></span>
+                      <span className="ds-list__sub">{d.weeksLeft} wk left</span>
+                    </div>
+                    <span className="ds-list__value">{fmtMoney(d.weeklyIncome)}/wk</span>
+                  </div>
+                ))}
+                {s.currentLabel && (
+                  <div className="ds-list__row">
+                    <div className="ds-list__main">
+                      <span className="ds-list__title">{s.currentLabel.name} <span className="ds-tag is-sage">Label</span></span>
+                      <span className="ds-list__sub">{s.currentLabel.weeksLeft} wk left</span>
+                    </div>
+                  </div>
+                )}
+                {s.currentManager && (
+                  <div className="ds-list__row">
+                    <div className="ds-list__main">
+                      <span className="ds-list__title">{s.currentManager.name} <span className="ds-tag is-steel">Manager</span></span>
+                    </div>
+                  </div>
+                )}
+                {s.currentPublishing && (
+                  <div className="ds-list__row">
+                    <div className="ds-list__main">
+                      <span className="ds-list__title">{s.currentPublishing.publisherName} <span className="ds-tag">Publishing</span></span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </Section>
+
+          {signature && (
+            <Section title="Signature song" meta="Songbook">
+              <blockquote className="ds-quote">
+                <p>{signature.title}</p>
+                <small>{signature.origin?.text ?? "The one they know you for."}</small>
+                <button className="ds-link" onClick={() => props.onSwitchTab("music")}>Open songbook</button>
+              </blockquote>
+            </Section>
+          )}
+
+          <Section title="Dispatch" meta={s.log.length ? `Latest ${Math.min(3, s.log.length)}` : "Quiet"}>
+            {s.log.length === 0 ? (
+              <EmptyState>No events yet. Start your career!</EmptyState>
+            ) : (
+              <div className="ds-dispatch">
+                {s.log.slice(0, 3).map((entry, i: number) => (
+                  <div className={`ds-dispatch__item ${entry.type === "good" || entry.type === "great" ? "is-good" : entry.type === "bad" ? "is-bad" : ""}`} key={i}>
+                    <span className="ds-dispatch__week">W{entry.week}</span>
+                    <p className="ds-dispatch__text">{entry.msg}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="ds-inline-link">
+              <button className="ds-link" onClick={() => props.onSwitchTab("career")}>All news in Career</button>
+            </div>
+          </Section>
+        </div>
       </div>
+
       {confirmation && <div className="modal-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmation(null); }}>
         <Dialog titleId="confirm-action-title" onClose={() => setConfirmation(null)}>
           <div className="modal-title" id="confirm-action-title">{confirmation === "scrub" ? "Scrub this project?" : "Abort this tour?"}</div>
@@ -421,17 +393,14 @@ export default function DashboardTab(props: DashboardProps) {
   );
 }
 
-function StatBar({ name, val, max, color }: { name: string; val: number; max: number; color: string }) {
-  const pct = Math.min(100, Math.max(0, (val / max) * 100));
+function OfferRow({ label, detail, count, onClick }: { label: string; detail: string; count?: number; onClick: () => void }) {
   return (
-    <div className="sbar">
-      <div className="sbar-row">
-        <span className="sbar-name">{name}</span>
-        <span className="sbar-val">{val.toFixed(0)}</span>
+    <button className="ds-list__row ds-list__row--action" onClick={onClick}>
+      <div className="ds-list__main">
+        <span className="ds-list__title">{label}</span>
+        <span className="ds-list__sub">{detail}</span>
       </div>
-      <div className="sbar-track" role="progressbar" aria-label={name} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.round(val)}>
-        <div className={`sbar-fill ${color}`} style={{ width: `${pct}%` }} />
-      </div>
-    </div>
+      <span className="ds-list__value">{count ?? 1} →</span>
+    </button>
   );
 }

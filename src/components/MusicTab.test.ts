@@ -17,7 +17,7 @@ describe("MusicTab", () => {
       onOpenDrawer: vi.fn(),
     }));
 
-    expect(html).toContain("Workspace");
+    expect(html).toContain("Sessions");
     expect(html).toContain("Unreleased");
     expect(html).toContain("Discography");
     expect(html).toContain("Select a project or release");

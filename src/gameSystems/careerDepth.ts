@@ -62,6 +62,8 @@ export interface TourRouteSnapshot {
   launchCost: number;
   fatigue: number;
   soldOutDoor: number;
+  /** Whole weeks the route should take at the current pace. */
+  weeks: number;
 }
 
 /** Rough route totals before show-by-show demand and costs resolve. */
@@ -72,6 +74,7 @@ export function getTourRouteSnapshot(state: GameState): TourRouteSnapshot {
   const venue = state.tourQueue.reduce((sum, stop) => sum + stop.venueCost, 0);
   const baseTicketByTier = [8, 12, 18, 25, 35, 55, 85];
   const tierBase = baseTicketByTier[Math.min(state.tourVenue - 1, 6)] || 10;
+  const pace = Math.max(1, Math.min(4, Math.round(state.tourActive?.showsPerWeek ?? state.tourPace ?? 1)));
   return {
     stops,
     seats,
@@ -80,6 +83,7 @@ export function getTourRouteSnapshot(state: GameState): TourRouteSnapshot {
     launchCost: travel + venue,
     fatigue: stops * 10,
     soldOutDoor: Math.floor(seats * tierBase * state.tourTicketMult),
+    weeks: stops > 0 ? Math.ceil(stops / pace) : 0,
   };
 }
 

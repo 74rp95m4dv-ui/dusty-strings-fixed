@@ -46,6 +46,20 @@ describe("weekly economy", () => {
     expect(entry.openingCash! + income - costs).toBe(entry.closingCash);
   });
 
+  it("sums every tour stop that settled in the same week", () => {
+    const before = clone();
+    const after = clone();
+    before.week = 1;
+    after.week = 2;
+    after.tourHistory = [
+      { week: 2, net: 120 } as any,
+      { week: 2, net: 80 } as any,
+      { week: 1, net: 999 } as any,
+    ];
+    const entry = buildWeeklyEconomyLedger(before, after, { ...baseEntry, week: 2 });
+    expect(entry.incomeByCategory?.["Tour net"]).toBe(200);
+  });
+
   it("forecasts only predictable recurring money", () => {
     const state = clone();
     state.catalog = [{ weeklyRevenue: 500 } as any];

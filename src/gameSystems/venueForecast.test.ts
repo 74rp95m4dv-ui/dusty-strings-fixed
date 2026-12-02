@@ -95,6 +95,22 @@ describe("venue fill forecast", () => {
     expect(route.seats).toBe(route.stops.reduce((sum, item) => sum + item.seats, 0));
   });
 
+  it("packs projected stops into weeks at the route pace", () => {
+    const game = state();
+    const stop = tourStop();
+    game.tourQueue = Array.from({ length: 5 }, () => ({ ...stop }));
+
+    game.tourPace = 3;
+    expect(forecastRoute(game).stops.map(item => item.showWeek)).toEqual([
+      game.week + 1, game.week + 1, game.week + 1, game.week + 2, game.week + 2,
+    ]);
+
+    game.tourPace = 1;
+    expect(forecastRoute(game).stops.map(item => item.showWeek)).toEqual([
+      game.week + 1, game.week + 2, game.week + 3, game.week + 4, game.week + 5,
+    ]);
+  });
+
   it("substitutes an open room when the booked one is dark", () => {
     const game = state();
     ensureLivingScene(game);

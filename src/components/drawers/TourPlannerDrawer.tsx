@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { CITIES, VENUES, fmt, fmtMoney } from "../../gameLogic";
+import { CITIES, VENUES, TOUR_PACES, fmt, fmtMoney } from "../../gameLogic";
 import { getTourRouteSnapshot, regionalDemandLabel } from "../../gameSystems/careerDepth";
 import { getBestOpenVenue } from "../../gameSystems/livingScene";
 import { forecastRoute, forecastStop } from "../../gameSystems/venueForecast";
 
-export default function TourPlannerDrawer({ state, doToggleTourCity, doSetVenueTier, doSetTicketMult, doStartTour, onClose, onSwitchTab }: any) {
+export default function TourPlannerDrawer({ state, doToggleTourCity, doSetVenueTier, doSetTicketMult, doSetTourPace, doStartTour, onClose, onSwitchTab }: any) {
   const [confirmLaunch, setConfirmLaunch] = useState(false);
   const inQueue = new Set(state.tourQueue.map((q: any) => q.cityName));
   const upfront = state.tourQueue.reduce((s: number, q: any) => s + q.travelCost + q.venueCost, 0);
@@ -36,9 +36,21 @@ export default function TourPlannerDrawer({ state, doToggleTourCity, doSetVenueT
         </div>
 
         <div className="card" style={{ marginBottom: 10 }}>
+          <div className="card-title">Route Pace</div>
+          <div className="tip-text" style={{ marginBottom: 8 }}>Nights per week. Faster runs finish sooner and burn the band down faster.</div>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            {TOUR_PACES.map((pace: any) => (
+              <button key={pace.showsPerWeek} className={`btn btn-sm ${state.tourPace === pace.showsPerWeek ? "btn-lime" : ""}`} onClick={() => doSetTourPace(pace.showsPerWeek)} title={pace.blurb}>
+                {pace.showsPerWeek}/wk · {pace.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="card" style={{ marginBottom: 10 }}>
           <div className="card-title">Route Snapshot</div>
           <div className="tip-text">{route.stops} stops · {fmt(route.seats)} seats · base door {fmtMoney(route.soldOutDoor)}</div>
-          <div className="tip-text">Launch {fmtMoney(route.launchCost)} · projected fatigue +{route.fatigue}</div>
+          <div className="tip-text">Launch {fmtMoney(route.launchCost)} · projected fatigue +{route.fatigue} · ≈{route.weeks} week{route.weeks === 1 ? "" : "s"} at this pace</div>
           {routeForecast.stops.length > 0 && (
             <div className="tip-text">Projected {routeForecast.fillPct}% full · {fmt(routeForecast.seats)} tickets · {fmtMoney(routeForecast.door)} door</div>
           )}
@@ -71,7 +83,7 @@ export default function TourPlannerDrawer({ state, doToggleTourCity, doSetVenueT
           })}
         </div>
 
-        <div className="tip-text" style={{ marginBottom: 8 }}>Launch cost: {fmtMoney(upfront)} now. Each selected city resolves one show per week and increases fatigue.</div>
+        <div className="tip-text" style={{ marginBottom: 8 }}>Launch cost: {fmtMoney(upfront)} now. Up to {state.tourPace} stops resolve each week — each one adds fatigue. ≈{route.weeks} week{route.weeks === 1 ? "" : "s"} for this route.</div>
         <button className="btn btn-lime btn-block" disabled={state.tourQueue.length === 0} onClick={() => setConfirmLaunch(true)}>
           Launch Tour ({fmtMoney(upfront)})
         </button>

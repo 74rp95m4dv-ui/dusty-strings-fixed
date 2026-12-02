@@ -4,6 +4,7 @@ import {
   calculateSetlistSatisfaction,
   getVenuePerkDisplay,
   FESTIVALS,
+  TOUR_PACES,
   type SetlistConfig,
 } from "../gameLogic";
 import Dialog from "./ui/Dialog";
@@ -16,14 +17,14 @@ import { getSavedSetlist, getSetlistIssue, getSetlistRewards, getSetlistSlots, g
 const signed = (value: number) => `${value >= 0 ? "+" : ""}${value}`;
 
 type LiveTabProps = Pick<GameController,
-  "state" | "doToggleTourCity" | "doSetVenueTier" | "doSetTicketMult" |
+  "state" | "doToggleTourCity" | "doSetVenueTier" | "doSetTicketMult" | "doSetTourPace" |
   "doStartTour" | "doSetSetlist" | "doAcceptOpeningAct" |
   "doDismissOpeningActOffers" | "doAcceptFestival" | "doDismissFestivalOffers"
 >;
 
 export default function LiveTab(game: LiveTabProps) {
   const {
-    state, doToggleTourCity, doSetVenueTier, doSetTicketMult, doStartTour,
+    state, doToggleTourCity, doSetVenueTier, doSetTicketMult, doSetTourPace, doStartTour,
     doSetSetlist, doAcceptOpeningAct, doDismissOpeningActOffers,
     doAcceptFestival, doDismissFestivalOffers,
   } = game;
@@ -94,6 +95,21 @@ export default function LiveTab(game: LiveTabProps) {
               <div className="tip-text" style={{ marginTop: 4 }}>
                 Next: {state.tourActive.shows[state.tourActive.progress]?.cityName ?? "Finishing up..."}
               </div>
+              <div className="tip-text" style={{ marginTop: 6 }}>
+                Pace: {(state.tourActive.showsPerWeek ?? 1)} show{(state.tourActive.showsPerWeek ?? 1) === 1 ? "" : "s"} per week. Slow it down if the band is fried.
+              </div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+                {TOUR_PACES.map((pace) => (
+                  <button
+                    key={pace.showsPerWeek}
+                    className={`btn btn-sm ${(state.tourActive?.showsPerWeek ?? 1) === pace.showsPerWeek ? "btn-lime" : ""}`}
+                    onClick={() => doSetTourPace(pace.showsPerWeek)}
+                    title={pace.blurb}
+                  >
+                    {pace.showsPerWeek}/wk · {pace.label}
+                  </button>
+                ))}
+              </div>
               {activeForecast && (
                 <div className="scene-forecast">
                   <span className={`scene-fill ${activeForecast.fillPct >= 80 ? "hot" : activeForecast.fillPct < 35 ? "cold" : ""}`}>
@@ -106,7 +122,7 @@ export default function LiveTab(game: LiveTabProps) {
                   </span>
                 </div>
               )}
-              {state.pendingTourAftercare && <div className="card-sm" style={{ marginTop: 10, color: "var(--amber)" }}>🌃 Choose your after-show move before the next stop.</div>}
+              {state.pendingTourAftercare && <div className="card-sm" style={{ marginTop: 10, color: "var(--amber)" }}>🌃 Choose your after-show move before the next week.</div>}
               <div className="sbar-track" style={{ marginTop: 10 }}>
                 <div className="sbar-fill f-gold" style={{
                   width: `${(state.tourActive.progress / Math.max(1, state.tourActive.shows.length)) * 100}%`,
@@ -149,6 +165,18 @@ export default function LiveTab(game: LiveTabProps) {
                 <div style={{ textAlign: "center", fontSize: 12, marginTop: 4 }}>×{state.tourTicketMult.toFixed(1)}</div>
               </div>
               <div className="card">
+                <div className="card-title">Route Pace</div>
+                <div className="tip-text" style={{ marginBottom: 8 }}>How many nights the band plays each week. Faster runs finish sooner but burn the band down.</div>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {TOUR_PACES.map((pace) => (
+                    <button key={pace.showsPerWeek} className={`btn btn-sm ${state.tourPace === pace.showsPerWeek ? "btn-lime" : ""}`} onClick={() => doSetTourPace(pace.showsPerWeek)} title={pace.blurb}>
+                      {pace.showsPerWeek}/wk · {pace.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="tip-text" style={{ marginTop: 6 }}>{TOUR_PACES.find(pace => pace.showsPerWeek === state.tourPace)?.blurb}</div>
+              </div>
+              <div className="card">
                 <div className="card-title">Cities ({state.tourQueue.length} selected)</div>
                 <div style={{ maxHeight: 320, overflowY: "auto" }}>
                   {CITIES.map((c) => {
@@ -177,7 +205,7 @@ export default function LiveTab(game: LiveTabProps) {
               </div>
               <div className="card-sm" style={{ marginBottom: 8 }}>
                 <div className="tip-text">{route.stops} stops · {fmt(route.seats)} seats · base door {fmtMoney(route.soldOutDoor)}</div>
-                <div className="tip-text">Launch {fmtMoney(route.launchCost)} · projected fatigue +{route.fatigue}</div>
+                <div className="tip-text">Launch {fmtMoney(route.launchCost)} · projected fatigue +{route.fatigue} · ≈{route.weeks} week{route.weeks === 1 ? "" : "s"} at this pace</div>
                 {routeForecast.stops.length > 0 && (
                   <div className="tip-text">
                     Projected {routeForecast.fillPct}% full · {fmt(routeForecast.seats)} tickets · {fmtMoney(routeForecast.door)} door
@@ -213,7 +241,7 @@ export default function LiveTab(game: LiveTabProps) {
                   ))}
                 </div>
               )}
-              <div className="tip-text" style={{ marginBottom: 8 }}>Upfront route cost: {fmtMoney(state.tourQueue.reduce((s, q) => s + q.travelCost + q.venueCost, 0))}. One stop resolves per week and builds fatigue.</div>
+              <div className="tip-text" style={{ marginBottom: 8 }}>Upfront route cost: {fmtMoney(state.tourQueue.reduce((s, q) => s + q.travelCost + q.venueCost, 0))}. Up to {state.tourPace} stops resolve each week — every one builds fatigue.</div>
               {state.streetHustle?.microRouteReady && !state.streetHustle.microRouteUsed && <div className="tip-text" style={{ marginBottom: 8 }}>Street Hustle Micro Route ready: choose up to 3 stops and your street contacts cover the crew advance.</div>}
               {launchSetlistIssue && <div className="card-sm" role="status">
                 <p className="tip-text">{launchSetlistIssue}</p>

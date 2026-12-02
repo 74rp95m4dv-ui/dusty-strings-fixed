@@ -285,6 +285,9 @@ export function forecastRoute(state: GameState): RouteForecast {
   let burnout = state.burnout ?? 0;
   let decayIndex = active ? active.demandDecayIndex : 0;
   let week = (state.week ?? 1) + 1;
+  // Stops pack into weeks at the route's pace; the projected week should only
+  // advance once the week's dates are used up.
+  const showsPerWeek = Math.max(1, Math.min(4, Math.round(active?.showsPerWeek ?? state.tourPace ?? 1)));
 
   for (const stop of stops) {
     const forecast = forecastStopInternal(state, stop, { fans, rep, burnout, decayIndex, week });
@@ -294,7 +297,7 @@ export function forecastRoute(state: GameState): RouteForecast {
     rep = clamp(rep + (forecast.fillPct >= 70 ? 3 : forecast.fillPct >= 40 ? 1 : -2) + (forecast.venueStatus === "thriving" ? 1 : 0), 0, 100);
     burnout = clamp(burnout + 4, 0, 100);
     decayIndex += 1;
-    week += 1;
+    if (result.length % showsPerWeek === 0) week += 1;
   }
 
   const seats = result.reduce((sum, stop) => sum + stop.seats, 0);

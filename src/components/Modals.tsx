@@ -9,6 +9,7 @@ export function TourAftercareModal({ state, doResolveTourAftercare }: any) {
   const aftercare = state.pendingTourAftercare;
   if (!aftercare) return null;
   const crowdFans = Math.max(18, Math.min(180, Math.floor(aftercare.seats * 0.12)));
+  const showsPlayed = aftercare.showsPlayed ?? 1;
   const choices = [
     { id:"meet_crowd", icon:"🤝", label:"Meet the crowd", detail:`+${fmt(crowdFans)} fans · a few superfans · -10 energy · +4 burnout` },
     { id:"work_promoter", icon:"🎟️", label:"Work the promoter room", detail:"+$75 · +2 rep · +5 band morale" },
@@ -19,7 +20,7 @@ export function TourAftercareModal({ state, doResolveTourAftercare }: any) {
     <div className="label-moment-kicker">After the show</div>
     <div className="signing-emoji">🌃</div>
     <div className="modal-title" id="tour-aftercare-title">{aftercare.cityName} is still awake.</div>
-    <p style={{ fontSize: 14, lineHeight: 1.6, margin: "12px 0 16px" }}>{aftercare.venueName} was {aftercare.attendancePct}% full. The next stop is waiting—how do you spend the night?</p>
+    <p style={{ fontSize: 14, lineHeight: 1.6, margin: "12px 0 16px" }}>{aftercare.venueName} was {aftercare.attendancePct}% full. {showsPlayed > 1 ? `That closes a ${showsPlayed}-night run this week.` : "The next stop is waiting"}{showsPlayed > 1 ? " How do you spend the night?" : "—how do you spend the night?"}</p>
     <div className="label-moment-choices">
       {choices.map(choice => <button className="label-moment-choice" key={choice.id} onClick={() => doResolveTourAftercare(choice.id)}><span><b>{choice.icon} {choice.label}</b><small>{choice.detail}</small></span></button>)}
     </div>

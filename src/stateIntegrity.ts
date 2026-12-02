@@ -74,6 +74,9 @@ export function normalizeGameState(state: GameState): GameState {
   state.tourFatigue = wholeAtLeast(state.tourFatigue, 0);
   state.tourVenue = wholeAtLeast(state.tourVenue, 1);
   state.tourTicketMult = bounded(state.tourTicketMult, 0.5, 2.5);
+  // New careers default to a working pace (three nights a week); old saves that
+  // never chose a pace pick it up on their next launch.
+  state.tourPace = Math.max(1, Math.min(4, Math.round(finite(state.tourPace, 3))));
   state.vacationCooldown = wholeAtLeast(state.vacationCooldown, 0);
   state.lastBusBreakdownWeek = wholeAtLeast(state.lastBusBreakdownWeek, 0);
   state.cooldowns = Object.fromEntries(Object.entries(state.cooldowns ?? {}).map(([id, value]) => [id, wholeAtLeast(value, 0)]));
@@ -178,9 +181,17 @@ export function normalizeGameState(state: GameState): GameState {
       state.tourActive.progress = Math.min(shows.length - 1, wholeAtLeast(state.tourActive.progress, 0));
       state.tourActive.ticketMult = bounded(state.tourActive.ticketMult, 0.5, 2.5);
       state.tourActive.demandDecayIndex = wholeAtLeast(state.tourActive.demandDecayIndex, 0);
+      // Tours already on the road before pacing shipped finish at their old
+      // one-show-a-week rhythm. New launches stamp the player's chosen pace.
+      state.tourActive.showsPerWeek = state.tourActive.showsPerWeek === undefined
+        ? 1
+        : Math.max(1, Math.min(4, Math.round(finite(state.tourActive.showsPerWeek, 1))));
     }
   }
   if (!state.tourActive || !state.pendingTourAftercare || !cityNames.has(state.pendingTourAftercare.cityName)) state.pendingTourAftercare = null;
+  else if (state.pendingTourAftercare.showsPlayed !== undefined) {
+    state.pendingTourAftercare.showsPlayed = Math.max(1, Math.min(4, Math.round(finite(state.pendingTourAftercare.showsPlayed, 1))));
+  }
 
   if (state.pendingReissue && !state.catalog.some(release => release.id === state.pendingReissue?.releaseId)) state.pendingReissue = null;
   if (state.pendingLabelSubmission && !state.unreleased.some(project => project.id === state.pendingLabelSubmission?.projectId)) state.pendingLabelSubmission = null;

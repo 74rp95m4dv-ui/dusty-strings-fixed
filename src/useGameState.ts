@@ -678,6 +678,266 @@ function maybeSpawnStory(s: GameState): void {
   });
 }
 
+// ─── TOURING ──────────────────────────────────────────────
+interface TourShowSettlement {
+  played: boolean;
+  cancelled: boolean;
+  cityName: string;
+  venueName: string;
+  seats: number;
+  fillPct: number;
+  net: number;
+  fansGained: number;
+  setlistLabel: string | null;
+}
+
+/**
+ * Resolves one road date and returns a receipt the weekly loop can summarize.
+ * The math here is the original single-show resolver, unchanged — pacing only
+ * decides how many times it runs in a week.
+ */
+function resolveTourShow(
+  s: GameState,
+  show: TourStop,
+  setlistSatisfaction: SetlistSatisfaction | null,
+  accounting: WeeklyLedgerExtras,
+): TourShowSettlement {
+  const activeTour = s.tourActive;
+  const empty: TourShowSettlement = {
+    played: false, cancelled: false, cityName: show.cityName, venueName: show.venueName,
+    seats: 0, fillPct: 0, net: 0, fansGained: 0, setlistLabel: setlistSatisfaction?.label ?? null,
+  };
+  if (!activeTour) return empty;
+
+  // ── #3 Burnout: high tiers can force cancellations on the road ──
+  const cancelChance = burnoutCancelChance(s.burnout ?? 0);
+  if (cancelChance > 0 && Math.random() < cancelChance) {
+    // Lost gig: cover travel/crew, ding rep, lose a few casual fans.
+    const lost = show.travelCost + Math.floor(calcCrewCost(show.venueTier) * 0.5);
+    s.money -= lost;
+    accounting.cancelledShowCost = (accounting.cancelledShowCost ?? 0) + lost;
+    s.rep = clamp(s.rep - 4, 0, 100);
+    // Cancelled = forced rest. Reward a burnout recovery to soften the spiral.
+    s.burnout = clamp((s.burnout ?? 0) - 12, 0, 100);
+    s.energy = clamp(s.energy + 8, 0, 100);
+    const tier = getBurnoutTier(s.burnout ?? 0);
+    s.log.unshift({ week:s.week, msg:`CANCELLED: ${show.cityName} @ ${show.venueName} — ${tier.label.toLowerCase()}. -${fmtMoney(lost)} sunk costs. Got some rest.`, type:"bad" });
+    activeTour.progress++;
+    return { ...empty, cancelled: true };
+  }
+
+  // ── Living scene: the room may have changed since the date was booked ──
+  const bookedVenue = show.venueName;
+  const bookedEconomy = getVenueEconomy(s, show.cityName, show.venueName);
+  let sceneCtx = getSceneShowContext(s, show.cityName, show.venueName);
+  if (bookedEconomy && !bookedEconomy.bookable) {
+    const fallback = getBestOpenVenue(s, show.cityName, show.venueTier);
+    if (fallback && fallback.name !== show.venueName) {
+      show.venueName = fallback.name;
+      show.venueTier = fallback.tier;
+      show.venueCap = fallback.cap;
+      show.venueCost = fallback.cost;
+      sceneCtx = getSceneShowContext(s, show.cityName, show.venueName);
+      s.log.unshift({ week:s.week, msg:`${bookedVenue} was dark, so the ${show.cityName} date moved to ${show.venueName}.`, type:"neutral" });
+    }
+  }
+  const liveVenueCap = Math.max(1, sceneCtx.capacity);
+  const liveVenueCostMod = sceneCtx.costMod;
+
+  const regionalDemand = getRegionalDemand(s, show.cityName);
+  const burnoutMult = burnoutShowMult(s.burnout ?? 0);
+
+  // ── Venue Reputation Bonus ──
+  const venueRep = getVenueReputation(show.venueName, s.venueReputations);
+  const venuePerk = getVenuePerkForVenue(show.venueName, venueRep.playCount);
+  let venueTicketMod = 1.0;
+  let venueRepMod = 0;
+  let venueFanMod = 1.0;
+  let venueCostMod = 1.0;
+  if (venuePerk) {
+    venueTicketMod = venuePerk.effect.ticketMod ?? 1.0;
+    venueRepMod = venuePerk.effect.repMod ?? 0;
+    venueFanMod = venuePerk.effect.fanMod ?? 1.0;
+    venueCostMod = venuePerk.effect.moneyMod ?? 1.0;
+  }
+
+  // ── Setlist Satisfaction Modifier ──
+  let setlistFillMod = 1.0;
+  let setlistFanBonus = 0;
+  let setlistRepBonus = 0;
+  if (setlistSatisfaction) {
+    setlistFillMod = 0.7 + (setlistSatisfaction.score / 100) * 0.6; // 0.7 to 1.3
+    const rewards = getSetlistRewards(setlistSatisfaction);
+    setlistFanBonus = rewards.fans;
+    setlistRepBonus = rewards.rep;
+  }
+
+  const fillResult = computeShowFill({
+    fans: s.fans,
+    fame: s.fame,
+    rep: s.rep,
+    genreMod: show.genreMod,
+    genre: s.genre,
+    decayIndex: activeTour.demandDecayIndex,
+    balanceProfile: s.balanceProfile,
+    regionalMultiplier: regionalDemand.multiplier,
+    liveCatalogMultiplier: getLiveCatalogMultiplier(s),
+    campaignMultiplier: s.campaignLiveBoostWeeks > 0 ? 1 + s.campaignLiveBoost : 1,
+    identityMultiplier: s.currentCareerIdentity === "road_warrior" ? 1.08 : 1,
+    capacity: liveVenueCap,
+    ticketMultiplier: activeTour.ticketMult,
+    burnoutMultiplier: burnoutMult,
+    setlistMultiplier: setlistFillMod,
+    sceneMultiplier: sceneCtx.multiplier,
+  });
+  const fill = fillResult.fill;
+  const seats = fillResult.seats;
+  const fillPct = Math.floor(fill * 100);
+  // The signature song is the encore. Hearing it sung back is worth a little
+  // extra loyalty, but never enough to replace the setlist itself.
+  const encore = recordLivePerformance(s);
+  const encoreFanBonus = encore ? Math.floor(seats * 0.006) : 0;
+  const encoreRepBonus = encore ? (fill >= 0.7 ? 0.5 : 0.25) : 0;
+  const ticket = computeShowTicket({
+    venueTier: show.venueTier,
+    fame: s.fame,
+    rep: s.rep,
+    ticketMultiplier: activeTour.ticketMult,
+    venueTicketMod: venueTicketMod * sceneCtx.ticketMod,
+    balanceProfile: s.balanceProfile,
+  });
+  // Door gross
+  const doorGross = seats * ticket;
+  // Merch per head: superfans spend 3-6x more than casuals
+  const sfRatio = s.fans > 0 ? (s.superfans ?? 0) / s.fans : 0;
+  const merchPerHead = Math.floor((3.50 + s.fame*0.08) * (1 + sfRatio*4) * ((show.genreMod[s.genre]??1)>1.2?1.15:1.0));
+  const merchGross = seats * merchPerHead;
+  // Venue guarantee (small rooms pay YOU, big rooms you pay or split door)
+  const venueGuarantee = show.venueTier <= 2 ? Math.floor(roll(120, 350))
+                       : show.venueTier === 3 ? Math.floor(roll(200, 600))
+                       : -Math.floor(show.venueTier * 180 * venueCostMod * liveVenueCostMod);
+  const totalGross = doorGross + merchGross + venueGuarantee;
+  // Expenses: travel, lodging, food, vehicle, crew
+  const people = 1 + 2; // artist + 2 crew minimum
+  const lodgingPerPerson = show.venueTier <= 2 ? 55 : show.venueTier <= 4 ? 85 : 120;
+  const lodging = lodgingPerPerson * people;
+  const food = 28 * people;
+  const travel = show.travelCost; // gas, tolls, van wear for this leg
+  const vehicleFixed = 26; // van payment/insurance/maintenance per day
+  const crewDayRate = [120, 180, 280, 450, 750, 1500, 3500][Math.min(show.venueTier-1, 6)] || 120;
+  const crew = crewDayRate * 2;
+  const totalExpenses = travel + lodging + food + vehicleFixed + crew;
+  const mgrPct = s.currentManager?.showRevPct ?? (s.hasManager ? 0.15 : 0);
+  const revMult=showRevBonus(s.archetype,mgrPct);
+  const preCutNet = (totalGross - totalExpenses) * revMult;
+  const tourCutPct = s.currentLabel?.tourGrossCut ?? (s.labelSigned ? 0.10 : 0);
+  const labelCut = tourCutPct > 0 ? Math.floor(preCutNet * tourCutPct) : 0;
+  const net = Math.floor(preCutNet - labelCut);
+  s.money+=net; s.totalEarned+=Math.max(0,net);
+  if (labelCut > 0) collectLabelShare(s, labelCut, accounting);
+  const fG=Math.floor(seats*0.3*((show.genreMod[s.genre]??1)>1.2?1.2:1) * venueFanMod) + setlistFanBonus + encoreFanBonus;
+  s.fans+=fG;
+  // The local scene remembers who played, how full the room was, and whether
+  // the night was worth talking about.
+  const sceneShow = recordSceneShow(s, show.cityName, show.venueName, fillPct);
+  // Live shows convert casuals → superfans (in-person bond). ~8% of attending
+  // seats become superfans, scaled by fill (a packed room makes more loyalists).
+  const casualsAvail = Math.max(0, s.fans - (s.superfans ?? 0));
+  const sfG = Math.min(casualsAvail, Math.floor(seats * 0.08 * Math.max(0.4, fill)));
+  s.superfans = (s.superfans ?? 0) + sfG;
+  s.totalShows++; s.tourFatigue=Math.min(100,s.tourFatigue+(s.currentCareerIdentity === "independent_spirit" ? 8 : 10));
+  addIdentityScore(s, "road_warrior", fill >= 0.7 ? 2 : 1);
+  activeTour.demandDecayIndex++;
+  const repG=fill>=0.7?(archHas(s.archetype,"showRepBonus")?archVal(s.archetype)*3:3):fill>=0.4?1:-2;
+  s.rep=clamp(s.rep+repG+venueRepMod+setlistRepBonus+encoreRepBonus+sceneCtx.repBonus,0,100);
+
+  // ── Update Venue Reputation ──
+  if (!s.venueReputations) s.venueReputations = {};
+  const existingRep = s.venueReputations[show.venueName] ?? { venueName: show.venueName, playCount: 0, lastPlayedWeek: 0, perkUnlocked: null, perkTier: 0 };
+  existingRep.playCount++;
+  existingRep.lastPlayedWeek = s.week;
+  const newPerk = getVenuePerkForVenue(show.venueName, existingRep.playCount);
+  if (newPerk && newPerk.id !== existingRep.perkUnlocked) {
+    existingRep.perkUnlocked = newPerk.id;
+    existingRep.perkTier = newPerk.tier;
+    s.log.unshift({ week: s.week, msg: `🏆 Perk unlocked at ${show.venueName}: ${newPerk.label}! ${newPerk.bonus}`, type: "great" });
+  }
+  s.venueReputations[show.venueName] = existingRep;
+
+  // ── Tour Morale ──
+  s.tourMorale = Math.min(100, Math.max(0, s.tourMorale + (fill >= 0.7 ? 3 : fill >= 0.4 ? 1 : -2)));
+
+  if (!s.regional[show.region]) s.regional[show.region]=0;
+  s.regional[show.region]++;
+  s.cityLastPlayed = { ...s.cityLastPlayed, [show.cityName]: s.week };
+  s.log.unshift({ week:s.week, msg:`${show.cityName}: regional demand ${Math.round((regionalDemand.multiplier - 1) * 100)}%; live repertoire ${Math.round((getLiveCatalogMultiplier(s) - 1) * 100)}%. Regional following grew.`, type:"neutral" });
+  if (!s.tourHistory) s.tourHistory=[];
+  const gross = doorGross;
+  s.tourHistory.unshift({
+    week:s.week, cityName:show.cityName, venueName:show.venueName,
+    venueCap: liveVenueCap, seats, attendancePct: fillPct,
+    ticket, gross, crew, travelCost:show.travelCost, labelCut, net,
+  });
+  if (s.tourHistory.length>50) s.tourHistory.length=50;
+  const sfNote = sfG > 0 ? ` · +${fmt(sfG)} superfans` : "";
+  const setlistNote = setlistSatisfaction ? ` · Setlist: ${setlistSatisfaction.label}` : "";
+  const forecastNote = bookedVenue === show.venueName && show.forecastFill !== undefined
+    ? ` · Forecast ${show.forecastFill}% · Actual ${fillPct}%`
+    : "";
+  const sceneNote = ` · Local scene: ${sceneShow.standingTier.label} (${Math.round(sceneShow.standing)}/100)`;
+  const encoreNote = encore
+    ? fill >= 0.7
+      ? ` · The room sang every word of "${encore.title}."`
+      : ` · A few voices knew "${encore.title}."`
+    : "";
+  s.log.unshift({week:s.week,msg:`Show: ${show.cityName} @ ${show.venueName} — ${fillPct}% full, ${fmtMoney(net)} net${sfNote}${setlistNote}${forecastNote}${sceneNote}${encoreNote}`,type:net>0?"good":"bad"});
+  activeTour.progress++;
+  // Each show on the road burns you down a notch.
+  s.burnout = Math.min(100, (s.burnout ?? 0) + 4);
+
+  return {
+    played: true, cancelled: false, cityName: show.cityName, venueName: show.venueName,
+    seats, fillPct, net, fansGained: fG,
+    setlistLabel: setlistSatisfaction?.label ?? null,
+  };
+}
+
+/** Builds the tour wrap exactly once, when the last booked date resolves. */
+function finalizeTourIfComplete(s: GameState): boolean {
+  if (!s.tourActive || s.tourActive.progress < s.tourActive.shows.length) return false;
+  // Build tour wrap presentation before clearing tourActive
+  const tourShows = s.tourActive.shows;
+  const completedCount = s.tourActive.progress;
+  const recentHistory = (s.tourHistory ?? []).slice(0, completedCount);
+  const totalGross = recentHistory.reduce((a, h) => a + h.gross, 0);
+  const totalExp   = recentHistory.reduce((a, h) => a + (h.crew ?? 0) + h.travelCost + h.labelCut, 0);
+  const totalNet   = recentHistory.reduce((a, h) => a + h.net, 0);
+  const avgFill    = recentHistory.length > 0 ? recentHistory.reduce((a, h) => a + h.attendancePct, 0) / recentHistory.length : 0;
+  const bestH  = recentHistory.length > 0 ? recentHistory.reduce((a, b) => b.net > a.net ? b : a) : null;
+  const worstH = recentHistory.length > 1 ? recentHistory.reduce((a, b) => b.attendancePct < a.attendancePct ? b : a) : null;
+  const cityList = tourShows.map(sh => sh.cityName);
+  const tourName = cityList.length > 3
+    ? `${cityList[0]} → ${cityList[Math.floor(cityList.length / 2)]} → ${cityList[cityList.length - 1]}`
+    : cityList.join(" → ");
+  const wrap: TourWrapPresentation = {
+    tourName,
+    cities: cityList,
+    completedShows: recentHistory.length,
+    cancelledShows: Math.max(0, completedCount - recentHistory.length),
+    grossRevenue: totalGross,
+    totalExpenses: totalExp,
+    netProfit: totalNet,
+    avgFill: Math.round(avgFill),
+    bestShow: bestH ? { city: bestH.cityName, venue: bestH.venueName, attendancePct: bestH.attendancePct, net: bestH.net } : null,
+    worstShow: worstH ? { city: worstH.cityName, venue: worstH.venueName, attendancePct: worstH.attendancePct, net: worstH.net } : null,
+    week: s.week,
+  };
+  s.tourWrapPresentation = wrap;
+  s.tourActive = null;
+  s.log.unshift({week:s.week,msg:"Tour complete!",type:"great"});
+  return true;
+}
+
 // ─── ADVANCE WEEK ─────────────────────────────────────────
 export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras = {}, fameBySource: Record<string, number> = {}): GameState {
   const s:GameState = JSON.parse(JSON.stringify(prev));
@@ -1070,234 +1330,66 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   }
 
   if (s.tourActive && s.tourActive.progress<s.tourActive.shows.length) {
-    const show=s.tourActive.shows[s.tourActive.progress];
-    // ── #3 Burnout: high tiers can force cancellations on the road ──
-    const cancelChance = burnoutCancelChance(s.burnout ?? 0);
-    if (cancelChance > 0 && Math.random() < cancelChance) {
-      // Lost gig: cover travel/crew, ding rep, lose a few casual fans.
-      const lost = show.travelCost + Math.floor(calcCrewCost(show.venueTier) * 0.5);
-      s.money -= lost;
-      accounting.cancelledShowCost = (accounting.cancelledShowCost ?? 0) + lost;
-      s.rep = clamp(s.rep - 4, 0, 100);
-      // Cancelled = forced rest. Reward a burnout recovery to soften the spiral.
-      s.burnout = clamp((s.burnout ?? 0) - 12, 0, 100);
-      s.energy = clamp(s.energy + 8, 0, 100);
-      const tier = getBurnoutTier(s.burnout ?? 0);
-      s.log.unshift({ week:s.week, msg:`CANCELLED: ${show.cityName} @ ${show.venueName} — ${tier.label.toLowerCase()}. -${fmtMoney(lost)} sunk costs. Got some rest.`, type:"bad" });
-      s.tourActive.progress++;
-      notifMsg = `Cancelled ${show.cityName} — you couldn't go on. Rest helped a little.`;
-      notifType = "bad";
-      if (s.tourActive.progress >= s.tourActive.shows.length) {
-        s.tourActive = null;
-        s.log.unshift({ week:s.week, msg:"Tour ended early.", type:"neutral" });
+    // The route pace decides how many dates this week can hold. A long week
+    // still settles each show with the same resolver as a single-show week.
+    const pace = Math.max(1, Math.min(4, Math.round(s.tourActive.showsPerWeek ?? 1)));
+    const weekTotals = { net: 0, seats: 0, fans: 0 };
+    let playedThisWeek = 0;
+    let cancelledThisWeek = 0;
+    let lastShow: TourShowSettlement | null = null;
+    let lastCancelled: TourShowSettlement | null = null;
+
+    for (let date = 0; date < pace; date++) {
+      if (!s.tourActive || s.tourActive.progress >= s.tourActive.shows.length) break;
+      const show = s.tourActive.shows[s.tourActive.progress];
+      const result = resolveTourShow(s, show, setlistSatisfaction, accounting);
+      if (result.cancelled) {
+        cancelledThisWeek++;
+        lastCancelled = result;
+        // One cancelled date ends the week's run. The remaining dates stay on
+        // the calendar instead of the band trying to force a death spiral.
+        break;
       }
-    } else {
-    // ── Living scene: the room may have changed since the date was booked ──
-    const bookedVenue = show.venueName;
-    const bookedEconomy = getVenueEconomy(s, show.cityName, show.venueName);
-    let sceneCtx = getSceneShowContext(s, show.cityName, show.venueName);
-    if (bookedEconomy && !bookedEconomy.bookable) {
-      const fallback = getBestOpenVenue(s, show.cityName, show.venueTier);
-      if (fallback && fallback.name !== show.venueName) {
-        show.venueName = fallback.name;
-        show.venueTier = fallback.tier;
-        show.venueCap = fallback.cap;
-        show.venueCost = fallback.cost;
-        sceneCtx = getSceneShowContext(s, show.cityName, show.venueName);
-        s.log.unshift({ week:s.week, msg:`${bookedVenue} was dark, so the ${show.cityName} date moved to ${show.venueName}.`, type:"neutral" });
-      }
-    }
-    const liveVenueCap = Math.max(1, sceneCtx.capacity);
-    const liveVenueCostMod = sceneCtx.costMod;
-
-    const regionalDemand = getRegionalDemand(s, show.cityName);
-    const burnoutMult = burnoutShowMult(s.burnout ?? 0);
-
-    // ── Venue Reputation Bonus ──
-    const venueRep = getVenueReputation(show.venueName, s.venueReputations);
-    const venuePerk = getVenuePerkForVenue(show.venueName, venueRep.playCount);
-    let venueTicketMod = 1.0;
-    let venueRepMod = 0;
-    let venueFanMod = 1.0;
-    let venueCostMod = 1.0;
-    if (venuePerk) {
-      venueTicketMod = venuePerk.effect.ticketMod ?? 1.0;
-      venueRepMod = venuePerk.effect.repMod ?? 0;
-      venueFanMod = venuePerk.effect.fanMod ?? 1.0;
-      venueCostMod = venuePerk.effect.moneyMod ?? 1.0;
+      if (!result.played) break;
+      playedThisWeek++;
+      weekTotals.net += result.net;
+      weekTotals.seats += result.seats;
+      weekTotals.fans += result.fansGained;
+      lastShow = result;
+      if (finalizeTourIfComplete(s)) break;
     }
 
-    // ── Setlist Satisfaction Modifier ──
-    let setlistFillMod = 1.0;
-    let setlistFanBonus = 0;
-    let setlistRepBonus = 0;
-    if (setlistSatisfaction) {
-      setlistFillMod = 0.7 + (setlistSatisfaction.score / 100) * 0.6; // 0.7 to 1.3
-      const rewards = getSetlistRewards(setlistSatisfaction);
-      setlistFanBonus = rewards.fans;
-      setlistRepBonus = rewards.rep;
+    // A cancelled final date ends the run without a wrap, matching the old
+    // single-show behaviour (the tour simply runs out of booked nights).
+    if (s.tourActive && s.tourActive.progress >= s.tourActive.shows.length) {
+      s.tourActive = null;
+      s.log.unshift({ week:s.week, msg:"Tour ended early.", type:"neutral" });
     }
 
-    const fillResult = computeShowFill({
-      fans: s.fans,
-      fame: s.fame,
-      rep: s.rep,
-      genreMod: show.genreMod,
-      genre: s.genre,
-      decayIndex: s.tourActive.demandDecayIndex,
-      balanceProfile: s.balanceProfile,
-      regionalMultiplier: regionalDemand.multiplier,
-      liveCatalogMultiplier: getLiveCatalogMultiplier(s),
-      campaignMultiplier: s.campaignLiveBoostWeeks > 0 ? 1 + s.campaignLiveBoost : 1,
-      identityMultiplier: s.currentCareerIdentity === "road_warrior" ? 1.08 : 1,
-      capacity: liveVenueCap,
-      ticketMultiplier: s.tourActive.ticketMult,
-      burnoutMultiplier: burnoutMult,
-      setlistMultiplier: setlistFillMod,
-      sceneMultiplier: sceneCtx.multiplier,
-    });
-    const fill = fillResult.fill;
-    const seats = fillResult.seats;
-    const fillPct = Math.floor(fill * 100);
-    // The signature song is the encore. Hearing it sung back is worth a little
-    // extra loyalty, but never enough to replace the setlist itself.
-    const encore = recordLivePerformance(s);
-    const encoreFanBonus = encore ? Math.floor(seats * 0.006) : 0;
-    const encoreRepBonus = encore ? (fill >= 0.7 ? 0.5 : 0.25) : 0;
-    const ticket = computeShowTicket({
-      venueTier: show.venueTier,
-      fame: s.fame,
-      rep: s.rep,
-      ticketMultiplier: s.tourActive.ticketMult,
-      venueTicketMod: venueTicketMod * sceneCtx.ticketMod,
-      balanceProfile: s.balanceProfile,
-    });
-    // Door gross
-    const doorGross = seats * ticket;
-    // Merch per head: superfans spend 3-6x more than casuals
-    const sfRatio = s.fans > 0 ? (s.superfans ?? 0) / s.fans : 0;
-    const merchPerHead = Math.floor((3.50 + s.fame*0.08) * (1 + sfRatio*4) * ((show.genreMod[s.genre]??1)>1.2?1.15:1.0));
-    const merchGross = seats * merchPerHead;
-    // Venue guarantee (small rooms pay YOU, big rooms you pay or split door)
-    const venueGuarantee = show.venueTier <= 2 ? Math.floor(roll(120, 350))
-                         : show.venueTier === 3 ? Math.floor(roll(200, 600))
-                         : -Math.floor(show.venueTier * 180 * venueCostMod * liveVenueCostMod);
-    const totalGross = doorGross + merchGross + venueGuarantee;
-    // Expenses: travel, lodging, food, vehicle, crew
-    const people = 1 + 2; // artist + 2 crew minimum
-    const lodgingPerPerson = show.venueTier <= 2 ? 55 : show.venueTier <= 4 ? 85 : 120;
-    const lodging = lodgingPerPerson * people;
-    const food = 28 * people;
-    const travel = show.travelCost; // gas, tolls, van wear for this leg
-    const vehicleFixed = 26; // van payment/insurance/maintenance per day
-    const crewDayRate = [120, 180, 280, 450, 750, 1500, 3500][Math.min(show.venueTier-1, 6)] || 120;
-    const crew = crewDayRate * 2;
-    const totalExpenses = travel + lodging + food + vehicleFixed + crew;
-    const mgrPct = s.currentManager?.showRevPct ?? (s.hasManager ? 0.15 : 0);
-    const revMult=showRevBonus(s.archetype,mgrPct);
-    const preCutNet = (totalGross - totalExpenses) * revMult;
-    const tourCutPct = s.currentLabel?.tourGrossCut ?? (s.labelSigned ? 0.10 : 0);
-    const labelCut = tourCutPct > 0 ? Math.floor(preCutNet * tourCutPct) : 0;
-    const net = Math.floor(preCutNet - labelCut);
-    s.money+=net; s.totalEarned+=Math.max(0,net);
-    if (labelCut > 0) collectLabelShare(s, labelCut, accounting);
-    const fG=Math.floor(seats*0.3*((show.genreMod[s.genre]??1)>1.2?1.2:1) * venueFanMod) + setlistFanBonus + encoreFanBonus;
-    s.fans+=fG;
-    // The local scene remembers who played, how full the room was, and whether
-    // the night was worth talking about.
-    const sceneShow = recordSceneShow(s, show.cityName, show.venueName, fillPct);
-    // Live shows convert casuals → superfans (in-person bond). ~8% of attending
-    // seats become superfans, scaled by fill (a packed room makes more loyalists).
-    const casualsAvail = Math.max(0, s.fans - (s.superfans ?? 0));
-    const sfG = Math.min(casualsAvail, Math.floor(seats * 0.08 * Math.max(0.4, fill)));
-    s.superfans = (s.superfans ?? 0) + sfG;
-    s.totalShows++; s.tourFatigue=Math.min(100,s.tourFatigue+(s.currentCareerIdentity === "independent_spirit" ? 8 : 10));
-    addIdentityScore(s, "road_warrior", fill >= 0.7 ? 2 : 1);
-    s.tourActive.demandDecayIndex++;
-    const repG=fill>=0.7?(archHas(s.archetype,"showRepBonus")?archVal(s.archetype)*3:3):fill>=0.4?1:-2;
-    s.rep=clamp(s.rep+repG+venueRepMod+setlistRepBonus+encoreRepBonus+sceneCtx.repBonus,0,100);
-
-    // ── Update Venue Reputation ──
-    if (!s.venueReputations) s.venueReputations = {};
-    const existingRep = s.venueReputations[show.venueName] ?? { venueName: show.venueName, playCount: 0, lastPlayedWeek: 0, perkUnlocked: null, perkTier: 0 };
-    existingRep.playCount++;
-    existingRep.lastPlayedWeek = s.week;
-    const newPerk = getVenuePerkForVenue(show.venueName, existingRep.playCount);
-    if (newPerk && newPerk.id !== existingRep.perkUnlocked) {
-      existingRep.perkUnlocked = newPerk.id;
-      existingRep.perkTier = newPerk.tier;
-      s.log.unshift({ week: s.week, msg: `🏆 Perk unlocked at ${show.venueName}: ${newPerk.label}! ${newPerk.bonus}`, type: "great" });
-    }
-    s.venueReputations[show.venueName] = existingRep;
-
-    // ── Tour Morale ──
-    s.tourMorale = Math.min(100, Math.max(0, s.tourMorale + (fill >= 0.7 ? 3 : fill >= 0.4 ? 1 : -2)));
-
-    if (!s.regional[show.region]) s.regional[show.region]=0;
-    s.regional[show.region]++;
-    s.cityLastPlayed = { ...s.cityLastPlayed, [show.cityName]: s.week };
-    s.log.unshift({ week:s.week, msg:`${show.cityName}: regional demand ${Math.round((regionalDemand.multiplier - 1) * 100)}%; live repertoire ${Math.round((getLiveCatalogMultiplier(s) - 1) * 100)}%. Regional following grew.`, type:"neutral" });
-    if (!s.tourHistory) s.tourHistory=[];
-    const gross = doorGross;
-    s.tourHistory.unshift({
-      week:s.week, cityName:show.cityName, venueName:show.venueName,
-      venueCap: liveVenueCap, seats, attendancePct: fillPct,
-      ticket, gross, crew, travelCost:show.travelCost, labelCut, net,
-    });
-    if (s.tourHistory.length>50) s.tourHistory.length=50;
-    const sfNote = sfG > 0 ? ` · +${fmt(sfG)} superfans` : "";
-    const setlistNote = setlistSatisfaction ? ` · Setlist: ${setlistSatisfaction.label}` : "";
-    const forecastNote = bookedVenue === show.venueName && show.forecastFill !== undefined
-      ? ` · Forecast ${show.forecastFill}% · Actual ${fillPct}%`
-      : "";
-    const sceneNote = ` · Local scene: ${sceneShow.standingTier.label} (${Math.round(sceneShow.standing)}/100)`;
-    const encoreNote = encore
-      ? fill >= 0.7
-        ? ` · The room sang every word of "${encore.title}."`
-        : ` · A few voices knew "${encore.title}."`
-      : "";
-    s.log.unshift({week:s.week,msg:`Show: ${show.cityName} @ ${show.venueName} — ${fillPct}% full, ${fmtMoney(net)} net${sfNote}${setlistNote}${forecastNote}${sceneNote}${encoreNote}`,type:net>0?"good":"bad"});
-    s.tourActive.progress++;
-    notifMsg=`${show.cityName}: ${seats} fans · ${fmtMoney(net)} net${setlistNote}`;
-    notifType=net>0?"great":"bad";
-    if (s.tourActive.progress>=s.tourActive.shows.length) {
-      // Build tour wrap presentation before clearing tourActive
-      const tourShows = s.tourActive.shows;
-      const completedCount = s.tourActive.progress;
-      const recentHistory = (s.tourHistory ?? []).slice(0, completedCount);
-      const totalGross = recentHistory.reduce((a, h) => a + h.gross, 0);
-      const totalExp   = recentHistory.reduce((a, h) => a + (h.crew ?? 0) + h.travelCost + h.labelCut, 0);
-      const totalNet   = recentHistory.reduce((a, h) => a + h.net, 0);
-      const avgFill    = recentHistory.length > 0 ? recentHistory.reduce((a, h) => a + h.attendancePct, 0) / recentHistory.length : 0;
-      const bestH  = recentHistory.length > 0 ? recentHistory.reduce((a, b) => b.net > a.net ? b : a) : null;
-      const worstH = recentHistory.length > 1 ? recentHistory.reduce((a, b) => b.attendancePct < a.attendancePct ? b : a) : null;
-      const cityList = tourShows.map(sh => sh.cityName);
-      const tourName = cityList.length > 3
-        ? `${cityList[0]} → ${cityList[Math.floor(cityList.length / 2)]} → ${cityList[cityList.length - 1]}`
-        : cityList.join(" → ");
-      const wrap: TourWrapPresentation = {
-        tourName,
-        cities: cityList,
-        completedShows: recentHistory.length,
-        cancelledShows: Math.max(0, completedCount - recentHistory.length),
-        grossRevenue: totalGross,
-        totalExpenses: totalExp,
-        netProfit: totalNet,
-        avgFill: Math.round(avgFill),
-        bestShow: bestH ? { city: bestH.cityName, venue: bestH.venueName, attendancePct: bestH.attendancePct, net: bestH.net } : null,
-        worstShow: worstH ? { city: worstH.cityName, venue: worstH.venueName, attendancePct: worstH.attendancePct, net: worstH.net } : null,
-        week: s.week,
+    // One night-in-the-city choice per week, after the last show of the run.
+    if (playedThisWeek > 0 && s.tourActive && lastShow) {
+      s.pendingTourAftercare = {
+        cityName: lastShow.cityName,
+        venueName: lastShow.venueName,
+        seats: lastShow.seats,
+        attendancePct: lastShow.fillPct,
+        showsPlayed: playedThisWeek,
       };
-      s.tourWrapPresentation = wrap;
-      s.tourActive=null;
-      s.log.unshift({week:s.week,msg:"Tour complete!",type:"great"});
-    } else {
-      s.pendingTourAftercare = { cityName: show.cityName, venueName: show.venueName, seats, attendancePct: Math.floor(fill * 100) };
       notifMsg = null;
+    } else if (playedThisWeek === 0 && lastCancelled) {
+      notifMsg = `Cancelled ${lastCancelled.cityName} — you couldn't go on. Rest helped a little.`;
+      notifType = "bad";
     }
-    // Each show on the road burns you down a notch.
-    s.burnout = Math.min(100, (s.burnout ?? 0) + 4);
-    } // end else (cancellation branch closed)
+
+    if (playedThisWeek > 0 && !s.pendingTourAftercare) {
+      const cancelNote = cancelledThisWeek > 0 ? ` · ${cancelledThisWeek} date cancelled` : "";
+      if (playedThisWeek === 1 && lastShow) {
+        notifMsg = `${lastShow.cityName}: ${lastShow.seats} fans · ${fmtMoney(lastShow.net)} net${lastShow.setlistLabel ? ` · Setlist: ${lastShow.setlistLabel}` : ""}${cancelNote}`;
+      } else {
+        notifMsg = `${playedThisWeek} shows · ${weekTotals.seats} seats · ${fmtMoney(weekTotals.net)} net · +${fmt(weekTotals.fans)} fans${cancelNote}`;
+      }
+      notifType = weekTotals.net > 0 ? "great" : "bad";
+    }
   }
 
   // ── Opening Act Progress ──
@@ -2734,6 +2826,15 @@ export function useGameState() {
 
   const doSetTicketMult = useCallback((mult:number)=>upd(s=>{if(Number.isFinite(mult)) s.tourTicketMult=clamp(mult,0.5,2.5);return s;}),[upd]);
 
+  /** Tour pace: 1–4 dates per week. Saved as a career preference and applied to a live route. */
+  const doSetTourPace = useCallback((showsPerWeek:number)=>upd(s=>{
+    if (!Number.isFinite(showsPerWeek)) return s;
+    const pace = Math.max(1, Math.min(4, Math.round(showsPerWeek)));
+    s.tourPace = pace;
+    if (s.tourActive) s.tourActive.showsPerWeek = pace;
+    return s;
+  }),[upd]);
+
   const doStartTour = useCallback(()=>upd(s=>{
     if(s.tourActive){s.pendingEvent={msg:"A tour is already underway.",type:"bad"};return s;}
     if(!s.tourQueue.length) return s;
@@ -2750,7 +2851,7 @@ export function useGameState() {
     },0);
     if(s.money<upfront){s.pendingEvent={msg:`Need ${fmtMoney(upfront)} upfront.`,type:"bad"};return s;}
     s.money-=upfront;
-    s.tourActive={shows:s.tourQueue.map(stop => ({ ...stop })),progress:0,ticketMult:s.tourTicketMult,demandDecayIndex:0};
+    s.tourActive={shows:s.tourQueue.map(stop => ({ ...stop })),progress:0,ticketMult:s.tourTicketMult,demandDecayIndex:0,showsPerWeek:s.tourPace};
     // Stamp the number the player was shown. This is what the post-show log
     // compares against, so the receipt is honest even if the world drifts.
     const launchForecast = forecastRoute(s);
@@ -3365,7 +3466,7 @@ export function useGameState() {
     goToMenu, goToSetup, beginNewCareer, loadGame, clearSave, startNewGame,
     doStartProject, doUpdateProject, doAddTrack, doRemoveTrack, doConfigureTrackStage, doChooseTrackOrigin,
     doFinishProject, doReleaseProject, doSubmitLabelRelease, doReviseLabelSubmission, doDeleteUnreleased, doReissueRelease, doScrubProject,
-    doGrind, doSceneAction, doClaimScenePerk, doStreetCircuit, doSetStreetLodging, doToggleTourCity, doSetVenueTier, doSetTicketMult, doStartTour,
+    doGrind, doSceneAction, doClaimScenePerk, doStreetCircuit, doSetStreetLodging, doToggleTourCity, doSetVenueTier, doSetTicketMult, doSetTourPace, doStartTour,
     doPromotionAction, doFocusPromotion,
     doTakeLoan, doPayOffLoan, doSignBrandDeal, doSignLabel, doSwitchGenre,
     doAcceptLabelOffer, doCounterLabelOffer, doDismissLabelOffers, doAcceptManagerOffer, doDismissManagerOffers,

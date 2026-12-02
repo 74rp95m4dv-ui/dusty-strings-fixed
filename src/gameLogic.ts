@@ -4423,7 +4423,26 @@ export interface ActiveTour {
   progress: number;
   ticketMult: number;
   demandDecayIndex: number;
+  /**
+   * Stops the road crew will play each week. Optional so tours started before
+   * the pacing system (and hand-built test tours) keep the old one-a-week run.
+   */
+  showsPerWeek?: number;
 }
+
+/** Tour pacing options. The player picks one per career; tours can change mid-run. */
+export interface TourPace {
+  showsPerWeek: number;
+  label: string;
+  blurb: string;
+}
+
+export const TOUR_PACES: TourPace[] = [
+  { showsPerWeek: 1, label: "Steady",  blurb: "One night a week. The old rhythm — plenty of time to recover." },
+  { showsPerWeek: 2, label: "Brisk",   blurb: "Two nights a week with travel days between. Sustainable." },
+  { showsPerWeek: 3, label: "Working", blurb: "Three nights a week. How most club and theater runs are booked." },
+  { showsPerWeek: 4, label: "Grueling", blurb: "Four nights a week. Real money, real burnout — watch the band." },
+];
 
 // ── #3 THE LIVING SCENE ─────────────────────────────────────
 // The local world each city keeps: its acts, its rooms, and its mood. Every
@@ -4530,6 +4549,8 @@ export interface TourAftercare {
   venueName: string;
   seats: number;
   attendancePct: number;
+  /** Shows played this week; omitted on legacy saves and single-show weeks. */
+  showsPlayed?: number;
 }
 
 export interface ShowResult {
@@ -5054,6 +5075,8 @@ export interface GameState {
   tourActive: ActiveTour | null;
   tourVenue: number;
   tourTicketMult: number;
+  /** Shows per week the player wants to book. New tours inherit this. */
+  tourPace: number;
   tourFatigue: number;
   totalShows: number;
   tourHistory: ShowResult[];
@@ -5374,6 +5397,7 @@ export const INITIAL_STATE: GameState = {
   tourActive: null,
   tourVenue: 1,
   tourTicketMult: 1.0,
+  tourPace: 3,
   tourFatigue: 0,
   totalShows: 0,
   tourHistory: [],

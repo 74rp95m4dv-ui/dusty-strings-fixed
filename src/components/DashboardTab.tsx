@@ -233,7 +233,7 @@ export default function DashboardTab(props: DashboardProps) {
                   <div className="ds-manifest__meta">
                     Show {s.tourActive.progress + 1} of {s.tourActive.shows.length} · next: {s.tourActive.shows[s.tourActive.progress]?.cityName ?? "wrapping up"}
                   </div>
-                  {s.pendingTourAftercare && <div className="ds-manifest__note">Choose your after-show move before the next stop.</div>}
+                  {s.pendingTourAftercare && <div className="ds-manifest__note">Choose your after-show move before the next week.</div>}
                   <div className="ds-manifest__progress">
                     <i style={{ width: `${(s.tourActive.progress / Math.max(1, s.tourActive.shows.length)) * 100}%` }} />
                   </div>

@@ -91,11 +91,14 @@ import {
 import { computeShowFill, computeShowTicket } from "./gameSystems/liveDemand";
 import { forecastRoute } from "./gameSystems/venueForecast";
 import {
+  claimScenePerk,
   getBestOpenVenue,
   getSceneShowContext,
   getVenueEconomy,
+  performSceneAction,
   recordSceneShow,
   tickLivingScene,
+  type SceneActionId,
 } from "./gameSystems/livingScene";
 
 function archHas(arch: string, bonus: string) { return ARCHETYPES[arch]?.bonus === bonus; }
@@ -2662,6 +2665,39 @@ export function useGameState() {
     return s;
   }),[upd]);
 
+  // ── #3 Scene actions & perks ────────────────────────────────
+  const doSceneAction = useCallback((action:SceneActionId, cityName:string, targetId:string)=>upd(s=>{
+    const result = performSceneAction(s, action, cityName, targetId);
+    if (!result.ok) {
+      s.pendingEvent = { msg: result.reason ?? "That scene action isn't available.", type: "bad" };
+      return s;
+    }
+    const gains: string[] = [];
+    if (result.relationshipDelta) gains.push(`+${result.relationshipDelta} relationship`);
+    if (result.standingDelta) gains.push(`+${result.standingDelta} standing`);
+    if (result.repDelta) gains.push(`+${result.repDelta} rep`);
+    if (result.fansDelta) gains.push(`+${fmt(result.fansDelta)} fans`);
+    if (result.healthDelta) gains.push(`+${result.healthDelta} room health`);
+    if (result.hypeDelta) gains.push(`+${result.hypeDelta} hype`);
+    s.log.unshift({ week:s.week, msg:`${result.headline ?? "Worked the local scene"}${gains.length ? ` — ${gains.join(", ")}` : ""}.`, type:"good" });
+    s.pendingEvent = { msg: result.headline ?? "Worked the local scene.", type:"gold" };
+    return s;
+  }),[upd]);
+
+  const doClaimScenePerk = useCallback((cityName:string, perkId:string)=>upd(s=>{
+    const result = claimScenePerk(s, cityName, perkId);
+    if (!result.ok || !result.perk) {
+      s.pendingEvent = { msg: result.reason ?? "That perk isn't available.", type:"bad" };
+      return s;
+    }
+    const gains: string[] = [];
+    if (result.money) gains.push(`+${fmtMoney(result.money)}`);
+    if (result.fans) gains.push(`+${fmt(result.fans)} fans`);
+    s.log.unshift({ week:s.week, msg:`Scene perk claimed: ${result.perk.label} in ${cityName.split(",")[0]}${gains.length ? ` — ${gains.join(", ")}` : ""}.`, type:"great" });
+    s.pendingEvent = { msg: `${result.perk.label}: ${result.perk.description}`, type:"gold" };
+    return s;
+  }),[upd]);
+
   // Tour
   const doToggleTourCity = useCallback((cityName:string)=>upd(s=>{
     if (s.tourActive) { s.pendingEvent={msg:"Finish or abort the current tour before changing the route.",type:"bad"}; return s; }
@@ -3329,7 +3365,7 @@ export function useGameState() {
     goToMenu, goToSetup, beginNewCareer, loadGame, clearSave, startNewGame,
     doStartProject, doUpdateProject, doAddTrack, doRemoveTrack, doConfigureTrackStage, doChooseTrackOrigin,
     doFinishProject, doReleaseProject, doSubmitLabelRelease, doReviseLabelSubmission, doDeleteUnreleased, doReissueRelease, doScrubProject,
-    doGrind, doStreetCircuit, doSetStreetLodging, doToggleTourCity, doSetVenueTier, doSetTicketMult, doStartTour,
+    doGrind, doSceneAction, doClaimScenePerk, doStreetCircuit, doSetStreetLodging, doToggleTourCity, doSetVenueTier, doSetTicketMult, doStartTour,
     doPromotionAction, doFocusPromotion,
     doTakeLoan, doPayOffLoan, doSignBrandDeal, doSignLabel, doSwitchGenre,
     doAcceptLabelOffer, doCounterLabelOffer, doDismissLabelOffers, doAcceptManagerOffer, doDismissManagerOffers,

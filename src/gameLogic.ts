@@ -4449,6 +4449,10 @@ export interface SceneAct {
   releaseCount: number;
   /** Their standing weekly gig, e.g. "Tuesdays at The 5 Spot". */
   residency: string;
+  /** Week the player last worked with this act. */
+  lastActionWeek?: number;
+  /** Lifetime collaborations with the player. */
+  collabCount?: number;
 }
 
 export interface SceneVenueState {
@@ -4490,6 +4494,23 @@ export interface SceneCity {
   lastVisitWeek: number;
   lastStandingWeek: number;
   mood: SceneMood | null;
+  /** Week the player last worked the scene here; one action per city per week. */
+  lastActionWeek?: number;
+  /** Standing-perk tiers this city has ever reached. */
+  unlockedPerks?: string[];
+  /** Standing perks the player has claimed in this city. */
+  claimedPerks?: string[];
+}
+
+export interface SceneCredit {
+  id: string;
+  week: number;
+  cityName: string;
+  actId: string;
+  actName: string;
+  title: string;
+  quality: number;
+  kind: "co_write";
 }
 
 export interface LivingScene {
@@ -4497,6 +4518,8 @@ export interface LivingScene {
   cities: Record<string, SceneCity>;
   /** One capped feed for the whole world; each event names its city. */
   events: SceneEvent[];
+  /** The player's co-write credits, newest first. */
+  credits?: SceneCredit[];
   lastTickWeek: number;
   version: number;
 }

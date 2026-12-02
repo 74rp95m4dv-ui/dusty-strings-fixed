@@ -10,11 +10,11 @@ import type { GameController } from "../useGameState";
 import ScenePanel from "./scene/ScenePanel";
 
 type CareerSubtab = "overview" | "scene" | "ledger" | "press" | "legacy";
-type CareerTabProps = Pick<GameController, "state" | "openArchivedNewspaper">;
+type CareerTabProps = Pick<GameController, "state" | "openArchivedNewspaper" | "doSceneAction" | "doClaimScenePerk">;
 
 const CAREER_SUBTABS: ReadonlyArray<CareerSubtab> = ["overview", "scene", "ledger", "press", "legacy"];
 
-export default function CareerTab({ state, openArchivedNewspaper }: CareerTabProps) {
+export default function CareerTab({ state, openArchivedNewspaper, doSceneAction, doClaimScenePerk }: CareerTabProps) {
   const [sub, setSub] = useState<CareerSubtab>("overview");
   const tier = CAREER_TIERS[getCareerTierIdx(state.fame)];
   const nextTier = CAREER_TIERS[tier.idx + 1];
@@ -171,7 +171,7 @@ export default function CareerTab({ state, openArchivedNewspaper }: CareerTabPro
             <p className="tip-text" style={{ marginTop: 8 }}>Superfans spend more on merch and raise premium streaming. Live shows convert casuals into superfans.</p>
           </section>
 
-          <ScenePanel state={state} />
+          <ScenePanel state={state} doSceneAction={doSceneAction} doClaimScenePerk={doClaimScenePerk} />
         </div>
       )}
 

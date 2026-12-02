@@ -3,11 +3,13 @@ import {
   OPENING_ACT_HEADLINERS,
   RIVALS,
   clamp,
+  fmtMoney,
   type Genre,
   type GameState,
   type LivingScene,
   type SceneAct,
   type SceneCity,
+  type SceneCredit,
   type SceneEvent,
   type SceneMood,
   type SceneVenueState,
@@ -29,8 +31,13 @@ export const ACTS_PER_CITY = 3;
 export const MAX_SCENE_EVENTS = 40;
 export const MAX_EVENTS_PER_WEEK = 5;
 export const TIER1_HEALTH_FLOOR = 5;
+export const MAX_SCENE_CREDITS = 20;
 const VISITED_CITY_EVENT_BONUS = 12;
 const HOMETOWN_EVENT_BONUS = 30;
+const SIT_IN_ENERGY = 12;
+const CO_WRITE_ENERGY = 18;
+const LEND_HAND_ENERGY = 15;
+const LEND_HAND_COST_PER_TIER = 50;
 
 const WEEKDAYS = ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sunday afternoons"];
 
@@ -177,6 +184,159 @@ export function getSceneStandingTier(standing: number): SceneStandingTier {
   return STANDING_TIERS[0];
 }
 
+// ── Relationship tiers ───────────────────────────────────────
+export type SceneRelationshipTier = "hostile" | "wary" | "acquaintance" | "friend" | "close";
+
+export interface SceneRelationshipInfo {
+  tier: SceneRelationshipTier;
+  label: string;
+  min: number;
+  canSitIn: boolean;
+  canCoWrite: boolean;
+}
+
+const RELATIONSHIP_TIERS: SceneRelationshipInfo[] = [
+  { tier: "hostile", label: "Hostile", min: -100, canSitIn: false, canCoWrite: false },
+  { tier: "wary", label: "Wary", min: -25, canSitIn: true, canCoWrite: false },
+  { tier: "acquaintance", label: "Acquaintance", min: 15, canSitIn: true, canCoWrite: false },
+  { tier: "friend", label: "Friend", min: 40, canSitIn: true, canCoWrite: true },
+  { tier: "close", label: "Close", min: 70, canSitIn: true, canCoWrite: true },
+];
+
+export function getActRelationship(relationship: number): SceneRelationshipInfo {
+  const value = clamp(relationship, -100, 100);
+  for (let index = RELATIONSHIP_TIERS.length - 1; index >= 0; index--) {
+    if (value >= RELATIONSHIP_TIERS[index].min) return RELATIONSHIP_TIERS[index];
+  }
+  return RELATIONSHIP_TIERS[0];
+}
+
+// ── Standing perks ───────────────────────────────────────────
+export type ScenePerkId = "local_knowledge" | "scene_grant" | "regulars_due" | "key_to_city";
+
+export interface ScenePerkDefinition {
+  id: ScenePerkId;
+  minStanding: number;
+  label: string;
+  description: string;
+  permanent: boolean;
+  energyCostMod?: number;
+  repBonus?: number;
+  ticketMod?: number;
+  stopsFade?: boolean;
+  grantMoney?: number;
+  grantFans?: number;
+}
+
+export const SCENE_PERKS: ScenePerkDefinition[] = [
+  { id: "local_knowledge", minStanding: 25, label: "Local Knowledge", description: "Scene actions in this city cost 20% less energy.", permanent: true, energyCostMod: 0.8 },
+  { id: "scene_grant", minStanding: 50, label: "Scene Grant", description: "A one-time $400 and 200 fans from the local scene.", permanent: false, grantMoney: 400, grantFans: 200 },
+  { id: "regulars_due", minStanding: 75, label: "Regular's Due", description: "+1 reputation per show in this city.", permanent: true, repBonus: 1 },
+  { id: "key_to_city", minStanding: 100, label: "Key to the City", description: "+10% ticket price here, and your standing no longer fades.", permanent: true, ticketMod: 1.1, stopsFade: true },
+];
+
+const SCENE_PERK_IDS = new Set<string>(SCENE_PERKS.map(perk => perk.id));
+
+export type ScenePerkState = "locked" | "claimable" | "claimed";
+
+export interface ScenePerkStatus {
+  perk: ScenePerkDefinition;
+  state: ScenePerkState;
+}
+
+function normalizePerkIds(raw: unknown): ScenePerkId[] {
+  if (!Array.isArray(raw)) return [];
+  return Array.from(new Set(raw.filter((id): id is ScenePerkId => typeof id === "string" && SCENE_PERK_IDS.has(id))));
+}
+
+/** Adds any tier the city has reached to its permanent unlock list. */
+export function unlockScenePerks(cityScene: SceneCity): void {
+  const unlocked = new Set(normalizePerkIds(cityScene.unlockedPerks));
+  for (const perk of SCENE_PERKS) {
+    if (cityScene.standing >= perk.minStanding) unlocked.add(perk.id);
+  }
+  for (const id of normalizePerkIds(cityScene.claimedPerks)) unlocked.add(id);
+  cityScene.unlockedPerks = Array.from(unlocked);
+  cityScene.claimedPerks = normalizePerkIds(cityScene.claimedPerks);
+}
+
+export function getScenePerkStatuses(cityScene: SceneCity | null | undefined): ScenePerkStatus[] {
+  const unlocked = new Set(normalizePerkIds(cityScene?.unlockedPerks));
+  const claimed = new Set(normalizePerkIds(cityScene?.claimedPerks));
+  return SCENE_PERKS.map(perk => ({
+    perk,
+    state: claimed.has(perk.id) ? "claimed" : unlocked.has(perk.id) ? "claimable" : "locked",
+  }));
+}
+
+export interface ScenePerkMods {
+  claimed: ScenePerkId[];
+  energyCostMod: number;
+  repBonus: number;
+  ticketMod: number;
+  standingFades: boolean;
+}
+
+export function getScenePerkMods(cityScene: SceneCity | null | undefined): ScenePerkMods {
+  const claimed = normalizePerkIds(cityScene?.claimedPerks);
+  const set = new Set(claimed);
+  const active = SCENE_PERKS.filter(perk => set.has(perk.id));
+  return {
+    claimed,
+    energyCostMod: active.reduce((mod, perk) => mod * (perk.energyCostMod ?? 1), 1),
+    repBonus: active.reduce((sum, perk) => sum + (perk.repBonus ?? 0), 0),
+    ticketMod: active.reduce((mod, perk) => mod * (perk.ticketMod ?? 1), 1),
+    standingFades: !active.some(perk => perk.stopsFade),
+  };
+}
+
+export interface ClaimScenePerkResult {
+  ok: boolean;
+  reason?: string;
+  perk?: ScenePerkDefinition;
+  money?: number;
+  fans?: number;
+}
+
+/** Claims a tier perk once per city. Mutates scene state and pushes a scene event. */
+export function claimScenePerk(state: GameState, cityName: string, perkId: string): ClaimScenePerkResult {
+  ensureLivingScene(state);
+  const scene = state.scene!;
+  const cityScene = scene.cities[cityName];
+  const perk = SCENE_PERKS.find(item => item.id === perkId);
+  if (!cityScene || !perk) return { ok: false, reason: "That perk isn't available here." };
+  unlockScenePerks(cityScene);
+  const unlocked = new Set(normalizePerkIds(cityScene.unlockedPerks));
+  const claimed = new Set(normalizePerkIds(cityScene.claimedPerks));
+  if (claimed.has(perk.id)) return { ok: false, reason: "You already claimed that perk." };
+  if (!unlocked.has(perk.id)) {
+    return { ok: false, reason: `Reach ${perk.minStanding} standing in ${shortCity(cityName)} first.` };
+  }
+  claimed.add(perk.id);
+  cityScene.claimedPerks = Array.from(claimed);
+  const week = state.week ?? 1;
+  let money = 0;
+  let fans = 0;
+  if (perk.grantMoney) {
+    money = perk.grantMoney;
+    state.money += money;
+    state.totalEarned += money;
+  }
+  if (perk.grantFans) {
+    fans = perk.grantFans;
+    state.fans += fans;
+  }
+  pushEvent(scene, {
+    week,
+    cityName,
+    kind: "player",
+    headline: `You claim ${perk.label} in ${shortCity(cityName)}`,
+    body: perk.description,
+    tone: "good",
+  });
+  return { ok: true, perk, money, fans };
+}
+
 function seedAct(state: GameState, cityName: string, used: Set<string>, citySeed: number, index: number): SceneAct {
   const city = shortCity(cityName);
   const genreRoll = pickIndex(citySeed, 101 + index * 17, 100);
@@ -252,6 +412,9 @@ function seedCity(state: GameState, cityName: string, used: Set<string>): SceneC
     lastVisitWeek: 0,
     lastStandingWeek: 0,
     mood: null,
+    lastActionWeek: 0,
+    unlockedPerks: [],
+    claimedPerks: [],
   };
 }
 
@@ -264,6 +427,7 @@ export function seedLivingScene(state: GameState): LivingScene {
     hometown: state.city || CITIES[0].name,
     cities,
     events: [],
+    credits: [],
     lastTickWeek: state.week ?? 1,
     version: SCENE_VERSION,
   };
@@ -299,6 +463,8 @@ function normalizeAct(raw: SceneAct, cityName: string, index: number, state: Gam
     weeksSinceRelease: Math.floor(bounded(raw?.weeksSinceRelease, 0, 10_000, fallback.weeksSinceRelease)),
     releaseCount: Math.floor(bounded(raw?.releaseCount, 0, 10_000, 0)),
     residency: typeof raw?.residency === "string" ? raw.residency : fallback.residency,
+    lastActionWeek: Math.max(0, Math.floor(bounded(raw?.lastActionWeek, 0, 1_000_000, 0))),
+    collabCount: Math.floor(bounded(raw?.collabCount, 0, 10_000, 0)),
   };
 }
 
@@ -311,6 +477,36 @@ function normalizeVenue(raw: SceneVenueState, cityName: string, tier: number, ve
     closedUntilWeek: Math.max(0, Math.floor(bounded(raw?.closedUntilWeek, 0, 1_000_000, 0))),
     lastEventWeek: Math.max(0, Math.floor(bounded(raw?.lastEventWeek, 0, 1_000_000, 0))),
   };
+}
+
+function normalizeCredits(raw: unknown, fallbackCity: string): SceneCredit[] {
+  if (!Array.isArray(raw)) return [];
+  const credits: SceneCredit[] = [];
+  for (const [index, value] of raw.slice(0, MAX_SCENE_CREDITS).entries()) {
+    if (!value || typeof value !== "object") continue;
+    const credit = value as Partial<SceneCredit>;
+    if (typeof credit.title !== "string" || typeof credit.week !== "number") continue;
+    credits.push({
+      id: typeof credit.id === "string" && credit.id ? credit.id : `credit-${credit.week}-${index}`,
+      week: Math.max(0, Math.floor(credit.week)),
+      cityName: typeof credit.cityName === "string" ? credit.cityName : fallbackCity,
+      actId: typeof credit.actId === "string" ? credit.actId : "",
+      actName: typeof credit.actName === "string" ? credit.actName : "a local act",
+      title: credit.title,
+      quality: clamp(typeof credit.quality === "number" && Number.isFinite(credit.quality) ? credit.quality : 50, 0, 100),
+      kind: "co_write",
+    });
+  }
+  return credits;
+}
+
+function normalizeCityActionState(cityScene: SceneCity): void {
+  cityScene.lastActionWeek = Math.max(0, Math.floor(bounded(cityScene.lastActionWeek, 0, 1_000_000, 0)));
+  for (const act of cityScene.acts) {
+    act.lastActionWeek = Math.max(0, Math.floor(bounded(act.lastActionWeek, 0, 1_000_000, 0)));
+    act.collabCount = Math.floor(bounded(act.collabCount, 0, 10_000, 0));
+  }
+  unlockScenePerks(cityScene);
 }
 
 /**
@@ -341,6 +537,7 @@ export function ensureLivingScene(state: GameState): void {
       venueName: typeof event.venueName === "string" ? event.venueName : undefined,
       tone: event.tone === "good" || event.tone === "bad" ? event.tone : "neutral",
     }));
+  scene.credits = normalizeCredits(scene.credits, scene.hometown);
 
   const used = reservedNames();
   // Fast path: a scene seeded by this version needs only the event cap checked.
@@ -356,6 +553,10 @@ export function ensureLivingScene(state: GameState): void {
   if (complete) {
     if (!Array.isArray(scene.events)) scene.events = [];
     if (scene.events.length > MAX_SCENE_EVENTS) scene.events.length = MAX_SCENE_EVENTS;
+    for (const city of CITIES) {
+      const cityScene = scene.cities[city.name];
+      if (cityScene) normalizeCityActionState(cityScene);
+    }
     return;
   }
   for (const city of CITIES) {
@@ -382,6 +583,7 @@ export function ensureLivingScene(state: GameState): void {
     raw.lastVisitWeek = Math.max(0, Math.floor(bounded(raw.lastVisitWeek, 0, 1_000_000, 0)));
     raw.lastStandingWeek = Math.max(0, Math.floor(bounded(raw.lastStandingWeek, 0, 1_000_000, 0)));
     raw.mood = normalizeMood(raw.mood);
+    normalizeCityActionState(raw);
   }
   scene.cities = Object.fromEntries(CITIES.map(city => [city.name, scene.cities[city.name]]));
   scene.version = SCENE_VERSION;
@@ -536,8 +738,9 @@ export function tickLivingScene(state: GameState): void {
       }
     }
 
-    // ── Standing: cools off after two quiet weeks ──
-    if (cityScene.standing > 0 && cityScene.lastStandingWeek > 0 && week - cityScene.lastStandingWeek > 2) {
+    // ── Standing: cools off after two quiet weeks, unless the city gave you its key ──
+    const perkMods = getScenePerkMods(cityScene);
+    if (perkMods.standingFades && cityScene.standing > 0 && cityScene.lastStandingWeek > 0 && week - cityScene.lastStandingWeek > 2) {
       cityScene.standing = clamp(cityScene.standing - 1, 0, 100);
     }
 
@@ -599,6 +802,7 @@ export interface SceneShowContext {
   closed: boolean;
   closedUntilWeek: number;
   standingTierLabel: string;
+  claimedPerks: ScenePerkId[];
 }
 
 export interface SceneContextOverrides {
@@ -664,6 +868,7 @@ export function getSceneShowContext(
   const drawMod = economy?.drawMod ?? 1;
   const multiplier = clamp(drawMod * standingMod * moodMod, 0.9, 1.1);
   const tier = getSceneStandingTier(standing);
+  const perkMods = getScenePerkMods(cityScene);
   return {
     multiplier,
     standing,
@@ -673,13 +878,14 @@ export function getSceneShowContext(
     health,
     capacity: economy?.capacity ?? 1,
     costMod: (economy?.costMod ?? 1) * (standing >= 50 ? 0.9 : 1),
-    ticketMod: economy?.ticketMod ?? 1,
+    ticketMod: (economy?.ticketMod ?? 1) * perkMods.ticketMod,
     drawMod,
     standingMod,
     moodMod,
-    repBonus: economy?.repBonus ?? 0,
+    repBonus: (economy?.repBonus ?? 0) + perkMods.repBonus,
     closed: status === "closed",
     closedUntilWeek: economy?.closedUntilWeek ?? 0,
+    claimedPerks: perkMods.claimed,
   };
 }
 
@@ -753,6 +959,7 @@ export function recordSceneShow(
   cityScene.showsPlayed += 1;
   cityScene.lastVisitWeek = week;
   cityScene.lastStandingWeek = week;
+  unlockScenePerks(cityScene);
   return {
     healthDelta,
     standingDelta,
@@ -761,6 +968,218 @@ export function recordSceneShow(
     standingTier: getSceneStandingTier(cityScene.standing),
     closed: venue ? venueStatus(venue.health, venue.closedUntilWeek, week) === "closed" : false,
   };
+}
+
+// ── Scene actions ────────────────────────────────────────────
+export type SceneActionId = "sit_in" | "co_write" | "lend_hand";
+
+export interface SceneActionQuote {
+  id: SceneActionId;
+  label: string;
+  description: string;
+  energy: number;
+  money: number;
+  available: boolean;
+  reason?: string;
+}
+
+export interface SceneActionResult {
+  ok: boolean;
+  reason?: string;
+  action?: SceneActionId;
+  headline?: string;
+  body?: string;
+  standingDelta?: number;
+  repDelta?: number;
+  fansDelta?: number;
+  hypeDelta?: number;
+  relationshipDelta?: number;
+  healthDelta?: number;
+  credit?: SceneCredit;
+}
+
+const SCENE_ACTION_LABELS: Record<SceneActionId, { label: string; description: string }> = {
+  sit_in: { label: "Sit in", description: "Guest with a local act. Builds the relationship and the room." },
+  co_write: { label: "Co-write", description: "Write with a friend. Earns a credit and scene respect." },
+  lend_hand: { label: "Lend a hand", description: "Help a room survive a thin stretch." },
+};
+
+function discountedEnergy(base: number, mods: ScenePerkMods): number {
+  return Math.max(1, Math.ceil(base * mods.energyCostMod));
+}
+
+function cityIsWorkable(scene: LivingScene, cityName: string): boolean {
+  if (cityName === scene.hometown) return true;
+  const cityScene = scene.cities[cityName];
+  return !!cityScene && ((cityScene.showsPlayed ?? 0) > 0 || (cityScene.lastVisitWeek ?? 0) > 0);
+}
+
+function actionRoll(state: GameState, cityName: string, action: SceneActionId, targetId: string, salt: number): number {
+  const seed = hashString(`${sceneSeed(state)}|${cityName}|${action}|${targetId}|${state.week ?? 1}|${salt}`);
+  return pickIndex(seed, salt, 100);
+}
+
+/** Cost, gating, and the reason a button is disabled. */
+export function getSceneActionQuote(
+  state: GameState,
+  cityName: string,
+  action: SceneActionId,
+  targetId: string,
+): SceneActionQuote {
+  const scene = readLivingScene(state);
+  const cityScene = scene.cities[cityName];
+  const meta = SCENE_ACTION_LABELS[action];
+  const mods = getScenePerkMods(cityScene);
+  const energy = action === "sit_in"
+    ? discountedEnergy(SIT_IN_ENERGY, mods)
+    : action === "co_write"
+      ? discountedEnergy(CO_WRITE_ENERGY, mods)
+      : discountedEnergy(LEND_HAND_ENERGY, mods);
+  const cityRecord = CITIES.find(item => item.name === cityName);
+  const venue = action === "lend_hand" ? cityScene?.venues.find(item => item.venueName === targetId) : undefined;
+  const venueTier = venue?.tier ?? cityRecord?.venues.find(item => item.name === targetId)?.tier ?? 1;
+  const money = action === "lend_hand" ? LEND_HAND_COST_PER_TIER * venueTier : 0;
+  const quote: SceneActionQuote = { id: action, label: meta.label, description: meta.description, energy, money, available: true };
+  if (!cityScene) return { ...quote, available: false, reason: "There's no scene to work here yet." };
+  if (state.tourActive) return { ...quote, available: false, reason: "Finish the tour before working the local scene." };
+  if (!cityIsWorkable(scene, cityName)) return { ...quote, available: false, reason: `Play a show in ${shortCity(cityName)} first.` };
+  if ((cityScene.lastActionWeek ?? 0) === (state.week ?? 1)) return { ...quote, available: false, reason: "You already worked the scene here this week." };
+  if ((state.energy ?? 0) < energy) return { ...quote, available: false, reason: `Need ${energy} energy.` };
+  if ((state.money ?? 0) < money) return { ...quote, available: false, reason: `Need ${fmtMoney(money)}.` };
+  if (action === "lend_hand") {
+    if (!venue) return { ...quote, available: false, reason: "That room isn't around." };
+    return quote;
+  }
+  const act = cityScene.acts.find(item => item.id === targetId);
+  if (!act) return { ...quote, available: false, reason: "That act isn't around." };
+  const relationship = getActRelationship(act.relationship);
+  if (action === "sit_in" && !relationship.canSitIn) {
+    return { ...quote, available: false, reason: "They won't have you on stage yet." };
+  }
+  if (action === "co_write" && !relationship.canCoWrite) {
+    const needed = Math.max(0, 40 - Math.round(act.relationship));
+    return { ...quote, available: false, reason: `Become a Friend first — ${needed} relationship to go.` };
+  }
+  return quote;
+}
+
+/** Performs one scene action. One per city per week, hashed and deterministic. */
+export function performSceneAction(
+  state: GameState,
+  action: SceneActionId,
+  cityName: string,
+  targetId: string,
+): SceneActionResult {
+  ensureLivingScene(state);
+  const scene = state.scene!;
+  const cityScene = scene.cities[cityName];
+  const quote = getSceneActionQuote(state, cityName, action, targetId);
+  if (!quote.available) return { ok: false, reason: quote.reason };
+  if (!cityScene) return { ok: false, reason: "There's no scene to work here yet." };
+
+  const act = action === "lend_hand" ? undefined : cityScene.acts.find(item => item.id === targetId);
+  const venue = action === "lend_hand" ? cityScene.venues.find(item => item.venueName === targetId) : undefined;
+  if (action !== "lend_hand" && !act) return { ok: false, reason: "That act isn't around." };
+  if (action === "lend_hand" && !venue) return { ok: false, reason: "That room isn't around." };
+
+  const week = state.week ?? 1;
+  state.energy = clamp((state.energy ?? 0) - quote.energy, 0, 100);
+  state.money = Math.max(0, (state.money ?? 0) - quote.money);
+  state.burnout = clamp((state.burnout ?? 0) + (action === "co_write" ? 2 : 1), 0, 100);
+  cityScene.lastActionWeek = week;
+  cityScene.lastVisitWeek = Math.max(cityScene.lastVisitWeek ?? 0, week);
+
+  if (action === "lend_hand" && venue) {
+    const wasClosed = venue.closedUntilWeek > week;
+    let healthDelta = 0;
+    let headline = "";
+    let body = "";
+    if (wasClosed) {
+      const previousReopen = venue.closedUntilWeek;
+      venue.closedUntilWeek = Math.max(week, venue.closedUntilWeek - 2);
+      if (venue.closedUntilWeek <= week) {
+        venue.closedUntilWeek = 0;
+        venue.health = Math.max(venue.health, 30);
+      }
+      headline = venue.closedUntilWeek > 0 ? `${venue.venueName} reopens sooner` : `${venue.venueName} is back open`;
+      body = `You spent the week helping ${venue.venueName} get back on its feet. The reopening moved from week ${previousReopen} to ${venue.closedUntilWeek > 0 ? `week ${venue.closedUntilWeek}` : "this week"}.`;
+    } else {
+      const status = venueStatus(venue.health, venue.closedUntilWeek, week);
+      healthDelta = status === "struggling" ? 10 : status === "thriving" ? 5 : 8;
+      venue.health = clamp(venue.health + healthDelta, venue.tier === 1 ? TIER1_HEALTH_FLOOR : 0, 100);
+      headline = `${venue.venueName} gets a second wind`;
+      body = `You worked the door, called in favors, and helped ${venue.venueName} fill a quiet week. The room is healthier for it.`;
+    }
+    venue.lastEventWeek = week;
+    const standingDelta = 2;
+    const repDelta = 1;
+    cityScene.standing = clamp(cityScene.standing + standingDelta, 0, 100);
+    state.rep = clamp((state.rep ?? 0) + repDelta, 0, 100);
+    unlockScenePerks(cityScene);
+    pushEvent(scene, { week, cityName, kind: "player", headline, body, venueName: venue.venueName, tone: "good" });
+    return { ok: true, action, headline, body, standingDelta, repDelta, healthDelta };
+  }
+
+  if (!act) return { ok: false, reason: "That act isn't around." };
+  act.lastActionWeek = week;
+  act.collabCount = (act.collabCount ?? 0) + 1;
+
+  if (action === "sit_in") {
+    const roll = actionRoll(state, cityName, action, act.id, 11);
+    const quality = clamp(45 + roll * 0.4 + act.relationship * 0.2 + (state.rep ?? 0) * 0.2 + act.buzz * 0.1, 5, 100);
+    const great = roll >= 78 || quality >= 78;
+    const rough = roll <= 12 && quality < 40;
+    const relationshipDelta = great ? 12 : rough ? 4 : 7 + Math.floor(roll / 25);
+    const buzzDelta = great ? 5 : rough ? 1 : 2 + Math.floor(roll / 40);
+    const standingDelta = great ? 3 : 2;
+    const repDelta = great ? 2 : rough ? 0 : 1;
+    const fansDelta = Math.floor(40 + roll * 0.9 + act.buzz * 0.5);
+    const hypeDelta = great ? 4 : 2;
+    act.relationship = clamp(act.relationship + relationshipDelta, -100, 100);
+    act.buzz = clamp(act.buzz + buzzDelta, 0, 100);
+    cityScene.standing = clamp(cityScene.standing + standingDelta, 0, 100);
+    state.rep = clamp((state.rep ?? 0) + repDelta, 0, 100);
+    state.fans += fansDelta;
+    state.hype = clamp((state.hype ?? 0) + hypeDelta, 0, 100);
+    unlockScenePerks(cityScene);
+    const headline = great ? `${act.name} calls you up for an encore` : rough ? `A quiet sit-in with ${act.name}` : `You sit in with ${act.name}`;
+    const body = great
+      ? `You joined ${act.name} at ${act.residency}. The room stayed for the second set and the booker noticed.`
+      : rough
+        ? `A thin week at ${act.residency}, but ${act.name} still made room for you.`
+        : `You traded verses with ${act.name} at ${act.residency}. Good night, real applause.`;
+    pushEvent(scene, { week, cityName, kind: "player", headline, body, actId: act.id, tone: great ? "good" : "neutral" });
+    return { ok: true, action, headline, body, standingDelta, repDelta, fansDelta, hypeDelta, relationshipDelta, healthDelta: 0 };
+  }
+
+  const roll = actionRoll(state, cityName, action, act.id, 23);
+  const quality = clamp(45 + roll * 0.35 + act.relationship * 0.25 + cityScene.standing * 0.15, 35, 98);
+  const relationshipDelta = 8 + Math.floor(roll / 25);
+  const standingDelta = 3;
+  const repDelta = 2 + (quality >= 75 ? 1 : 0) + (quality >= 88 ? 1 : 0);
+  const hypeDelta = 4 + Math.floor(roll / 30);
+  const title = releaseTitle(act.id, week);
+  act.relationship = clamp(act.relationship + relationshipDelta, -100, 100);
+  act.buzz = clamp(act.buzz + 2, 0, 100);
+  cityScene.standing = clamp(cityScene.standing + standingDelta, 0, 100);
+  state.rep = clamp((state.rep ?? 0) + repDelta, 0, 100);
+  state.hype = clamp((state.hype ?? 0) + hypeDelta, 0, 100);
+  unlockScenePerks(cityScene);
+  const credit: SceneCredit = {
+    id: `credit-${slug(cityName)}-${week}-${act.id}-${scene.credits?.length ?? 0}`,
+    week,
+    cityName,
+    actId: act.id,
+    actName: act.name,
+    title,
+    quality: Math.round(quality),
+    kind: "co_write",
+  };
+  scene.credits = [credit, ...(scene.credits ?? [])].slice(0, MAX_SCENE_CREDITS);
+  const headline = `You and ${act.name} write “${title}”`;
+  const body = `A week at the table with ${act.name}. The song came out ${quality >= 80 ? "better than either of you expected" : quality >= 60 ? "honest and worth keeping" : "rough, but with one line that works"}.`;
+  pushEvent(scene, { week, cityName, kind: "player", headline, body, actId: act.id, tone: quality >= 75 ? "good" : "neutral" });
+  return { ok: true, action, headline, body, standingDelta, repDelta, fansDelta: 0, hypeDelta, relationshipDelta, healthDelta: 0, credit };
 }
 
 /** Nearest bookable room to the preferred tier, with tier 1 as the guaranteed fallback. */
@@ -808,6 +1227,12 @@ export function getSceneEvents(state: GameState, cityName?: string, limit = 8): 
   const scene = readLivingScene(state);
   const events = cityName ? scene.events.filter(event => event.cityName === cityName) : scene.events;
   return [...events].sort((a, b) => b.week - a.week).slice(0, limit);
+}
+
+export function getSceneCredits(state: GameState, cityName?: string, limit = 5): SceneCredit[] {
+  const scene = readLivingScene(state);
+  const credits = cityName ? (scene.credits ?? []).filter(credit => credit.cityName === cityName) : (scene.credits ?? []);
+  return [...credits].sort((a, b) => b.week - a.week).slice(0, limit);
 }
 
 /** Stories worth printing: this week's scene, or last week's if the tick hasn't run yet. */

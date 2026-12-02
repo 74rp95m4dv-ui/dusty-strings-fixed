@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CITIES, INITIAL_STATE, type GameState, type TourStop } from "../gameLogic";
 import { advanceWithSimulation } from "../useGameState";
-import { ensureLivingScene } from "./livingScene";
+import { ensureLivingScene, claimScenePerk } from "./livingScene";
 import { computeVenueForecast, forecastRoute, forecastStop, ratingForFill } from "./venueForecast";
 
 function state(): GameState {
@@ -76,6 +76,8 @@ describe("venue fill forecast", () => {
     const smallForecast = computeVenueForecast(game, city.name, small.name)!;
     const bigForecast = computeVenueForecast(game, city.name, big.name)!;
     expect(smallForecast.fillPct).toBeGreaterThan(bigForecast.fillPct);
+    expect(smallForecast.bookingCost).toBe(0);
+    expect(bigForecast.bookingCost).toBeGreaterThan(0);
 
     game.tourTicketMult = 2.5;
     const pricey = computeVenueForecast(game, city.name, small.name)!;
@@ -116,5 +118,47 @@ describe("venue fill forecast", () => {
     expect(ratingForFill(60)).toBe("Solid");
     expect(ratingForFill(40)).toBe("Toss-up");
     expect(ratingForFill(10)).toBe("Long shot");
+  });
+});
+
+describe("claimed scene perks in forecasts", () => {
+  it("lifts the ticket and names the claimable perks in the breakdown", () => {
+    const game = state();
+    ensureLivingScene(game);
+    const city = game.scene!.hometown;
+    const venue = game.scene!.cities[city].venues[1];
+    const baseline = computeVenueForecast(game, city, venue.venueName)!;
+
+    game.scene!.cities[city].standing = 100;
+    ensureLivingScene(game);
+    expect(claimScenePerk(game, city, "regulars_due").ok).toBe(true);
+    expect(claimScenePerk(game, city, "key_to_city").ok).toBe(true);
+
+    const boosted = computeVenueForecast(game, city, venue.venueName)!;
+    expect(boosted.ticket).toBeGreaterThan(baseline.ticket);
+    expect(boosted.factors.some(factor => factor.label === "Key to the City")).toBe(true);
+    expect(boosted.factors.some(factor => factor.label === "Regular's Due")).toBe(true);
+  });
+
+  it("keeps the next show exact after claiming Key to the City", () => {
+    const game = state();
+    ensureLivingScene(game);
+    const city = game.scene!.hometown;
+    const venue = game.scene!.cities[city].venues[1];
+    game.scene!.cities[city].standing = 100;
+    ensureLivingScene(game);
+    expect(claimScenePerk(game, city, "key_to_city").ok).toBe(true);
+
+    const stop = tourStop({ cityName: city, venueName: venue.venueName, venueTier: venue.tier });
+    game.tourActive = { shows: [stop], progress: 0, ticketMult: 1, demandDecayIndex: 0 };
+    game.lastBusBreakdownWeek = 0;
+
+    const forecast = forecastStop(game, stop)!;
+    game.tourActive.shows[0].forecastFill = forecast.fillPct;
+    const next = advanceWithSimulation(game);
+    const actual = next.tourHistory[0];
+
+    expect(forecast.ticket).toBe(actual.ticket);
+    expect(forecast.fillPct).toBe(actual.attendancePct);
   });
 });

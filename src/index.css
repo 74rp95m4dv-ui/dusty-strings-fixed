@@ -4344,3 +4344,22 @@ hr {
 .scene-factor strong { color: var(--text); font-weight: 600; }
 .scene-factor.up strong { color: var(--sage); }
 .scene-factor.down strong { color: var(--rust); }
+
+.scene-perks { display: grid; gap: 6px; margin-top: 6px; }
+.scene-perk { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg2); }
+.scene-perk.claimed { opacity: .72; }
+.scene-perk-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.scene-perk-name { font-weight: 700; font-size: 12px; }
+.scene-perk-tag { font-family: var(--mono); font-size: 8px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted2); white-space: nowrap; }
+.scene-perk-tag.claimed { color: var(--sage); }
+.scene-perk-tag.locked { color: var(--muted2); }
+.scene-action-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+.scene-action-row .btn { flex: 1 1 120px; }
+.scene-rel { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-top: 4px; flex-wrap: wrap; }
+.scene-rel-tier { font-family: var(--mono); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted2); }
+.scene-rel-tier.friend, .scene-rel-tier.close { color: var(--sage); }
+.scene-rel-tier.wary, .scene-rel-tier.hostile { color: var(--rust); }
+.scene-credit { padding: 6px 0; border-top: 1px solid var(--border); }
+.scene-credit:first-of-type { border-top: 0; }
+.scene-credit-title { font-weight: 700; font-size: 13px; }
+@media (max-width: 520px) { .scene-action-row .btn { flex-basis: 100%; } }

@@ -9,6 +9,8 @@ describe("CareerTab", () => {
     const html = renderToStaticMarkup(createElement(CareerTab, {
       state: structuredClone(INITIAL_STATE),
       openArchivedNewspaper: vi.fn(),
+      doSceneAction: vi.fn(),
+      doClaimScenePerk: vi.fn(),
     }));
 
     expect(html).toContain("Career");

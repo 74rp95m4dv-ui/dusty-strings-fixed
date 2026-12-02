@@ -54,6 +54,7 @@ export interface VenueFillForecast {
   lowPct: number;
   highPct: number;
   ticket: number;
+  bookingCost: number;
   projectedDoor: number;
   rating: ForecastRating;
   factors: VenueForecastFactor[];
@@ -160,6 +161,9 @@ function buildForecast(
     venueTicketMod,
     balanceProfile: state.balanceProfile,
   });
+  const bookingCost = venue.tier <= 2
+    ? 0
+    : Math.max(0, Math.floor(venue.tier * 180 * (venuePerk?.effect.moneyMod ?? 1) * scene.costMod));
 
   const ticketElasticity = ticketMultiplier <= 0.7
     ? 1.15
@@ -181,6 +185,8 @@ function buildForecast(
   if (burnoutMultiplier < 0.999) factors.push({ label: "Burnout", value: signedPercent(burnoutMultiplier), tone: "down" });
   if (campaign > 1) factors.push({ label: "Campaign", value: signedPercent(campaign), tone: "up" });
   if (identity > 1) factors.push({ label: "Road warrior", value: signedPercent(identity), tone: "up" });
+  if (scene.claimedPerks.includes("regulars_due")) factors.push({ label: "Regular's Due", value: "+1 rep", tone: "up" });
+  if (scene.claimedPerks.includes("key_to_city")) factors.push({ label: "Key to the City", value: "+10% tickets", tone: "up" });
 
   const warnings: string[] = [];
   if (!economy.bookable) warnings.push(`${venueName} is closed until week ${economy.closedUntilWeek}.`);
@@ -206,6 +212,7 @@ function buildForecast(
     lowPct: Math.min(lowPct, fillPct),
     highPct: Math.max(highPct, fillPct),
     ticket,
+    bookingCost,
     projectedDoor: result.seats * ticket,
     rating: ratingForFill(fillPct),
     factors,

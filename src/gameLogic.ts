@@ -4416,6 +4416,9 @@ export interface TourStop {
   genreMod: Record<string, number>;
   /** Fill predicted when the tour launched; used for the honest post-show compare. */
   forecastFill?: number;
+  /** Expected band stamped at launch; the actual show rolls inside it. */
+  forecastLow?: number;
+  forecastHigh?: number;
 }
 
 export interface ActiveTour {

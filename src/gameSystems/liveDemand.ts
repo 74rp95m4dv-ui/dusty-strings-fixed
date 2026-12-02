@@ -3,11 +3,16 @@ import { clamp, computeFameTicketPremium, type GameState, type Genre } from "../
 /**
  * The one place that turns an artist's draw into a room's fill.
  *
- * Both the show resolver and the tour forecast call `computeShowFill`, so the
- * number the player sees before a show is the number the show will produce.
- * Anything the resolver adds after this point (encore fans, superfan
- * conversion, merch) happens after the doors open and is not a forecast input.
+ * Both the show resolver and the tour forecast call `computeShowFill`. The
+ * central result is the expected draw; on show night the resolver rolls a
+ * demand multiplier inside ±`SHOW_DEMAND_VARIANCE`, so the actual lands within
+ * the band the forecast shows. Anything the resolver adds after this point
+ * (encore fans, superfan conversion, merch) happens after the doors open and is
+ * not a forecast input.
  */
+
+/** Night-to-night demand swing. The forecast band spans 1 ± this value. */
+export const SHOW_DEMAND_VARIANCE = 0.10;
 
 export interface ShowFillInput {
   fans: number;
@@ -29,6 +34,8 @@ export interface ShowFillInput {
   setlistMultiplier?: number;
   /** Local scene draw: standing + venue status + city mood. */
   sceneMultiplier?: number;
+  /** Night-to-night demand swing (1 = expected). */
+  demandMultiplier?: number;
 }
 
 export interface ShowFillResult {
@@ -75,7 +82,8 @@ export function computeShowFill(input: ShowFillInput): ShowFillResult {
     (input.regionalMultiplier ?? 1) *
     (input.liveCatalogMultiplier ?? 1) *
     (input.campaignMultiplier ?? 1) *
-    (input.identityMultiplier ?? 1),
+    (input.identityMultiplier ?? 1) *
+    (input.demandMultiplier ?? 1),
   );
   const fill = clamp(
     calcFill(demand, capacity, input.ticketMultiplier) *
@@ -86,6 +94,14 @@ export function computeShowFill(input: ShowFillInput): ShowFillResult {
     1,
   );
   return { demand, fill, seats: Math.floor(fill * capacity) };
+}
+
+/** The expected night-to-night range around the central projection. */
+export function computeShowFillBand(input: ShowFillInput): { low: number; high: number } {
+  return {
+    low: computeShowFill({ ...input, demandMultiplier: 1 - SHOW_DEMAND_VARIANCE }).fill,
+    high: computeShowFill({ ...input, demandMultiplier: 1 + SHOW_DEMAND_VARIANCE }).fill,
+  };
 }
 
 export interface ShowTicketInput {

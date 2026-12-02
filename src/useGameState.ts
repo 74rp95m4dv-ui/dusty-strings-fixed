@@ -88,7 +88,7 @@ import {
   getSongOriginOptions,
   recordLivePerformance,
 } from "./gameSystems/songbook";
-import { computeShowFill, computeShowTicket } from "./gameSystems/liveDemand";
+import { computeShowFill, computeShowTicket, SHOW_DEMAND_VARIANCE } from "./gameSystems/liveDemand";
 import { forecastRoute } from "./gameSystems/venueForecast";
 import {
   claimScenePerk,
@@ -789,6 +789,8 @@ function resolveTourShow(
     burnoutMultiplier: burnoutMult,
     setlistMultiplier: setlistFillMod,
     sceneMultiplier: sceneCtx.multiplier,
+    // Night-to-night swing: the forecast shows this band, and the show lands in it.
+    demandMultiplier: 1 + (Math.random() * 2 - 1) * SHOW_DEMAND_VARIANCE,
   });
   const fill = fillResult.fill;
   const seats = fillResult.seats;
@@ -881,9 +883,11 @@ function resolveTourShow(
   if (s.tourHistory.length>50) s.tourHistory.length=50;
   const sfNote = sfG > 0 ? ` · +${fmt(sfG)} superfans` : "";
   const setlistNote = setlistSatisfaction ? ` · Setlist: ${setlistSatisfaction.label}` : "";
-  const forecastNote = bookedVenue === show.venueName && show.forecastFill !== undefined
-    ? ` · Forecast ${show.forecastFill}% · Actual ${fillPct}%`
-    : "";
+  const forecastNote = bookedVenue === show.venueName && show.forecastLow !== undefined && show.forecastHigh !== undefined
+    ? ` · Forecast ${show.forecastLow}–${show.forecastHigh}% · Actual ${fillPct}% (${fillPct > show.forecastHigh ? "beat the band" : fillPct < show.forecastLow ? "below the band" : "in the band"})`
+    : bookedVenue === show.venueName && show.forecastFill !== undefined
+      ? ` · Forecast ${show.forecastFill}% · Actual ${fillPct}%`
+      : "";
   const sceneNote = ` · Local scene: ${sceneShow.standingTier.label} (${Math.round(sceneShow.standing)}/100)`;
   const encoreNote = encore
     ? fill >= 0.7
@@ -2856,7 +2860,11 @@ export function useGameState() {
     // compares against, so the receipt is honest even if the world drifts.
     const launchForecast = forecastRoute(s);
     launchForecast.stops.forEach((stop, index) => {
-      if (s.tourActive?.shows[index]) s.tourActive.shows[index].forecastFill = stop.fillPct;
+      if (s.tourActive?.shows[index]) {
+        s.tourActive.shows[index].forecastFill = stop.fillPct;
+        s.tourActive.shows[index].forecastLow = stop.lowPct;
+        s.tourActive.shows[index].forecastHigh = stop.highPct;
+      }
     });
     if (usingMicroRoute && s.streetHustle) { s.streetHustle.microRouteUsed = true; s.streetHustle.microRouteReady = false; }
     s.tourQueue=[];

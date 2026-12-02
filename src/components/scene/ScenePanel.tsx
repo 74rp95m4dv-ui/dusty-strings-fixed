@@ -26,6 +26,11 @@ function statusClass(status: string): string {
     : "scene-status steady";
 }
 
+function bandClass(lowPct: number, highPct: number): string {
+  const mid = (lowPct + highPct) / 2;
+  return mid >= 80 ? "hot" : mid < 35 ? "cold" : "";
+}
+
 export interface ScenePanelProps {
   state: GameState;
   doSceneAction: (action: SceneActionId, cityName: string, targetId: string) => void;
@@ -144,10 +149,10 @@ export default function ScenePanel({ state, doSceneAction, doClaimScenePerk }: S
                   </div>
                 ) : forecast ? (
                   <div className="scene-forecast">
-                    <span className={`scene-fill ${forecast.fillPct >= 80 ? "hot" : forecast.fillPct < 35 ? "cold" : ""}`}>
-                      Predicted {forecast.fillPct}%
+                    <span className={`scene-fill ${bandClass(forecast.lowPct, forecast.highPct)}`}>
+                      Expected {forecast.lowPct}–{forecast.highPct}%
                     </span>
-                    <span className="tip-text">range {forecast.lowPct}–{forecast.highPct}% · ~{fmt(forecast.seats)} of {fmt(forecast.capacity)} seats · {forecast.rating}</span>
+                    <span className="tip-text">~{fmt(forecast.lowSeats)}–{fmt(forecast.highSeats)} of {fmt(forecast.capacity)} seats · {forecast.rating}</span>
                   </div>
                 ) : null}
                 <div className="scene-action-row">
@@ -177,7 +182,7 @@ export default function ScenePanel({ state, doSceneAction, doClaimScenePerk }: S
               {focusForecast.warnings.map(warning => (
                 <div className="tip-text text-rust" key={warning}>{warning}</div>
               ))}
-              <div className="tip-text">A show at {focusForecast.venueName} would land near {focusForecast.fillPct}% ({focusForecast.lowPct}–{focusForecast.highPct}% band).</div>
+              <div className="tip-text">A show at {focusForecast.venueName} would land in a {focusForecast.lowPct}–{focusForecast.highPct}% band.</div>
             </details>
           )}
         </div>

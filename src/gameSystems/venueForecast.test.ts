@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CITIES, INITIAL_STATE, type GameState, type TourStop } from "../gameLogic";
 import { advanceWithSimulation } from "../useGameState";
 import { ensureLivingScene, claimScenePerk } from "./livingScene";
-import { computeVenueForecast, forecastRoute, forecastStop, ratingForFill } from "./venueForecast";
+import { computeVenueForecast, forecastRoute, forecastStop, ratingForBand, ratingForFill } from "./venueForecast";
 
 function state(): GameState {
   const game = structuredClone(INITIAL_STATE);
@@ -34,26 +34,33 @@ function tourStop(overrides: Partial<TourStop> = {}): TourStop {
 }
 
 describe("venue fill forecast", () => {
-  it("matches the show resolver exactly when nothing changes in between", () => {
+  it("lands the actual show inside the forecast band", () => {
     const game = state();
-    const stop = tourStop();
+    game.balanceProfile = "progression_v2";
+    // Use a mid-size room so the band is not clamped at a sellout.
+    const city = CITIES.find(item => item.name === "Nashville, TN") ?? CITIES[0];
+    const venue = city.venues[2];
+    const stop = tourStop({ venueName: venue.name, venueTier: venue.tier, venueCap: venue.cap, venueCost: venue.cost });
     game.tourActive = { shows: [stop], progress: 0, ticketMult: 1, demandDecayIndex: 0 };
     game.lastBusBreakdownWeek = 0;
 
     const forecast = forecastStop(game, stop);
     expect(forecast).not.toBeNull();
+    expect(forecast!.highPct).toBeGreaterThan(forecast!.lowPct);
     game.tourActive.shows[0].forecastFill = forecast!.fillPct;
+    game.tourActive.shows[0].forecastLow = forecast!.lowPct;
+    game.tourActive.shows[0].forecastHigh = forecast!.highPct;
 
     const next = advanceWithSimulation(game);
     const actual = next.tourHistory[0];
 
-    expect(forecast!.fillPct).toBe(actual.attendancePct);
-    expect(forecast!.seats).toBe(actual.seats);
+    expect(actual.attendancePct).toBeGreaterThanOrEqual(forecast!.lowPct);
+    expect(actual.attendancePct).toBeLessThanOrEqual(forecast!.highPct);
+    expect(actual.seats).toBeGreaterThanOrEqual(forecast!.lowSeats);
+    expect(actual.seats).toBeLessThanOrEqual(forecast!.highSeats);
     expect(forecast!.venueName).toBe(actual.venueName);
     expect(forecast!.ticket).toBe(actual.ticket);
-    expect(forecast!.lowPct).toBeLessThanOrEqual(forecast!.fillPct);
-    expect(forecast!.highPct).toBeGreaterThanOrEqual(forecast!.fillPct);
-    expect(next.log.some(entry => entry.msg.includes(`Forecast ${forecast!.fillPct}% · Actual ${actual.attendancePct}%`))).toBe(true);
+    expect(next.log.some(entry => entry.msg.includes(`Forecast ${forecast!.lowPct}–${forecast!.highPct}% · Actual ${actual.attendancePct}%`))).toBe(true);
   });
 
   it("sells out a small room with a big draw", () => {
@@ -93,6 +100,9 @@ describe("venue fill forecast", () => {
     expect(route.stops).toHaveLength(3);
     expect(route.stops[1].demand).toBeGreaterThanOrEqual(route.stops[0].demand);
     expect(route.seats).toBe(route.stops.reduce((sum, item) => sum + item.seats, 0));
+    expect(route.lowSeats).toBeLessThanOrEqual(route.seats);
+    expect(route.highSeats).toBeGreaterThanOrEqual(route.seats);
+    expect(route.lowFillPct).toBeLessThanOrEqual(route.highFillPct);
   });
 
   it("packs projected stops into weeks at the route pace", () => {
@@ -134,6 +144,9 @@ describe("venue fill forecast", () => {
     expect(ratingForFill(60)).toBe("Solid");
     expect(ratingForFill(40)).toBe("Toss-up");
     expect(ratingForFill(10)).toBe("Long shot");
+    expect(ratingForBand(100, 100)).toBe("Sold out");
+    expect(ratingForBand(88, 100)).toBe("Could sell out");
+    expect(ratingForBand(60, 72)).toBe("Solid");
   });
 });
 
@@ -156,7 +169,7 @@ describe("claimed scene perks in forecasts", () => {
     expect(boosted.factors.some(factor => factor.label === "Regular's Due")).toBe(true);
   });
 
-  it("keeps the next show exact after claiming Key to the City", () => {
+  it("keeps the next show inside the band after claiming Key to the City", () => {
     const game = state();
     ensureLivingScene(game);
     const city = game.scene!.hometown;
@@ -170,11 +183,13 @@ describe("claimed scene perks in forecasts", () => {
     game.lastBusBreakdownWeek = 0;
 
     const forecast = forecastStop(game, stop)!;
-    game.tourActive.shows[0].forecastFill = forecast.fillPct;
+    game.tourActive.shows[0].forecastLow = forecast.lowPct;
+    game.tourActive.shows[0].forecastHigh = forecast.highPct;
     const next = advanceWithSimulation(game);
     const actual = next.tourHistory[0];
 
     expect(forecast.ticket).toBe(actual.ticket);
-    expect(forecast.fillPct).toBe(actual.attendancePct);
+    expect(actual.attendancePct).toBeGreaterThanOrEqual(forecast.lowPct);
+    expect(actual.attendancePct).toBeLessThanOrEqual(forecast.highPct);
   });
 });

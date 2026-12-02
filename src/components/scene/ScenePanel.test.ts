@@ -17,7 +17,7 @@ describe("ScenePanel", () => {
     expect(html).toContain("Local chart");
     expect(html).toContain("Regulars");
     expect(html).toContain("New in Town");
-    expect(html).toContain("Predicted");
+    expect(html).toContain("Expected");
     expect(html).toContain("Nashville, TN");
     expect(html).toContain("Sit in");
     expect(html).toContain("Co-write");

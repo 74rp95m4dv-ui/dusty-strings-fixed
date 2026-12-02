@@ -4,6 +4,11 @@ import { getTourRouteSnapshot, regionalDemandLabel } from "../../gameSystems/car
 import { getBestOpenVenue } from "../../gameSystems/livingScene";
 import { forecastRoute, forecastStop } from "../../gameSystems/venueForecast";
 
+const bandClass = (lowPct: number, highPct: number) => {
+  const mid = (lowPct + highPct) / 2;
+  return mid >= 80 ? "hot" : mid < 35 ? "cold" : "";
+};
+
 export default function TourPlannerDrawer({ state, doToggleTourCity, doSetVenueTier, doSetTicketMult, doSetTourPace, doStartTour, onClose, onSwitchTab }: any) {
   const [confirmLaunch, setConfirmLaunch] = useState(false);
   const inQueue = new Set(state.tourQueue.map((q: any) => q.cityName));
@@ -52,7 +57,7 @@ export default function TourPlannerDrawer({ state, doToggleTourCity, doSetVenueT
           <div className="tip-text">{route.stops} stops · {fmt(route.seats)} seats · base door {fmtMoney(route.soldOutDoor)}</div>
           <div className="tip-text">Launch {fmtMoney(route.launchCost)} · projected fatigue +{route.fatigue} · ≈{route.weeks} week{route.weeks === 1 ? "" : "s"} at this pace</div>
           {routeForecast.stops.length > 0 && (
-            <div className="tip-text">Projected {routeForecast.fillPct}% full · {fmt(routeForecast.seats)} tickets · {fmtMoney(routeForecast.door)} door</div>
+            <div className="tip-text">Projected {routeForecast.lowFillPct}–{routeForecast.highFillPct}% full · {fmt(routeForecast.lowSeats)}–{fmt(routeForecast.highSeats)} tickets · {fmtMoney(routeForecast.lowDoor)}–{fmtMoney(routeForecast.highDoor)} door</div>
           )}
         </div>
 
@@ -71,8 +76,8 @@ export default function TourPlannerDrawer({ state, doToggleTourCity, doSetVenueT
                   <div className="tip-text">{regionalDemandLabel(state, c.name)}</div>
                   {forecast && (
                     <div className="scene-forecast">
-                      <span className={`scene-fill ${forecast.fillPct >= 80 ? "hot" : forecast.fillPct < 35 ? "cold" : ""}`}>Predicted {forecast.fillPct}%</span>
-                      <span className="tip-text">range {forecast.lowPct}–{forecast.highPct}% · ~{fmt(forecast.seats)} seats</span>
+                      <span className={`scene-fill ${bandClass(forecast.lowPct, forecast.highPct)}`}>Expected {forecast.lowPct}–{forecast.highPct}%</span>
+                      <span className="tip-text">~{fmt(forecast.lowSeats)}–{fmt(forecast.highSeats)} seats · {forecast.rating}</span>
                     </div>
                   )}
                   {open?.movedFromPreferred && <div className="tip-text text-rust">Preferred room is closed — {open.name} instead.</div>}

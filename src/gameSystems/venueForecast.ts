@@ -11,7 +11,7 @@ import {
 } from "../gameLogic";
 import { getLiveCatalogMultiplier, getRegionalDemand } from "./careerDepth";
 import { getSetlistSlots, getSavedSetlist } from "./setlist";
-import { computeShowFill, computeShowTicket } from "./liveDemand";
+import { computeShowFill, computeShowFillBand, computeShowTicket, SHOW_DEMAND_VARIANCE } from "./liveDemand";
 import {
   getBestOpenVenue,
   getSceneShowContext,
@@ -25,12 +25,13 @@ import {
  *
  * This is not an estimate bolted onto the show math — it calls the same
  * `computeShowFill` and `computeShowTicket` helpers the resolver uses, with the
- * same regional, repertoire, setlist, burnout, and local-scene modifiers. If a
- * show happened right now with no intervening state change, the forecast and
- * the result are identical.
+ * same regional, repertoire, setlist, burnout, and local-scene modifiers.
+ * The central fill is the expected draw; the low/high band combines that
+ * night-to-night variance with a plausible venue drift, so the actual show
+ * lands inside the range the player was shown.
  */
 
-export type ForecastRating = "Sold out" | "Strong" | "Solid" | "Toss-up" | "Long shot";
+export type ForecastRating = "Sold out" | "Could sell out" | "Strong" | "Solid" | "Toss-up" | "Long shot";
 
 export interface VenueForecastFactor {
   label: string;
@@ -50,9 +51,12 @@ export interface VenueFillForecast {
   capacity: number;
   demand: number;
   seats: number;
+  /** Expected fill at the central draw; the band spans lowPct..highPct. */
   fillPct: number;
   lowPct: number;
   highPct: number;
+  lowSeats: number;
+  highSeats: number;
   ticket: number;
   bookingCost: number;
   projectedDoor: number;
@@ -86,6 +90,13 @@ export function ratingForFill(fillPct: number): ForecastRating {
   if (fillPct >= 55) return "Solid";
   if (fillPct >= 35) return "Toss-up";
   return "Long shot";
+}
+
+/** A range reads honestly: a room that might sell out is not a certainty. */
+export function ratingForBand(lowPct: number, highPct: number): ForecastRating {
+  if (lowPct >= 100) return "Sold out";
+  if (highPct >= 100) return "Could sell out";
+  return ratingForFill(Math.round((lowPct + highPct) / 2));
 }
 
 function buildForecast(
@@ -147,11 +158,19 @@ function buildForecast(
   const result = computeShowFill(fillInput);
   const fillPct = Math.floor(result.fill * 100);
 
-  // Honest band: a fortnight of venue drift and standing cooling, in both directions.
+  // Honest band: a night-to-night demand swing, widened by a plausible
+  // fortnight of venue drift and standing cooling in both directions.
+  const demandBand = computeShowFillBand(fillInput);
   const lowerScene = getSceneShowContext(state, cityName, venueName, { health: scene.health - 6, standing: scene.standing - 2 });
   const upperScene = getSceneShowContext(state, cityName, venueName, { health: scene.health + 6, standing: scene.standing + 2 });
-  const lowPct = Math.floor(computeShowFill({ ...fillInput, sceneMultiplier: lowerScene.multiplier }).fill * 100);
-  const highPct = Math.floor(computeShowFill({ ...fillInput, sceneMultiplier: upperScene.multiplier }).fill * 100);
+  const lowScene = computeShowFill({ ...fillInput, sceneMultiplier: lowerScene.multiplier }).fill;
+  const highScene = computeShowFill({ ...fillInput, sceneMultiplier: upperScene.multiplier }).fill;
+  const lowFill = Math.min(demandBand.low, lowScene, result.fill);
+  const highFill = Math.max(demandBand.high, highScene, result.fill);
+  const lowPct = Math.floor(lowFill * 100);
+  const highPct = Math.floor(highFill * 100);
+  const lowSeats = Math.floor(lowFill * economy.capacity);
+  const highSeats = Math.floor(highFill * economy.capacity);
 
   const ticket = computeShowTicket({
     venueTier: venue.tier,
@@ -180,6 +199,7 @@ function buildForecast(
     },
     { label: "Room", value: `${venueStatusLabel(scene.status)} · ${fmt(economy.capacity)} cap`, tone: scene.status === "thriving" ? "up" : scene.status === "struggling" ? "down" : "flat" },
     { label: "Ticket price", value: `×${ticketMultiplier.toFixed(1)} · ${ticketElasticity >= 1 ? "+" : ""}${Math.round((ticketElasticity - 1) * 100)}% demand`, tone: toneFor(ticketElasticity) },
+    { label: "Night-to-night", value: `±${Math.round(SHOW_DEMAND_VARIANCE * 100)}% demand`, tone: "flat" },
   ];
   if (setlist) factors.push({ label: "Setlist", value: `${setlist.label} · ${Math.round((setlistMultiplier - 1) * 100)}%`, tone: toneFor(setlistMultiplier) });
   if (burnoutMultiplier < 0.999) factors.push({ label: "Burnout", value: signedPercent(burnoutMultiplier), tone: "down" });
@@ -209,12 +229,14 @@ function buildForecast(
     demand: result.demand,
     seats: result.seats,
     fillPct,
-    lowPct: Math.min(lowPct, fillPct),
-    highPct: Math.max(highPct, fillPct),
+    lowPct,
+    highPct,
+    lowSeats,
+    highSeats,
     ticket,
     bookingCost,
     projectedDoor: result.seats * ticket,
-    rating: ratingForFill(fillPct),
+    rating: ratingForBand(lowPct, highPct),
     factors,
     warnings,
   };
@@ -265,8 +287,15 @@ export interface RouteForecast {
   stops: StopForecast[];
   seats: number;
   capacity: number;
+  /** Expected aggregate fill across the route. */
   fillPct: number;
+  lowSeats: number;
+  highSeats: number;
+  lowFillPct: number;
+  highFillPct: number;
   door: number;
+  lowDoor: number;
+  highDoor: number;
 }
 
 /**
@@ -302,11 +331,21 @@ export function forecastRoute(state: GameState): RouteForecast {
 
   const seats = result.reduce((sum, stop) => sum + stop.seats, 0);
   const capacity = result.reduce((sum, stop) => sum + stop.capacity, 0);
+  const lowSeats = result.reduce((sum, stop) => sum + stop.lowSeats, 0);
+  const highSeats = result.reduce((sum, stop) => sum + stop.highSeats, 0);
+  const lowDoor = result.reduce((sum, stop) => sum + stop.lowSeats * stop.ticket, 0);
+  const highDoor = result.reduce((sum, stop) => sum + stop.highSeats * stop.ticket, 0);
   return {
     stops: result,
     seats,
     capacity,
     fillPct: capacity > 0 ? Math.floor((seats / capacity) * 100) : 0,
+    lowSeats,
+    highSeats,
+    lowFillPct: capacity > 0 ? Math.floor((lowSeats / capacity) * 100) : 0,
+    highFillPct: capacity > 0 ? Math.floor((highSeats / capacity) * 100) : 0,
     door: result.reduce((sum, stop) => sum + stop.projectedDoor, 0),
+    lowDoor,
+    highDoor,
   };
 }

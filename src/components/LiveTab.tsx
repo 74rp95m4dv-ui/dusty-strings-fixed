@@ -15,6 +15,10 @@ import type { GameController } from "../useGameState";
 import { getSavedSetlist, getSetlistIssue, getSetlistRewards, getSetlistSlots, getTourSetlistIssue } from "../gameSystems/setlist";
 
 const signed = (value: number) => `${value >= 0 ? "+" : ""}${value}`;
+const bandClass = (lowPct: number, highPct: number) => {
+  const mid = (lowPct + highPct) / 2;
+  return mid >= 80 ? "hot" : mid < 35 ? "cold" : "";
+};
 
 type LiveTabProps = Pick<GameController,
   "state" | "doToggleTourCity" | "doSetVenueTier" | "doSetTicketMult" | "doSetTourPace" |
@@ -112,13 +116,13 @@ export default function LiveTab(game: LiveTabProps) {
               </div>
               {activeForecast && (
                 <div className="scene-forecast">
-                  <span className={`scene-fill ${activeForecast.fillPct >= 80 ? "hot" : activeForecast.fillPct < 35 ? "cold" : ""}`}>
-                    Predicted {activeForecast.fillPct}%
+                  <span className={`scene-fill ${bandClass(activeForecast.lowPct, activeForecast.highPct)}`}>
+                    Expected {activeForecast.lowPct}–{activeForecast.highPct}%
                   </span>
                   <span className="tip-text">
                     {activeForecast.venueName}
                     {activeForecast.substitutedFrom ? ` (moved from ${activeForecast.substitutedFrom})` : ""}
-                    {" · "}~{fmt(activeForecast.seats)} of {fmt(activeForecast.capacity)} seats · range {activeForecast.lowPct}–{activeForecast.highPct}% · {activeForecast.rating}
+                    {" · "}~{fmt(activeForecast.lowSeats)}–{fmt(activeForecast.highSeats)} of {fmt(activeForecast.capacity)} seats · {activeForecast.rating}
                   </span>
                 </div>
               )}
@@ -191,8 +195,8 @@ export default function LiveTab(game: LiveTabProps) {
                           <div className="tip-text">{regionalDemandLabel(state, c.name)}</div>
                           {forecast && (
                             <div className="scene-forecast">
-                              <span className={`scene-fill ${forecast.fillPct >= 80 ? "hot" : forecast.fillPct < 35 ? "cold" : ""}`}>Predicted {forecast.fillPct}%</span>
-                              <span className="tip-text">range {forecast.lowPct}–{forecast.highPct}% · ~{fmt(forecast.seats)} seats</span>
+                              <span className={`scene-fill ${bandClass(forecast.lowPct, forecast.highPct)}`}>Expected {forecast.lowPct}–{forecast.highPct}%</span>
+                              <span className="tip-text">~{fmt(forecast.lowSeats)}–{fmt(forecast.highSeats)} seats · {forecast.rating}</span>
                             </div>
                           )}
                           {open?.movedFromPreferred && <div className="tip-text text-rust">Preferred room is closed — {open.name} instead.</div>}
@@ -208,7 +212,7 @@ export default function LiveTab(game: LiveTabProps) {
                 <div className="tip-text">Launch {fmtMoney(route.launchCost)} · projected fatigue +{route.fatigue} · ≈{route.weeks} week{route.weeks === 1 ? "" : "s"} at this pace</div>
                 {routeForecast.stops.length > 0 && (
                   <div className="tip-text">
-                    Projected {routeForecast.fillPct}% full · {fmt(routeForecast.seats)} tickets · {fmtMoney(routeForecast.door)} door
+                    Projected {routeForecast.lowFillPct}–{routeForecast.highFillPct}% full · {fmt(routeForecast.lowSeats)}–{fmt(routeForecast.highSeats)} tickets · {fmtMoney(routeForecast.lowDoor)}–{fmtMoney(routeForecast.highDoor)} door
                   </div>
                 )}
                 {routeForecast.stops[0] && (
@@ -233,9 +237,9 @@ export default function LiveTab(game: LiveTabProps) {
                   <div className="card-title">Forecast by stop</div>
                   {routeForecast.stops.map((stop, index) => (
                     <div className="scene-forecast" key={`${stop.cityName}-${index}`}>
-                      <span className="scene-fill">{index + 1}. {stop.cityName.split(",")[0]} {stop.fillPct}%</span>
+                      <span className="scene-fill">{index + 1}. {stop.cityName.split(",")[0]} {stop.lowPct}–{stop.highPct}%</span>
                       <span className="tip-text">
-                        {stop.venueName}{stop.substitutedFrom ? ` (moved from ${stop.substitutedFrom})` : ""} · ~{fmt(stop.seats)} seats · range {stop.lowPct}–{stop.highPct}% · {stop.rating}
+                        {stop.venueName}{stop.substitutedFrom ? ` (moved from ${stop.substitutedFrom})` : ""} · ~{fmt(stop.lowSeats)}–{fmt(stop.highSeats)} seats · {stop.rating}
                       </span>
                     </div>
                   ))}

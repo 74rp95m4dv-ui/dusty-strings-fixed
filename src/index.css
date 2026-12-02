@@ -4293,3 +4293,54 @@ hr {
     font-size: 16px;
   }
 }
+
+/* --- LIVING SCENE -------------------------------------------- */
+.scene-panel { display: flex; flex-direction: column; gap: var(--space-3); }
+.scene-panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.scene-city-picker { display: flex; flex-direction: column; gap: 4px; font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted2); }
+.scene-city-picker select { min-width: 200px; }
+.scene-standing { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg3); }
+.scene-standing-top { display: flex; justify-content: space-between; align-items: baseline; font-family: var(--head); font-weight: 800; }
+.scene-standing-top small { color: var(--muted2); font-size: 12px; }
+.scene-grid { display: grid; gap: var(--space-3); }
+@media (min-width: 701px) { .scene-grid { grid-template-columns: 1.1fr 1fr; } }
+.scene-block { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3); background: var(--bg3); }
+.scene-block-title { font-family: var(--mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted2); margin-bottom: 8px; }
+.scene-venue-row { padding: 8px 0; border-top: 1px solid var(--border); }
+.scene-venue-row:first-of-type { border-top: 0; }
+.scene-venue-row.closed { opacity: .6; }
+.scene-venue-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.scene-venue-name { font-weight: 700; font-size: 13px; }
+.scene-status { font-family: var(--mono); font-size: 8px; letter-spacing: .08em; text-transform: uppercase; padding: 2px 6px; border-radius: 999px; border: 1px solid var(--border2); }
+.scene-status.thriving { color: var(--sage); border-color: var(--sage); }
+.scene-status.struggling { color: var(--rust); border-color: var(--rust); }
+.scene-status.closed { color: var(--rust); }
+.scene-status.steady { color: var(--muted2); }
+.scene-forecast { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+.scene-fill { font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--text); }
+.scene-fill.hot { color: var(--sage); }
+.scene-fill.cold { color: var(--rust); }
+.scene-act-row { display: flex; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border); }
+.scene-act-row:first-of-type { border-top: 0; }
+.scene-act-rank { width: 16px; color: var(--muted2); font-family: var(--mono); font-size: 11px; }
+.scene-act-main { flex: 1; min-width: 0; }
+.scene-act-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.scene-act-name { font-weight: 700; font-size: 13px; }
+.scene-regulars { display: grid; gap: 8px; }
+@media (min-width: 701px) { .scene-regulars { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.scene-regular p { margin: 4px 0; }
+.scene-event { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+.scene-event:first-of-type { border-top: 0; }
+.scene-event-week { flex: 0 0 48px; font-family: var(--mono); font-size: 9px; color: var(--muted2); text-transform: uppercase; }
+.scene-event-headline { font-weight: 700; font-size: 13px; }
+.scene-event.good .scene-event-headline { color: var(--sage); }
+.scene-event.bad .scene-event-headline { color: var(--rust); }
+
+.scene-why { margin-top: 8px; }
+.scene-why summary { cursor: pointer; font-family: var(--mono); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted2); }
+.scene-why summary:hover { color: var(--text); }
+.scene-why ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; }
+.scene-factor { display: flex; justify-content: space-between; gap: 12px; font-size: 11px; color: var(--muted2); }
+.scene-factor strong { color: var(--text); font-weight: 600; }
+.scene-factor.up strong { color: var(--sage); }
+.scene-factor.down strong { color: var(--rust); }

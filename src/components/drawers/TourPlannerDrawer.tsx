@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { CITIES, VENUES, fmt, fmtMoney } from "../../gameLogic";
 import { getTourRouteSnapshot, regionalDemandLabel } from "../../gameSystems/careerDepth";
+import { getBestOpenVenue } from "../../gameSystems/livingScene";
+import { forecastRoute, forecastStop } from "../../gameSystems/venueForecast";
 
 export default function TourPlannerDrawer({ state, doToggleTourCity, doSetVenueTier, doSetTicketMult, doStartTour, onClose, onSwitchTab }: any) {
   const [confirmLaunch, setConfirmLaunch] = useState(false);
   const inQueue = new Set(state.tourQueue.map((q: any) => q.cityName));
   const upfront = state.tourQueue.reduce((s: number, q: any) => s + q.travelCost + q.venueCost, 0);
   const route = getTourRouteSnapshot(state);
+  const routeForecast = forecastRoute(state);
 
   return (
     <div className="drawer-overlay" onClick={onClose}>
@@ -36,19 +39,31 @@ export default function TourPlannerDrawer({ state, doToggleTourCity, doSetVenueT
           <div className="card-title">Route Snapshot</div>
           <div className="tip-text">{route.stops} stops · {fmt(route.seats)} seats · base door {fmtMoney(route.soldOutDoor)}</div>
           <div className="tip-text">Launch {fmtMoney(route.launchCost)} · projected fatigue +{route.fatigue}</div>
+          {routeForecast.stops.length > 0 && (
+            <div className="tip-text">Projected {routeForecast.fillPct}% full · {fmt(routeForecast.seats)} tickets · {fmtMoney(routeForecast.door)} door</div>
+          )}
         </div>
 
         <div className="card" style={{ marginBottom: 10, maxHeight: 300, overflowY: "auto" }}>
           <div className="card-title">Cities ({state.tourQueue.length} selected)</div>
           {CITIES.map((c: any) => {
             const v = c.venues.find((v: any) => v.tier === state.tourVenue) ?? c.venues[c.venues.length - 1];
+            const open = getBestOpenVenue(state, c.name, state.tourVenue);
+            const forecast = open ? forecastStop(state, { cityName: c.name, venueName: open.name, venueTier: open.tier }) : null;
             const isIn = inQueue.has(c.name);
             return (
               <button key={c.name} type="button" className={`city-row ${isIn ? "booked" : ""}`} onClick={() => doToggleTourCity(c.name)} aria-pressed={isIn}>
                 <div>
                   <div style={{ fontSize: 13, fontWeight: 700 }}>{c.name}</div>
-                  <div className="tip-text">{v.name} • {v.cap} cap • {fmtMoney(v.cost + c.travelCost)}</div>
+                  <div className="tip-text">{open?.name ?? v.name} • {fmt(forecast?.capacity ?? v.cap)} cap • {fmtMoney((open?.cost ?? v.cost) + c.travelCost)}</div>
                   <div className="tip-text">{regionalDemandLabel(state, c.name)}</div>
+                  {forecast && (
+                    <div className="scene-forecast">
+                      <span className={`scene-fill ${forecast.fillPct >= 80 ? "hot" : forecast.fillPct < 35 ? "cold" : ""}`}>Predicted {forecast.fillPct}%</span>
+                      <span className="tip-text">range {forecast.lowPct}–{forecast.highPct}% · ~{fmt(forecast.seats)} seats</span>
+                    </div>
+                  )}
+                  {open?.movedFromPreferred && <div className="tip-text text-rust">Preferred room is closed — {open.name} instead.</div>}
                 </div>
                 <div style={{ fontSize: 18 }}>{isIn ? "✓" : "+"}</div>
               </button>

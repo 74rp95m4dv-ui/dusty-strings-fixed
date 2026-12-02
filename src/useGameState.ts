@@ -88,6 +88,15 @@ import {
   getSongOriginOptions,
   recordLivePerformance,
 } from "./gameSystems/songbook";
+import { computeShowFill, computeShowTicket } from "./gameSystems/liveDemand";
+import { forecastRoute } from "./gameSystems/venueForecast";
+import {
+  getBestOpenVenue,
+  getSceneShowContext,
+  getVenueEconomy,
+  recordSceneShow,
+  tickLivingScene,
+} from "./gameSystems/livingScene";
 
 function archHas(arch: string, bonus: string) { return ARCHETYPES[arch]?.bonus === bonus; }
 function archVal(arch: string): number { const v = ARCHETYPES[arch]?.bonusVal; return typeof v === "number" ? v : 1; }
@@ -386,16 +395,6 @@ function resolveProjectSongSession(state: GameState, project: NonNullable<GameSt
   return true;
 }
 
-function calcTourDemand(fans:number, fame:number, rep:number, genreMod:Record<string,number>, genre:Genre, decayIdx:number, balanceProfile: GameState["balanceProfile"]) {
-  const base = balanceProfile === "progression_v2"
-    ? 15 + fans*0.04 + fame*12 + rep*6
-    : fans*0.06 + fame*50 + rep*20;
-  const gMod = genreMod[genre] ?? 1.0;
-  return Math.floor(base * gMod * Math.max(0.5, 1 - decayIdx*0.04));
-}
-function calcFill(demand:number, cap:number, mult:number) {
-  return Math.min(1, (demand/cap) * (mult<=0.7?1.15 : 1.0 - Math.max(0,mult-1.0)*0.2));
-}
 function calcCrewCost(tier:number) { return ({1:120,2:180,3:280,4:450,5:750,6:1500,7:3500} as Record<number,number>)[tier]??120; }
 
 function calcMarketRevenue(s: GameState, labelCut: number) {
@@ -1090,11 +1089,25 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
         s.log.unshift({ week:s.week, msg:"Tour ended early.", type:"neutral" });
       }
     } else {
-    let demand=calcTourDemand(s.fans,s.fame,s.rep,show.genreMod,s.genre,s.tourActive.demandDecayIndex,s.balanceProfile);
+    // ── Living scene: the room may have changed since the date was booked ──
+    const bookedVenue = show.venueName;
+    const bookedEconomy = getVenueEconomy(s, show.cityName, show.venueName);
+    let sceneCtx = getSceneShowContext(s, show.cityName, show.venueName);
+    if (bookedEconomy && !bookedEconomy.bookable) {
+      const fallback = getBestOpenVenue(s, show.cityName, show.venueTier);
+      if (fallback && fallback.name !== show.venueName) {
+        show.venueName = fallback.name;
+        show.venueTier = fallback.tier;
+        show.venueCap = fallback.cap;
+        show.venueCost = fallback.cost;
+        sceneCtx = getSceneShowContext(s, show.cityName, show.venueName);
+        s.log.unshift({ week:s.week, msg:`${bookedVenue} was dark, so the ${show.cityName} date moved to ${show.venueName}.`, type:"neutral" });
+      }
+    }
+    const liveVenueCap = Math.max(1, sceneCtx.capacity);
+    const liveVenueCostMod = sceneCtx.costMod;
+
     const regionalDemand = getRegionalDemand(s, show.cityName);
-    demand = Math.floor(demand * regionalDemand.multiplier * getLiveCatalogMultiplier(s));
-    if (s.campaignLiveBoostWeeks > 0) demand = Math.floor(demand * (1 + s.campaignLiveBoost));
-    if (s.currentCareerIdentity === "road_warrior") demand = Math.floor(demand * 1.08);
     const burnoutMult = burnoutShowMult(s.burnout ?? 0);
 
     // ── Venue Reputation Bonus ──
@@ -1122,19 +1135,40 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
       setlistRepBonus = rewards.rep;
     }
 
-    const fill=clamp(calcFill(demand,show.venueCap,s.tourActive.ticketMult) * burnoutMult * setlistFillMod, 0, 1);
-    const seats=Math.floor(fill*show.venueCap);
+    const fillResult = computeShowFill({
+      fans: s.fans,
+      fame: s.fame,
+      rep: s.rep,
+      genreMod: show.genreMod,
+      genre: s.genre,
+      decayIndex: s.tourActive.demandDecayIndex,
+      balanceProfile: s.balanceProfile,
+      regionalMultiplier: regionalDemand.multiplier,
+      liveCatalogMultiplier: getLiveCatalogMultiplier(s),
+      campaignMultiplier: s.campaignLiveBoostWeeks > 0 ? 1 + s.campaignLiveBoost : 1,
+      identityMultiplier: s.currentCareerIdentity === "road_warrior" ? 1.08 : 1,
+      capacity: liveVenueCap,
+      ticketMultiplier: s.tourActive.ticketMult,
+      burnoutMultiplier: burnoutMult,
+      setlistMultiplier: setlistFillMod,
+      sceneMultiplier: sceneCtx.multiplier,
+    });
+    const fill = fillResult.fill;
+    const seats = fillResult.seats;
+    const fillPct = Math.floor(fill * 100);
     // The signature song is the encore. Hearing it sung back is worth a little
     // extra loyalty, but never enough to replace the setlist itself.
     const encore = recordLivePerformance(s);
     const encoreFanBonus = encore ? Math.floor(seats * 0.006) : 0;
     const encoreRepBonus = encore ? (fill >= 0.7 ? 0.5 : 0.25) : 0;
-    // Realistic indie ticket pricing by venue tier + fame premium
-    const baseTicketByTier = [8, 12, 18, 25, 35, 55, 85];
-    const tierBase = baseTicketByTier[Math.min(show.venueTier-1, 6)] || 10;
-    const famePrem = computeFameTicketPremium(s.fame, show.venueTier, s.balanceProfile);
-    const repPrem = Math.floor(s.rep * 0.15);
-    const ticket = Math.max(tierBase, Math.floor((tierBase + famePrem + repPrem) * s.tourActive.ticketMult * venueTicketMod));
+    const ticket = computeShowTicket({
+      venueTier: show.venueTier,
+      fame: s.fame,
+      rep: s.rep,
+      ticketMultiplier: s.tourActive.ticketMult,
+      venueTicketMod: venueTicketMod * sceneCtx.ticketMod,
+      balanceProfile: s.balanceProfile,
+    });
     // Door gross
     const doorGross = seats * ticket;
     // Merch per head: superfans spend 3-6x more than casuals
@@ -1144,7 +1178,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     // Venue guarantee (small rooms pay YOU, big rooms you pay or split door)
     const venueGuarantee = show.venueTier <= 2 ? Math.floor(roll(120, 350))
                          : show.venueTier === 3 ? Math.floor(roll(200, 600))
-                         : -Math.floor(show.venueTier * 180 * venueCostMod);
+                         : -Math.floor(show.venueTier * 180 * venueCostMod * liveVenueCostMod);
     const totalGross = doorGross + merchGross + venueGuarantee;
     // Expenses: travel, lodging, food, vehicle, crew
     const people = 1 + 2; // artist + 2 crew minimum
@@ -1166,6 +1200,9 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     if (labelCut > 0) collectLabelShare(s, labelCut, accounting);
     const fG=Math.floor(seats*0.3*((show.genreMod[s.genre]??1)>1.2?1.2:1) * venueFanMod) + setlistFanBonus + encoreFanBonus;
     s.fans+=fG;
+    // The local scene remembers who played, how full the room was, and whether
+    // the night was worth talking about.
+    const sceneShow = recordSceneShow(s, show.cityName, show.venueName, fillPct);
     // Live shows convert casuals → superfans (in-person bond). ~8% of attending
     // seats become superfans, scaled by fill (a packed room makes more loyalists).
     const casualsAvail = Math.max(0, s.fans - (s.superfans ?? 0));
@@ -1175,7 +1212,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     addIdentityScore(s, "road_warrior", fill >= 0.7 ? 2 : 1);
     s.tourActive.demandDecayIndex++;
     const repG=fill>=0.7?(archHas(s.archetype,"showRepBonus")?archVal(s.archetype)*3:3):fill>=0.4?1:-2;
-    s.rep=clamp(s.rep+repG+venueRepMod+setlistRepBonus+encoreRepBonus,0,100);
+    s.rep=clamp(s.rep+repG+venueRepMod+setlistRepBonus+encoreRepBonus+sceneCtx.repBonus,0,100);
 
     // ── Update Venue Reputation ──
     if (!s.venueReputations) s.venueReputations = {};
@@ -1201,18 +1238,22 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     const gross = doorGross;
     s.tourHistory.unshift({
       week:s.week, cityName:show.cityName, venueName:show.venueName,
-      venueCap:show.venueCap, seats, attendancePct:Math.floor(fill*100),
+      venueCap: liveVenueCap, seats, attendancePct: fillPct,
       ticket, gross, crew, travelCost:show.travelCost, labelCut, net,
     });
     if (s.tourHistory.length>50) s.tourHistory.length=50;
     const sfNote = sfG > 0 ? ` · +${fmt(sfG)} superfans` : "";
     const setlistNote = setlistSatisfaction ? ` · Setlist: ${setlistSatisfaction.label}` : "";
+    const forecastNote = bookedVenue === show.venueName && show.forecastFill !== undefined
+      ? ` · Forecast ${show.forecastFill}% · Actual ${fillPct}%`
+      : "";
+    const sceneNote = ` · Local scene: ${sceneShow.standingTier.label} (${Math.round(sceneShow.standing)}/100)`;
     const encoreNote = encore
       ? fill >= 0.7
         ? ` · The room sang every word of "${encore.title}."`
         : ` · A few voices knew "${encore.title}."`
       : "";
-    s.log.unshift({week:s.week,msg:`Show: ${show.cityName} @ ${show.venueName} — ${Math.floor(fill*100)}% full, ${fmtMoney(net)} net${sfNote}${setlistNote}${encoreNote}`,type:net>0?"good":"bad"});
+    s.log.unshift({week:s.week,msg:`Show: ${show.cityName} @ ${show.venueName} — ${fillPct}% full, ${fmtMoney(net)} net${sfNote}${setlistNote}${forecastNote}${sceneNote}${encoreNote}`,type:net>0?"good":"bad"});
     s.tourActive.progress++;
     notifMsg=`${show.cityName}: ${seats} fans · ${fmtMoney(net)} net${setlistNote}`;
     notifType=net>0?"great":"bad";
@@ -1383,6 +1424,10 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
       }
     }
   }
+
+  // The local scene simulates before the paper goes out so this week's rooms,
+  // releases, and moods can actually make the news.
+  tickLivingScene(s);
 
   if (s.week%4===0) {
     s.trends.Country=0.8+Math.random()*0.5; s.trends.Blues=0.8+Math.random()*0.5;
@@ -2625,7 +2670,17 @@ export function useGameState() {
     if(inQ>=0){s.tourQueue.splice(inQ,1);return s;}
     const v=city.venues.find(v=>v.tier===s.tourVenue)??city.venues[city.venues.length-1];
     if(!v)return s;
-    s.tourQueue.push({cityName,venueName:v.name,venueCap:v.cap,venueCost:v.cost,venueTier:v.tier,travelCost:city.travelCost,region:city.region,genreMod:city.genreMod});
+    const open = getBestOpenVenue(s, cityName, s.tourVenue);
+    s.tourQueue.push({
+      cityName,
+      venueName: open?.name ?? v.name,
+      venueCap: open?.cap ?? v.cap,
+      venueCost: open?.cost ?? v.cost,
+      venueTier: open?.tier ?? v.tier,
+      travelCost: city.travelCost,
+      region: city.region,
+      genreMod: city.genreMod,
+    });
     return s;
   }),[upd]);
 
@@ -2635,7 +2690,8 @@ export function useGameState() {
     s.tourQueue=s.tourQueue.map(stop=>{
       const city=CITIES.find(c=>c.name===stop.cityName); if(!city) return stop;
       const v=city.venues.find(v=>v.tier===tier)??city.venues[city.venues.length-1];
-      return {...stop,venueName:v.name,venueCap:v.cap,venueCost:v.cost,venueTier:v.tier};
+      const open = getBestOpenVenue(s, stop.cityName, tier);
+      return {...stop,venueName:open?.name ?? v.name,venueCap:open?.cap ?? v.cap,venueCost:open?.cost ?? v.cost,venueTier:open?.tier ?? v.tier};
     });
     return s;
   }),[upd]);
@@ -2658,7 +2714,13 @@ export function useGameState() {
     },0);
     if(s.money<upfront){s.pendingEvent={msg:`Need ${fmtMoney(upfront)} upfront.`,type:"bad"};return s;}
     s.money-=upfront;
-    s.tourActive={shows:[...s.tourQueue],progress:0,ticketMult:s.tourTicketMult,demandDecayIndex:0};
+    s.tourActive={shows:s.tourQueue.map(stop => ({ ...stop })),progress:0,ticketMult:s.tourTicketMult,demandDecayIndex:0};
+    // Stamp the number the player was shown. This is what the post-show log
+    // compares against, so the receipt is honest even if the world drifts.
+    const launchForecast = forecastRoute(s);
+    launchForecast.stops.forEach((stop, index) => {
+      if (s.tourActive?.shows[index]) s.tourActive.shows[index].forecastFill = stop.fillPct;
+    });
     if (usingMicroRoute && s.streetHustle) { s.streetHustle.microRouteUsed = true; s.streetHustle.microRouteReady = false; }
     s.tourQueue=[];
     queueLabelMoment(s, "tour", `week ${s.week}`);

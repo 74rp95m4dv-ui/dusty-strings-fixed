@@ -4414,6 +4414,8 @@ export interface TourStop {
   travelCost: number;
   region: string;
   genreMod: Record<string, number>;
+  /** Fill predicted when the tour launched; used for the honest post-show compare. */
+  forecastFill?: number;
 }
 
 export interface ActiveTour {
@@ -4421,6 +4423,82 @@ export interface ActiveTour {
   progress: number;
   ticketMult: number;
   demandDecayIndex: number;
+}
+
+// ── #3 THE LIVING SCENE ─────────────────────────────────────
+// The local world each city keeps: its acts, its rooms, and its mood. Every
+// value is owned by the simulation and is safe to be missing on old saves.
+export type SceneVenueStatus = "thriving" | "steady" | "struggling" | "closed";
+export type SceneEventKind = "release" | "show" | "venue" | "mood" | "player";
+
+export interface SceneAct {
+  id: string;
+  name: string;
+  genre: Genre;
+  archetype: string;
+  bio: string;
+  /** 0–100 local heat. Drives the local chart and scene events. */
+  buzz: number;
+  fame: number;
+  /** -100 (hostile) .. 100 (close). Slice 2 uses this for collabs and sit-ins. */
+  relationship: number;
+  lastReleaseTitle: string | null;
+  lastReleaseQuality: number | null;
+  lastReleaseWeek: number;
+  weeksSinceRelease: number;
+  releaseCount: number;
+  /** Their standing weekly gig, e.g. "Tuesdays at The 5 Spot". */
+  residency: string;
+}
+
+export interface SceneVenueState {
+  venueName: string;
+  cityName: string;
+  tier: number;
+  /** 0–100. Drives status, capacity, cost, and draw. */
+  health: number;
+  /** Week the room reopens; 0 while open. */
+  closedUntilWeek: number;
+  lastEventWeek: number;
+}
+
+export interface SceneEvent {
+  id: string;
+  week: number;
+  cityName: string;
+  kind: SceneEventKind;
+  headline: string;
+  body: string;
+  actId?: string;
+  venueName?: string;
+  tone: "good" | "neutral" | "bad";
+}
+
+export interface SceneMood {
+  genre: Genre;
+  themeId: string;
+  label: string;
+  untilWeek: number;
+}
+
+export interface SceneCity {
+  acts: SceneAct[];
+  venues: SceneVenueState[];
+  /** 0–100 local standing, earned by playing shows. */
+  standing: number;
+  showsPlayed: number;
+  lastVisitWeek: number;
+  lastStandingWeek: number;
+  mood: SceneMood | null;
+}
+
+export interface LivingScene {
+  hometown: string;
+  cities: Record<string, SceneCity>;
+  /** One capped feed for the whole world; each event names its city. */
+  events: SceneEvent[];
+  lastTickWeek: number;
+  version: number;
 }
 
 export type TourAftercareChoice = "meet_crowd" | "work_promoter" | "cheap_room" | "rest_day";
@@ -5015,6 +5093,8 @@ export interface GameState {
   vacationCooldown: number; // weeks until you can take another vacation
   // ── #4 Rivals — parallel-career artists in the scene ──
   rivals: RivalState[];
+  /** #3 The living local scene. Optional for save compatibility. */
+  scene?: LivingScene | null;
   // ── #5 Multi-week story arcs — branching narratives spanning weeks ──
   activeArcs: ArcInstance[];
   completedArcs: string[]; // arc ids that already played out (don't re-fire)

@@ -1,12 +1,13 @@
 import { useState } from "react";
 import {
-  AWARDS, CAREER_TIERS, RIVALS, buildChart, fmt, fmtMoney,
+  AWARDS, CAREER_TIERS, buildChart, fmt, fmtMoney,
   getCareerReadiness, getCareerTierIdx, getLegacySummary,
   type WeeklyLedgerEntry,
 } from "../gameLogic";
 import type { NewspaperIssue } from "../nashvilleTimes";
 import { formatNewspaperDate } from "../newspaperFormat";
 import type { GameController } from "../useGameState";
+import ScenePanel from "./scene/ScenePanel";
 
 type CareerSubtab = "overview" | "scene" | "ledger" | "press" | "legacy";
 type CareerTabProps = Pick<GameController, "state" | "openArchivedNewspaper">;
@@ -170,19 +171,7 @@ export default function CareerTab({ state, openArchivedNewspaper }: CareerTabPro
             <p className="tip-text" style={{ marginTop: 8 }}>Superfans spend more on merch and raise premium streaming. Live shows convert casuals into superfans.</p>
           </section>
 
-          <section className="card span-full" aria-label="Scene rivals">
-            <div className="card-title">Scene Rivals</div>
-            {state.rivals.length === 0 ? <div className="empty-state">No rivals yet. The scene will find you.</div> : state.rivals.map(rival => {
-              const def = RIVALS.find(item => item.id === rival.id);
-              return (
-                <div className="card-sm" key={rival.id} style={{ marginBottom: 6 }}>
-                  <div style={{ fontSize: 13, fontWeight: 700 }}>{def?.name ?? rival.id}</div>
-                  <div className="tip-text">Fame {rival.fame.toFixed(0)} · Fans {fmt(rival.fans)} · Rel {rival.relationship > 0 ? "+" : ""}{rival.relationship}</div>
-                  {rival.lastReleaseTitle && <div className="tip-text" style={{ marginTop: 2 }}>Last drop: <i>{rival.lastReleaseTitle}</i></div>}
-                </div>
-              );
-            })}
-          </section>
+          <ScenePanel state={state} />
         </div>
       )}
 

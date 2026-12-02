@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   CITIES, VENUES, fmtMoney, fmt,
   calculateSetlistSatisfaction,
@@ -8,6 +8,8 @@ import {
 } from "../gameLogic";
 import Dialog from "./ui/Dialog";
 import { getTourRouteSnapshot, regionalDemandLabel } from "../gameSystems/careerDepth";
+import { getBestOpenVenue } from "../gameSystems/livingScene";
+import { forecastRoute, forecastStop } from "../gameSystems/venueForecast";
 import type { GameController } from "../useGameState";
 import { getSavedSetlist, getSetlistIssue, getSetlistRewards, getSetlistSlots, getTourSetlistIssue } from "../gameSystems/setlist";
 
@@ -40,6 +42,19 @@ export default function LiveTab(game: LiveTabProps) {
     draft.totalSlots !== savedSetlist.totalSlots;
   const launchSetlistIssue = state.tourQueue.length > 0 ? getTourSetlistIssue(state) : null;
   const route = getTourRouteSnapshot(state);
+  const routeForecast = forecastRoute(state);
+  const activeStop = state.tourActive ? state.tourActive.shows[state.tourActive.progress] : null;
+  const activeForecast = activeStop ? forecastStop(state, activeStop) : null;
+  // 38 cities × several rooms is too much to recompute on tab switches.
+  const cityForecasts = useMemo(() => {
+    const map = new Map<string, { open: ReturnType<typeof getBestOpenVenue>; forecast: ReturnType<typeof forecastStop> }>();
+    for (const city of CITIES) {
+      const open = getBestOpenVenue(state, city.name, state.tourVenue);
+      const forecast = open ? forecastStop(state, { cityName: city.name, venueName: open.name, venueTier: open.tier }) : null;
+      map.set(city.name, { open, forecast });
+    }
+    return map;
+  }, [state]);
   const setlistPreview = state.catalog?.length > 0
     ? calculateSetlistSatisfaction(draft, state.catalog, totalSlots)
     : null;
@@ -79,6 +94,18 @@ export default function LiveTab(game: LiveTabProps) {
               <div className="tip-text" style={{ marginTop: 4 }}>
                 Next: {state.tourActive.shows[state.tourActive.progress]?.cityName ?? "Finishing up..."}
               </div>
+              {activeForecast && (
+                <div className="scene-forecast">
+                  <span className={`scene-fill ${activeForecast.fillPct >= 80 ? "hot" : activeForecast.fillPct < 35 ? "cold" : ""}`}>
+                    Predicted {activeForecast.fillPct}%
+                  </span>
+                  <span className="tip-text">
+                    {activeForecast.venueName}
+                    {activeForecast.substitutedFrom ? ` (moved from ${activeForecast.substitutedFrom})` : ""}
+                    {" · "}~{fmt(activeForecast.seats)} of {fmt(activeForecast.capacity)} seats · range {activeForecast.lowPct}–{activeForecast.highPct}% · {activeForecast.rating}
+                  </span>
+                </div>
+              )}
               {state.pendingTourAftercare && <div className="card-sm" style={{ marginTop: 10, color: "var(--amber)" }}>🌃 Choose your after-show move before the next stop.</div>}
               <div className="sbar-track" style={{ marginTop: 10 }}>
                 <div className="sbar-fill f-gold" style={{
@@ -126,13 +153,21 @@ export default function LiveTab(game: LiveTabProps) {
                 <div style={{ maxHeight: 320, overflowY: "auto" }}>
                   {CITIES.map((c) => {
                     const v = c.venues.find((v) => v.tier === state.tourVenue) ?? c.venues[c.venues.length - 1];
+                    const { open, forecast } = cityForecasts.get(c.name) ?? { open: null, forecast: null };
                     const isIn = inQueue.has(c.name);
                     return (
                       <button key={c.name} type="button" className={`city-row ${isIn ? "booked" : ""}`} onClick={() => doToggleTourCity(c.name)} aria-pressed={isIn}>
                         <div>
                           <div style={{ fontSize: 13, fontWeight: 700 }}>{c.name}</div>
-                          <div className="tip-text">{v.name} • {v.cap} cap • {fmtMoney(v.cost + c.travelCost)}</div>
+                          <div className="tip-text">{open?.name ?? v.name} • {fmt(forecast?.capacity ?? v.cap)} cap • {fmtMoney((open?.cost ?? v.cost) + c.travelCost)}</div>
                           <div className="tip-text">{regionalDemandLabel(state, c.name)}</div>
+                          {forecast && (
+                            <div className="scene-forecast">
+                              <span className={`scene-fill ${forecast.fillPct >= 80 ? "hot" : forecast.fillPct < 35 ? "cold" : ""}`}>Predicted {forecast.fillPct}%</span>
+                              <span className="tip-text">range {forecast.lowPct}–{forecast.highPct}% · ~{fmt(forecast.seats)} seats</span>
+                            </div>
+                          )}
+                          {open?.movedFromPreferred && <div className="tip-text text-rust">Preferred room is closed — {open.name} instead.</div>}
                         </div>
                         <div style={{ fontSize: 18 }}>{isIn ? "✓" : "+"}</div>
                       </button>
@@ -143,7 +178,41 @@ export default function LiveTab(game: LiveTabProps) {
               <div className="card-sm" style={{ marginBottom: 8 }}>
                 <div className="tip-text">{route.stops} stops · {fmt(route.seats)} seats · base door {fmtMoney(route.soldOutDoor)}</div>
                 <div className="tip-text">Launch {fmtMoney(route.launchCost)} · projected fatigue +{route.fatigue}</div>
+                {routeForecast.stops.length > 0 && (
+                  <div className="tip-text">
+                    Projected {routeForecast.fillPct}% full · {fmt(routeForecast.seats)} tickets · {fmtMoney(routeForecast.door)} door
+                  </div>
+                )}
+                {routeForecast.stops[0] && (
+                  <details className="scene-why">
+                    <summary>How the next stop is calculated</summary>
+                    <ul>
+                      {routeForecast.stops[0].factors.map(factor => (
+                        <li key={factor.label} className={`scene-factor ${factor.tone}`}>
+                          <span>{factor.label}</span><strong>{factor.value}</strong>
+                        </li>
+                      ))}
+                    </ul>
+                    {routeForecast.stops[0].warnings.map(warning => (
+                      <div className="tip-text text-rust" key={warning}>{warning}</div>
+                    ))}
+                    <div className="tip-text">Based on this week's draw, setlist, room health, and reputation. Streams, releases, and burnout before the show can still move it.</div>
+                  </details>
+                )}
               </div>
+              {routeForecast.stops.length > 0 && (
+                <div className="card-sm" style={{ marginBottom: 8 }} aria-label="Forecast by stop">
+                  <div className="card-title">Forecast by stop</div>
+                  {routeForecast.stops.map((stop, index) => (
+                    <div className="scene-forecast" key={`${stop.cityName}-${index}`}>
+                      <span className="scene-fill">{index + 1}. {stop.cityName.split(",")[0]} {stop.fillPct}%</span>
+                      <span className="tip-text">
+                        {stop.venueName}{stop.substitutedFrom ? ` (moved from ${stop.substitutedFrom})` : ""} · ~{fmt(stop.seats)} seats · range {stop.lowPct}–{stop.highPct}% · {stop.rating}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
               <div className="tip-text" style={{ marginBottom: 8 }}>Upfront route cost: {fmtMoney(state.tourQueue.reduce((s, q) => s + q.travelCost + q.venueCost, 0))}. One stop resolves per week and builds fatigue.</div>
               {state.streetHustle?.microRouteReady && !state.streetHustle.microRouteUsed && <div className="tip-text" style={{ marginBottom: 8 }}>Street Hustle Micro Route ready: choose up to 3 stops and your street contacts cover the crew advance.</div>}
               {launchSetlistIssue && <div className="card-sm" role="status">

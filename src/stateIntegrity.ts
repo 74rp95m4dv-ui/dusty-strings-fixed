@@ -1,6 +1,7 @@
 import { CITIES, type GameState } from "./gameLogic";
 import { normalizeSimulation } from "./simulation";
 import { ensureSongbookState } from "./gameSystems/songbook";
+import { ensureLivingScene } from "./gameSystems/livingScene";
 
 const finite = (value: unknown, fallback: number) =>
   typeof value === "number" && Number.isFinite(value) ? value : fallback;
@@ -186,6 +187,8 @@ export function normalizeGameState(state: GameState): GameState {
   // Fill song origins, track heat, and legacy signature data without touching
   // any ratings the player has already earned.
   ensureSongbookState(state);
+  // Seed or repair the living scene last: it is read-only to every other system.
+  ensureLivingScene(state);
   return state;
 }
 

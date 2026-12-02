@@ -1,4 +1,5 @@
 import { GameState, buildChart, getTheme, fmtMoney, MANAGERS, fmtDuration, fmtPercent } from "./gameLogic";
+import { getSceneHeadlineEvents } from "./gameSystems/livingScene";
 
 export interface NewspaperStory {
   section: "Front Page" | "Country" | "Blues" | "Industry" | "Scene" | "Charts" | "Local";
@@ -975,6 +976,15 @@ function milestone(me: string, title: string, body: string): NewspaperStory {
      // ── GENRE / INDUSTRY / SCENE FILLER ───────────────────────
      // Fill remaining slots with the classic pools
      const fillerPools = [COUNTRY_STORIES, BLUES_STORIES, INDUSTRY_STORIES, SCENE_STORIES, LOCAL_STORIES];
+      const sceneStories = getSceneHeadlineEvents(s, 2);
+      sceneStories.forEach((event, index) => {
+        tryAdd({
+          section: index === 0 ? "Scene" : "Local",
+          headline: event.headline,
+          byline: "Scene Desk",
+          body: event.body,
+        });
+      });
      const target = 18; // aim for ~18 total stories per issue (increased from 9)
      let attempts = 0;
      while (stories.length < target && attempts++ < 60) { // increased attempts

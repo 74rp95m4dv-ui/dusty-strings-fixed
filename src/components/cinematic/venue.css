@@ -1,0 +1,102 @@
+.intro-black {
+  position: absolute;
+  inset: 0;
+  z-index: 31;
+  pointer-events: none;
+  background: black;
+  animation: intro-open 1.35s both;
+}
+@keyframes intro-open { 0%, 33% {opacity: 1} 100% {opacity: 0} }
+.arrival--leaving .intro-black { animation: none; }
+.house {
+  position: absolute;
+  inset: 0;
+  z-index: 29;
+  background: #030509;
+  opacity: 0;
+  overflow: hidden;
+  transition: opacity 1s;
+}
+.at-venue .house { opacity: 1; }
+.house-frame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(100vw, 178.57dvh, 158vw);
+  max-width: none;
+  transform: translate(-50%, -50%);
+}
+.at-venue .house-frame { animation: house-camera 11.35s linear both; }
+@keyframes house-camera {
+  0% {transform: translate(-50%, -50%) scale(1)}
+  18% {transform: translate(-50%, -50%) scale(1.085)}
+  65% {transform: translate(-50%, -50%) scale(1.14)}
+  85% {transform: translate(-50%, -50%) scale(1.07)}
+  100% {transform: translate(-50%, -50%) scale(1.42)}
+}
+.house-photo { filter: brightness(.32) saturate(.65); transition: filter 1.7s; }
+.house-light, .house-bulb { opacity: 0; }
+.house-bulb { transition: opacity 90ms; }
+.house-light { transition: opacity .55s 1.22s; }
+.house-on .house-photo { filter: none; }
+.house-on :is(.house-light,.house-bulb) { opacity: 1; }
+.house-billing { text-transform: uppercase; animation: house-reveal .45s both; }
+@keyframes house-reveal { from {opacity: 0} to {opacity: 1} }
+.house-fan { animation: house-gather 2.6s ease-out both; }
+@keyframes house-gather {
+  from { opacity: 0; transform: translate(-12px, 26px) }
+  40% {opacity: .95}
+  to { transform: translate(0,0) }
+}
+.house-coach { animation: house-drive 3.2s cubic-bezier(.32,.15,.3,1) both; }
+@keyframes house-drive { from {transform: translateX(-230px)} to {transform: translateX(-22px)} }
+.house::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center,transparent 42%,#03050966 95%),linear-gradient(transparent 70%,#030509ef);
+}
+.house-caption {
+  position: absolute;
+  z-index: 1;
+  left: 5%;
+  bottom: 5%;
+  max-width: 62%;
+  display: grid;
+  gap: .3em;
+  text-shadow: 0 2px 6px black;
+  color: #fff1d4;
+}
+.house-caption span, .house-caption small {
+  font: 600 clamp(10px,1vw,15px)/1.35 "Source Code Pro",monospace;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+  color: #ebb872;
+}
+.house-caption small { color: #e9d9bf; letter-spacing: .06em; }
+.house-caption strong { font: bold clamp(20px,3vw,54px)/1.1 Georgia,serif; }
+.arrival .arrival-skip { z-index: 33; min-height: 42px; background: #060709bc; }
+@media (max-aspect-ratio: 11/10) {
+  .house-frame { mask-image: linear-gradient(transparent,black 12% 82%,transparent); }
+  .at-venue .house-frame { animation-name: house-close; }
+  @keyframes house-close { to {transform: translate(-50%,-50%) scale(1.13)} }
+  .house-caption { max-width: 90%; bottom: max(85px,10%); }
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .arrival .arrival-skip span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .house-bulb { transition-delay: 0ms !important; }
+  .at-venue .house-frame { animation: none; }
+}
+@media (max-aspect-ratio: 3/4) {
+  .house-caption { top: 10%; bottom: auto; width: 90%; text-align: center; gap: 9px; }
+  .house-caption strong { font-size: clamp(24px,7vw,40px); }
+  .house-caption small { font-size: 11px; }
+  .house-frame { top: 54%; }
+  .house::after { background: radial-gradient(ellipse,transparent 44%,#03050977); }
+}
+@media (max-height: 440px) and (orientation: landscape) {
+  .house-caption { bottom: 4%; }
+  .house-caption small { display: none; }
+}

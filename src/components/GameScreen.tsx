@@ -57,16 +57,26 @@ const s = game.state;
   useEffect(() => {
     const isOnTour = Boolean(s.tourActive);
 
-    if (hasMounted.current && !wasOnTour.current && s.tourActive) {
+    if (hasMounted.current && !wasOnTour.current && s.tourActive?.progress === 0) {
       const stop = s.tourActive.shows[s.tourActive.progress];
       if (stop) {
+        const cities = s.tourActive.shows.map(show => show.cityName);
+        const route = cities.length > 3 ? [cities[0], cities[Math.floor(cities.length / 2)], cities[cities.length - 1]] : cities;
         setTourIntro({
+          tourName: route.join(" → "),
+          venueTier: stop.venueTier,
+          capacity: stop.venueCap,
+          hometown: stop.cityName === s.city,
+          grammy: s.awardsWon?.includes("grammy"),
+          numberOne: s.peakChart === 1,
+          secondShow: s.tourActive.shows.slice(1).some(show =>
+            show.cityName === stop.cityName && show.venueName === stop.venueName),
           artistName: s.artistName,
           cityName: stop.cityName,
           venueName: stop.venueName,
           showNumber: s.tourActive.progress + 1,
           totalShows: s.tourActive.shows.length,
-          week: s.week,
+          week: s.week + 1,
         });
       }
     }
@@ -86,11 +96,6 @@ const s = game.state;
     game.doAcceptLabelOffer(offer.labelId);
     setViewingOffer(null);
   };
-
-  // Trigger tour intro when tour starts
-  // Note: This is commented out as it was causing rendering issues in React.
-  // The tour intro should be triggered by game state changes, not component logic.
-  // We'll leave the cinematic component in place but ensure it's properly connected to the game state.
 
   const activeOffer = viewingOffer ? s.pendingLabelOffers.find(offer => offer.labelId === viewingOffer.labelId) ?? viewingOffer : null;
   const officeAlerts = (s.pendingLabelOffers?.length || 0) + (s.pendingManagerOffers?.length || 0) + (s.pendingPublishingOffers?.length || 0) + (s.pendingSyncOffers?.length || 0);
@@ -196,7 +201,7 @@ const s = game.state;
 
       {/* Modal Stack */}
       {s.pendingTourAftercare && <TourAftercareModal {...game} />}
-      {s.pendingEvent && (
+      {s.pendingEvent && !tourIntro && (
         <div className="modal-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) game.doDismissEvent(); }}>
           <Dialog titleId="news-dialog-title" onClose={game.doDismissEvent}>
             <div className="modal-title" id="news-dialog-title">News</div>

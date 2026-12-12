@@ -25,6 +25,10 @@
     "vitest": "^2.1.9"
   },
   "dependencies": {
+    "@fontsource/lobster": "^5.3.1",
+    "@fontsource/lora": "^5.3.1",
+    "@fontsource/oswald": "^5.3.1",
+    "@fontsource/special-elite": "^5.3.1",
     "react": "^18.2",
     "react-dom": "^18.2"
   }

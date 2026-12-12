@@ -428,7 +428,7 @@ function LabelContractCard({ state, onDrop, onSign, onView, onDismiss }: {
           </div>
           <div className="term-numbers">
             <span>{lbl.weeksLeft} weeks left</span>
-            <span className="text-muted">signed week {lbl.signedAtWeek}</span>
+            <span className="ink-stamp">Signed week {lbl.signedAtWeek}</span>
           </div>
         </div>
 

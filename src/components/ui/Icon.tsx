@@ -16,41 +16,31 @@ export type IconName =
 const GLYPHS: Record<IconName, ReactElement> = {
   home: (
     <>
-      <path d="M3 10.5 12 3l9 7.5" />
-      <path d="M5.5 9.5V21h13V9.5" />
-      <path d="M10 21v-6h4v6" />
+      <path d="M4 21V10a8 8 0 0 1 16 0v11zM7 12v-2a5 5 0 0 1 10 0v2zM4 15h16M9 16l3 4 3-4"/>
+      <circle cx="12" cy="10" r="1.7"/>
     </>
   ),
   career: (
     <>
-      <path d="M3 20h18" />
-      <path d="M5.5 20V12" />
-      <path d="M10 20V8.5" />
-      <path d="M14.5 20V5" />
-      <path d="M19 20v-4.5" />
+      <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/>
+      <path d="M5 12a7 7 0 0 1 7-7M19 12a7 7 0 0 1-7 7M11 12h2"/>
     </>
   ),
   studio: (
     <>
-      <path d="M7 3v18" />
-      <path d="M12 3v18" />
-      <path d="M17 3v18" />
-      <path d="M4.5 9h5" />
-      <path d="M9.5 15h5" />
-      <path d="M14.5 7h5" />
+      <rect x="7" y="2" width="10" height="13" rx="5"/>
+      <path d="M4 10a8 8 0 0 0 16 0M12 18v4M8 22h8M7 7h3m4 0h3M7 10h3m4 0h3"/>
     </>
   ),
   live: (
     <>
-      <path d="M3 8h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4V8Z" />
-      <path d="M9 8v12" strokeDasharray="2 3" />
+      <path d="M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4zM16 6v2m0 3v2m0 3v2"/>
+      <path d="m9 8 1 3 3 .2-2.4 1.8.8 3L9 14l-2.4 2 .8-3L5 11.2 8 11z"/>
     </>
   ),
   office: (
     <>
-      <path d="M3 8h18v12H3z" />
-      <path d="M9 8V5h6v3" />
-      <path d="M3 13h18" />
+      <path d="M2 5h20v14H2zM3 6l9 7 9-7M3 18l6-7m6 0 6 7"/>
     </>
   ),
   settings: (

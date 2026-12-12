@@ -22,8 +22,8 @@ export default function SetupScreen(game: any) {
 
   return (
     <div className="setup-screen">
-      <div className="animate-fadeIn">
-        <div className="setup-kicker">Start a new chapter</div>
+      <div className="registration"><div className="artist-print" aria-hidden="true" />
+        <div className="setup-kicker">Dusty Strings • Artist registration</div>
         <div className="pg-title" style={{ marginBottom: 6 }}>Build your act</div>
         <p className="setup-intro">Choose the sound and hometown that shape your first opportunities. You can change direction later, but your origin story stays with you.</p>
 
@@ -31,7 +31,7 @@ export default function SetupScreen(game: any) {
           <label htmlFor="artist-name">Artist Name</label>
           <div style={{ display: "flex", gap: 8 }}>
             <input id="artist-name" type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter name or roll the dice" style={{ flex: 1 }} />
-            <button type="button" className="btn" onClick={() => setName(generateRandomName())} title="Generate random name" aria-label="Generate random artist name">🎲</button>
+            <button type="button" className="btn" onClick={() => setName(generateRandomName())} title="Generate random name" aria-label="Generate random artist name">⚄</button>
           </div>
         </div>
 
@@ -39,7 +39,10 @@ export default function SetupScreen(game: any) {
           <label>Genre</label>
           <div className="g2">
             {(["Country", "Blues"] as Genre[]).map((g) => (
-              <button key={g} className={`btn ${genre === g ? "btn-lime" : ""}`} onClick={() => setGenre(g)}>{g}</button>
+              <button key={g} className={`btn ${genre === g ? "btn-lime" : ""}`} aria-pressed={genre === g} onClick={() => {
+                setGenre(g);
+                if (genre !== g) setArch(g === "Country" ? "outlaw" : "delta_blues");
+              }}>{g}</button>
             ))}
           </div>
         </div>
@@ -61,7 +64,7 @@ export default function SetupScreen(game: any) {
                   <div>
                     <div className="pick-name">{a.name}</div>
                     <div className="pick-bio">{a.desc}</div>
-                    <div className="pick-meta">Career edge: {a.bonus}</div>
+                    {arch === a.id && <div className="pick-meta">★ Selected act</div>}
                   </div>
                 </ActionCard>
               ))}

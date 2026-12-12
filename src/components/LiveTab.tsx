@@ -208,6 +208,11 @@ export default function LiveTab(game: LiveTabProps) {
                 </div>
               </div>
               <div className="card-sm" style={{ marginBottom: 8 }}>
+                {state.tourQueue.length > 0 && (
+                  <ol className="route-strip" aria-label="Tour itinerary">
+                    {state.tourQueue.map((stop, i) => <li key={i}><b>{i+1}</b>{stop.cityName}</li>)}
+                  </ol>
+                )}
                 <div className="tip-text">{route.stops} stops · {fmt(route.seats)} seats · base door {fmtMoney(route.soldOutDoor)}</div>
                 <div className="tip-text">Launch {fmtMoney(route.launchCost)} · projected fatigue +{route.fatigue} · ≈{route.weeks} week{route.weeks === 1 ? "" : "s"} at this pace</div>
                 {routeForecast.stops.length > 0 && (
@@ -483,7 +488,7 @@ export default function LiveTab(game: LiveTabProps) {
       {state.tourHistory?.slice(0, 10).map((h, i: number) => (
         <div className="news-item" key={i}>
           <div className="news-week">W{h.week}</div>
-          <div><b>{h.cityName}</b> @ {h.venueName} — {h.attendancePct}% full • {fmtMoney(h.net)} net</div>
+          <div>{h.venueCap > 0 && h.seats >= h.venueCap && <span className="ink-stamp">Sold out</span>}<b>{h.cityName}</b> @ {h.venueName} — {h.attendancePct}% full • {fmtMoney(h.net)} net</div>
         </div>
       ))}
     </div>

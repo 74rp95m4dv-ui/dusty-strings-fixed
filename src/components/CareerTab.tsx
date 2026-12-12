@@ -76,7 +76,7 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
           <section className="card career-hub-hero">
             <div>
               <div className="home-eyebrow">Career tier</div>
-              <div className="career-hub-title">{tier.icon} {tier.name}</div>
+              <div className="career-hub-title">{tier.name}</div>
               <p className="tip-text">{tier.flavor}</p>
             </div>
             <div className="career-hub-score"><strong>{legacy.score}</strong><span>/100 legacy</span></div>
@@ -320,7 +320,7 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
               const award = AWARDS.find(item => item.id === id);
               return (
                 <div className="award-card" key={id}>
-                  <div className="award-icon">🏆</div>
+                  <div className="award-icon">✪</div>
                   <div className="award-info">
                     <div className="award-name">{award?.name ?? id}</div>
                     <div className="award-desc">{award?.desc}</div>

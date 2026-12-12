@@ -108,12 +108,12 @@ const s = game.state;
     id === "office" ? officeAlerts : id === "live" ? liveAlerts : id === "music" ? musicAlerts : 0;
 
   return (
-    <div className="ds-shell">
+    <div className="ds-shell" data-room={tab}>
       {/* Channel rail — vertical on desktop, bottom bar on phones */}
       <aside className="ds-rail" aria-label="Sections">
         <div className="ds-rail__brand">
           <span className="ds-monogram">DS</span>
-          <span className="ds-catalog">EST. 74</span>
+          <span className="ds-catalog">HI-FI</span>
         </div>
         <nav className="ds-rail__nav">
           {TABS.map((t) => {
@@ -133,7 +133,7 @@ const s = game.state;
             );
           })}
         </nav>
-        <div className="ds-rail__foot">SIDE A</div>
+        <div className="ds-rail__foot">★ 45 RPM ★</div>
       </aside>
 
       {/* Console strip */}
@@ -171,7 +171,7 @@ const s = game.state;
 
       {/* Main Content */}
       <main className="ds-content">
-        <div className="ds-page">
+        <div key={tab} className="ds-page">
           {tab === "home" && (
             <DashboardTab
               {...game}
@@ -205,6 +205,8 @@ const s = game.state;
         <div className="modal-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) game.doDismissEvent(); }}>
           <Dialog titleId="news-dialog-title" onClose={game.doDismissEvent}>
             <div className="modal-title" id="news-dialog-title">News</div>
+            {s.pendingEvent.type === "bad" && s.pendingEvent.msg.includes("passed on the counter.") &&
+              <span className="ink-stamp">Rejected</span>}
             <div style={{ fontSize: 14, lineHeight: 1.6 }}>{s.pendingEvent.msg}</div>
             <div className="modal-footer">
               <button data-dialog-initial className="btn btn-lime btn-block" onClick={game.doDismissEvent}>

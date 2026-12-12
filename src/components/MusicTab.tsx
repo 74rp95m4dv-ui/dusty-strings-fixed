@@ -1,3 +1,4 @@
+import Dial from "./ui/Dial";
 import { useState } from "react";
 import { buildChart, fmt, fmtMoney, getTrackDevelopment, SPOTIFY_MIN_STREAMS, STREAMING_PLATFORMS, BASE_STREAMING_RATE, getMarketEra, getReleaseFormat, RELEASE_FORMATS, CAREER_IDENTITIES, type CampaignAllocation, type GameState, type ReleaseFormat, type TrackEntry, type UnreleasedProject } from "../gameLogic";
 import { formatOriginEffect, getSignatureSongView } from "../gameSystems/songbook";
@@ -47,7 +48,7 @@ export default function MusicTab(game: MusicTabProps) {
   const historyRevenue = activeRelease && "revenue" in activeRelease ? activeRelease.revenue : 0;
 
   return <div className="animate-fadeIn music-workspace">
-    <header className="music-header"><div><div className="pg-title">Studio</div><div className="tip-text">Pick a project or release, then work the catalog.</div></div><div className="music-header-stat"><span>This week</span><strong>{fmt(weeklyStreams)}</strong><small>{fmtMoney(weeklyRevenue)}</small></div></header>
+    <header className="music-header"><div><div className="pg-title">Studio</div><div className="tip-text">Pick a project or release, then work the catalog.</div></div><div className="deck"><Dial label="Energy" value={state.energy} /><Dial label="Hype" value={state.hype} /></div><div className="music-header-stat"><span>This week</span><strong>{fmt(weeklyStreams)}</strong><small>{fmtMoney(weeklyRevenue)}</small></div></header>
     <section className="music-insight-summary music-market-summary"><div><span>Market year</span><strong>{state.currentYear}</strong></div><div className="music-market-brief"><span>{era.name}</span><strong>{era.marketNote}</strong><small>{era.promotionNote}</small></div><div><span>Formats</span><strong>{era.formats.map(format => RELEASE_FORMATS[format].short).join(" · ")}</strong></div></section>
     {identity && <div className="tip-text" style={{ marginTop: 8 }}>Public identity: <b>{identity.title}</b> · {identity.perk}</div>}
     <div className="music-switcher" role="tablist" aria-label="Studio views"><button role="tab" aria-selected={view === "workspace"} className={view === "workspace" ? "active" : ""} onClick={() => setView("workspace")}>Sessions</button><button role="tab" aria-selected={view === "insights"} className={view === "insights" ? "active" : ""} onClick={() => setView("insights")}>Streaming</button><button role="tab" aria-selected={view === "songbook"} className={view === "songbook" ? "active" : ""} onClick={() => setView("songbook")}>Songbook</button></div>

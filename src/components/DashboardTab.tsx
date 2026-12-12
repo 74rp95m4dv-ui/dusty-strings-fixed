@@ -66,7 +66,7 @@ export default function DashboardTab(props: DashboardProps) {
   return (
     <div className="ds-dash">
       <PageHead
-        kicker={`Career dashboard · Week ${s.week}`}
+        kicker={`Weekly planner · Week ${s.week}`}
         title={tier?.name || "Independent Artist"}
         dek={burn.desc}
         aside={
@@ -365,7 +365,10 @@ export default function DashboardTab(props: DashboardProps) {
                 {s.log.slice(0, 3).map((entry, i: number) => (
                   <div className={`ds-dispatch__item ${entry.type === "good" || entry.type === "great" ? "is-good" : entry.type === "bad" ? "is-bad" : ""}`} key={i}>
                     <span className="ds-dispatch__week">W{entry.week}</span>
-                    <p className="ds-dispatch__text">{entry.msg}</p>
+                    <p className="ds-dispatch__text">
+                      {/^Paid off the .* loan early\./.test(entry.msg) && <span className="ink-stamp">Paid</span>}
+                      {entry.msg}
+                    </p>
                   </div>
                 ))}
               </div>

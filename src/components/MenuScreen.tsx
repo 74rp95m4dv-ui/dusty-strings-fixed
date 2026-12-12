@@ -1,46 +1,48 @@
+import { useState } from "react";
 import type { useGameState } from "../useGameState";
+import SettingsModal from "./SettingsModal";
 
 export default function MenuScreen(game: ReturnType<typeof useGameState>) {
+  const [settings, setSettings] = useState(false);
+  const keys = [
+    ...(game.hasSave ? [{ title: "Continue Career", action: game.loadGame }] : []),
+    { title: "New Career", action: game.goToSetup },
+    { title: "Settings", action: () => setSettings(true) },
+  ];
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", textAlign: "center", minHeight: "100dvh", padding: "40px 20px 100px", overflowY: "auto" }}>
-      <div className="animate-fadeInUp">
-        <div style={{ fontFamily: "var(--head)", fontSize: 42, fontWeight: 900, fontStyle: "italic", color: "var(--amber)", marginBottom: 8 }}>
-          Dusty Strings
+    <main className="saloon">
+      <h1 className="sr-only">Dusty Strings</h1>
+      <div className="saloon-stage">
+        <div className="saloon-room">
+          <div className="selector">
+            {keys.map(({ title, action }, i) => (
+              <button key={title} type="button" onClick={action}>
+                <span aria-hidden="true">A{i + 1}</span>{title}<i aria-hidden="true">✦</i>
+              </button>
+            ))}
+          </div>
         </div>
-        <div style={{ color: "var(--muted2)", fontSize: 13, marginBottom: 40, fontStyle: "italic" }}>
-          A country & blues career simulation
-        </div>
-        {game.saveIssue && (
-          <section className="save-notice" role="alert" aria-live="assertive">
-            <strong>Save recovery</strong>
-            <p>{game.saveIssue}</p>
-            <div className="save-notice-actions">
-              <button className="btn btn-sm" onClick={game.restoreBackup}>Restore backup</button>
-              <button className="btn btn-sm btn-ghost" onClick={game.dismissSaveIssue}>Dismiss</button>
-            </div>
-          </section>
-        )}
-        {game.hasSave && (
-          <button className="btn btn-lime btn-block" onClick={game.loadGame} style={{ marginBottom: 12, maxWidth: 280 }}>
-            Continue Career
-          </button>
-        )}
-        <button className="btn btn-block" onClick={game.goToSetup} style={{ marginBottom: 12, maxWidth: 280 }}>
-          New Career
-        </button>
-        {(game.hasSave || game.saveIssue) && (
-          <button className="btn btn-ghost btn-block" onClick={game.clearSave} style={{ maxWidth: 280 }}>
-            Reset Local Save
-          </button>
-        )}
-        <section className="save-help" aria-label="How saves work">
-          <strong>How saves work</strong>
-          <p>Your career is stored only in this browser. Dusty Strings keeps a recent backup before every save; clearing browser data also removes both copies.</p>
-        </section>
-        <div style={{ marginTop: 40, fontSize: 11, color: "var(--muted)", fontFamily: "var(--mono)" }}>
-          v2.0 • Mobile-first • Save is local
+        <div className="saloon-foot">
+          <span>★ &nbsp; Country &amp; Blues Career Simulator &nbsp; ★</span>
+          <details>
+            <summary>How saves work</summary>
+            <p>Your career and its backup live in this browser. Clearing browser data removes both copies.</p>
+          </details>
+          {(game.hasSave || game.saveIssue) && <button onClick={game.clearSave}>Reset Local Save</button>}
         </div>
       </div>
-    </div>
+      {game.saveIssue && (
+        <section className="save-notice" role="alert">
+          <strong>Save recovery</strong>
+          <p>{game.saveIssue}</p>
+          <div className="save-notice-actions">
+            <button className="btn btn-sm" onClick={game.restoreBackup}>Restore backup</button>
+            <button className="btn btn-sm btn-ghost" onClick={game.dismissSaveIssue}>Dismiss</button>
+          </div>
+        </section>
+      )}
+      {settings && <SettingsModal onClose={() => setSettings(false)} />}
+    </main>
   );
 }

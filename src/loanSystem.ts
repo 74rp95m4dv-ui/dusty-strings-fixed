@@ -55,7 +55,7 @@ export function collectLoanPayment(state: GameState): number {
   if (!loan) return 0;
 
   const due = getLoanDue(loan);
-  const paid = Math.min(Math.max(0, state.money), due);
+  const paid = Math.min(Math.max(0, Math.floor(state.money)), due);
   state.money -= paid;
   loan.remainingBalance = Math.max(0, loan.remainingBalance - paid);
 

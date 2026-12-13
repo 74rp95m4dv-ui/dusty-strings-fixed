@@ -64,7 +64,7 @@ describe("regional audiences", () => {
     const totalSeats = firstVenue.cap + secondVenue.cap;
     expect(snapshot.stops).toBe(2);
     expect(snapshot.seats).toBe(totalSeats);
-    expect(snapshot.launchCost).toBe(firstVenue.cost + first.travelCost + secondVenue.cost + second.travelCost);
+    expect(snapshot.launchCost).toBe(first.travelCost + second.travelCost + Math.floor(firstVenue.cost*.3) + Math.floor(secondVenue.cost*.3) + 120);
     expect(snapshot.fatigue).toBe(20);
     expect(snapshot.soldOutDoor).toBe(Math.floor(totalSeats * 12 * 1.5));
   });

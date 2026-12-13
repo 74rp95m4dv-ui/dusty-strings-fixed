@@ -1,3 +1,4 @@
+import { Accounts, TermsNote } from "./Accounts";
 import { useState } from "react";
 import {
   BRAND_DEALS, fmtMoney, fmtPercent,
@@ -13,7 +14,7 @@ import Dialog from "./ui/Dialog";
 type OfficeSubtab = "deals" | "merch" | "finances";
 
 type OfficeTabProps = Pick<GameController,
-  "state" | "doSignBrandDeal" | "doDropLabel" | "doDropManager" | "doSwitchGenre" |
+  "state" | "doFinancialChoice" | "doSignBrandDeal" | "doDropLabel" | "doDropManager" | "doSwitchGenre" |
   "doDismissLabelOffers" | "doDismissManagerOffers" | "doAcceptLabelOffer" |
   "doAcceptManagerOffer" | "doAcceptPublishingOffer" | "doDismissPublishingOffers" |
   "doAcceptSyncOffer" | "doDismissSyncOffers" | "doTakeLoan" | "doPayOffLoan"
@@ -36,11 +37,6 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
   const recurringForecast = forecastRecurringEconomy(state);
   const merch = weeklyLabelMerchBreakdown(state);
   const loanOfferToConfirm = LOAN_OFFERS.find(offer => offer.id === confirmLoanId) ?? null;
-
-  const totalIncome =
-    (state.catalog.reduce((s, t) => s + (t.streamStats?.weeklyRevenue || 0), 0)) +
-    (state.activeBrandDeals.reduce((s, d) => s + d.weeklyIncome, 0)) +
-    weeklyLabelMerchRoyalty(state);
 
   return (
     <div className="animate-fadeIn">
@@ -71,7 +67,7 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
               <div>
                 <div style={{ fontSize: 14, fontWeight: 700 }}>{state.currentManager.name}</div>
                 <div className="tip-text" style={{ marginTop: 2 }}>
-                  {fmtMoney(state.currentManager.weeklyFee)}/wk • +{Math.round(state.currentManager.showRevPct * 100)}% shows
+                  {state.finance ? fmtPercent(state.currentManager.showRevPct)+" commission" : fmtMoney(state.currentManager.weeklyFee)+"/wk • +"+fmtPercent(state.currentManager.showRevPct)+" shows"}
                 </div>
                 <button className="btn btn-sm btn-danger" style={{ marginTop: 8 }} onClick={doDropManager}>
                   Part Ways
@@ -85,7 +81,7 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
                     <div className="pick-card" key={offer.managerId}>
                       <div>
                         <div className="pick-name">{M?.name}</div>
-                        <div className="pick-meta">{fmtMoney(offer.weeklyFee)}/wk • +{Math.round(offer.showRevPct * 100)}% show bonus</div>
+                        <div className="pick-meta">{state.finance?fmtPercent(offer.showRevPct)+" commission":fmtMoney(offer.weeklyFee)+"/wk • +"+fmtPercent(offer.showRevPct)+" show bonus"}</div>
                       </div>
                       <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
                         <button className="btn btn-sm btn-lime" onClick={() => doAcceptManagerOffer(offer.managerId)}>Sign</button>
@@ -209,10 +205,11 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
       {/* FINANCES */}
       {sub === "finances" && (
         <div className="stagger-1">
+          <Accounts state={state} choose={game.doFinancialChoice}/>
           <div className="card">
-            <div className="card-title">Expected Recurring Week</div>
+            <div className="card-title">Next week · expected cash</div>
             <div className="finance-row">
-              <span className="finance-label">Catalog streaming</span>
+              <span className="finance-label">{state.finance?"Master and publishing payments":"Catalog receipts"}</span>
               <span className="finance-value text-sage">
                 {fmtMoney(recurringForecast.market)}
               </span>
@@ -260,7 +257,7 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
             </div>
             <hr />
             <div className="finance-row">
-              <span className="finance-label">Expected recurring net</span>
+              <span className="finance-label">Next week’s expected net</span>
               <span className={`finance-value ${recurringForecast.net >= 0 ? "text-sage" : "text-rust"}`} style={{ fontSize: 16 }}>
                 {recurringForecast.net >= 0 ? "+" : ""}{fmtMoney(recurringForecast.net)}
               </span>
@@ -271,8 +268,8 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
             </div>
             <details className="finance-explainer">
               <summary>How money and contracts work</summary>
-              <p>360 cuts come off each revenue stream before royalties. Advances and recording-fund spending are recouped from the label's share; royalties start after recoupment.</p>
-              <p>Fan-scaled actions are capped by fame. Ending a week in the red charges an overdraft fee; four straight negative weeks can trigger emergency day work.</p>
+              <p>{state.finance?"Recording advances and eligible fund draws are recovered from artist royalties. The contract states whether other label shares count. Check invoices for payment dates.":"Recording advances and fund draws recoup from the label share. Bonus royalties start after recoupment."}</p>
+              <p>Ending a week in the red incurs an overdraft fee. Four consecutive negative weeks can trigger emergency day work.</p>
             </details>
           </div>
 
@@ -397,6 +394,7 @@ function LabelContractCard({ state, onDrop, onSign, onView, onDismiss }: {
           <div className="contract-section-title">
             360 Participation <span style={{ color: threeSixty.color, fontWeight: 700 }}>({threeSixty.severity})</span>
           </div>
+          <TermsNote contract={lbl}/>
           <div className="cuts-grid">
             <CutPill label="Master cut" value={lbl.streamingCut} />
             <CutPill label="Tour cut" value={lbl.tourGrossCut} />
@@ -468,6 +466,7 @@ function LabelContractCard({ state, onDrop, onSign, onView, onDismiss }: {
               <QuickStat label="Royalty" value={fmtPercent(offer.royaltyRate)} good={offer.royaltyRate >= 0.18} />
               <QuickStat label="360" value={threeSixty.severity} color={threeSixty.color} />
             </div>
+            <TermsNote contract={offer}/>
             <div className="offer-fit">{offer.fitNote}</div>
             <div className="offer-actions">
               <button className="btn btn-sm" onClick={(e) => { e.stopPropagation(); onSign(offer); }}>Sign Deal</button>

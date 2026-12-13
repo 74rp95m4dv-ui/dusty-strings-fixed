@@ -60,7 +60,7 @@ export function normalizeGameState(state: GameState): GameState {
   state.fans = wholeAtLeast(state.fans, 0);
   state.superfans = Math.min(state.fans, wholeAtLeast(state.superfans, 0));
   state.totalStreams = wholeAtLeast(state.totalStreams, 0);
-  state.totalEarned = wholeAtLeast(state.totalEarned, 0);
+  state.totalEarned = Math.max(0,Math.round(finite(state.totalEarned,0)*100)/100);
   state.chartPosition = typeof state.chartPosition === "number" && Number.isInteger(state.chartPosition) && state.chartPosition > 0 ? state.chartPosition : null;
   state.peakChart = typeof state.peakChart === "number" && Number.isInteger(state.peakChart) && state.peakChart > 0 ? state.peakChart : null;
   state.chartHistory = (Array.isArray(state.chartHistory) ? state.chartHistory : []).slice(-52).map(value => wholeAtLeast(value, 0));
@@ -135,7 +135,7 @@ export function normalizeGameState(state: GameState): GameState {
   state.completedFestivals = [...new Set((state.completedFestivals ?? []).filter(Boolean))];
   state.festivalBookings = uniqueByKey(state.festivalBookings, booking => booking?.festivalId);
   state.pendingFestivalOffers = uniqueByKey(state.pendingFestivalOffers, booking => booking?.festivalId);
-  state.weeklyLedger = (Array.isArray(state.weeklyLedger) ? state.weeklyLedger : []).slice(0, 16);
+  state.weeklyLedger = (Array.isArray(state.weeklyLedger) ? state.weeklyLedger : []).slice(0, 52);
   if (!state.activeLoan || typeof state.activeLoan !== "object") state.activeLoan = null;
   else {
     const loan = state.activeLoan;

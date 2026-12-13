@@ -1,3 +1,4 @@
+import { TermsNote } from "./Accounts";
 import { fmtMoney, fmtPercent, getLabel, getRiskLabel, get360Summary } from "../gameLogic";
 import type { LabelCounterFocus, LabelOffer } from "../gameLogic";
 
@@ -52,6 +53,7 @@ export default function LabelOfferModal({ offer, allOffers, state, onSign, onCou
         </div>
         <div className="offer-section">
           <div className="offer-section-title">360 Participation</div>
+          <TermsNote contract={offer}/>
           <div className="cuts-visual">
             {Object.entries({
               "Master cut": offer.streamingCut,
@@ -85,10 +87,18 @@ export default function LabelOfferModal({ offer, allOffers, state, onSign, onCou
             <>
               <div className="tip-text">Ask for one improvement. They may accept — or pull the advance back.</div>
               <div className="offer-counter-grid">
-                <button className="btn btn-sm" onClick={() => onCounter(offer.labelId, "advance")}>More advance</button>
+                {offer.terms && <>
+                  {offer.terms.basis!=="none"&&offer.terms.basis!=="profit"&&<button className="btn" onClick={()=>onCounter(offer.labelId,"basis")}>Tour profit only</button>}
+                  {!offer.terms.owns&&<button className="btn" onClick={()=>onCounter(offer.labelId,"ownership")}>Keep masters</button>}
+                  {offer.crossCollateralization&&<button className="btn" onClick={()=>onCounter(offer.labelId,"cross")}>Separate revenue streams</button>}
+                  {offer.recordingFund>0&&<button className="btn" onClick={()=>onCounter(offer.labelId,"budget")}>Bigger recording fund</button>}
+                  {offer.recordingFund>0&&<button className="btn" onClick={()=>onCounter(offer.labelId,"expenses")}>Recoup half the fund</button>}
+                  <button className="btn" onClick={()=>onCounter(offer.labelId,"marketing")}>More marketing</button>
+                </>}
+                {(offer.advance>0)&&<button className="btn btn-sm" onClick={() => onCounter(offer.labelId, "advance")}>More advance</button>}
                 <button className="btn btn-sm" onClick={() => onCounter(offer.labelId, "royalty")}>Higher royalty</button>
                 <button className="btn btn-sm" onClick={() => onCounter(offer.labelId, "term")}>Shorter term</button>
-                <button className="btn btn-sm" onClick={() => onCounter(offer.labelId, "cuts")}>Lower 360 cuts</button>
+                {(!offer.terms || offer.terms.basis!=='none')&&<button className="btn btn-sm" onClick={() => onCounter(offer.labelId, "cuts")}>Lower 360 cuts</button>}
               </div>
             </>
           )}

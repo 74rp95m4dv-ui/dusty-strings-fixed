@@ -1,3 +1,4 @@
+import { RouteBudget } from "../Accounts";
 import { useState } from "react";
 import { CITIES, VENUES, TOUR_PACES, fmt, fmtMoney } from "../../gameLogic";
 import { getTourRouteSnapshot, regionalDemandLabel } from "../../gameSystems/careerDepth";
@@ -9,11 +10,11 @@ const bandClass = (lowPct: number, highPct: number) => {
   return mid >= 80 ? "hot" : mid < 35 ? "cold" : "";
 };
 
-export default function TourPlannerDrawer({ state, doToggleTourCity, doSetVenueTier, doSetTicketMult, doSetTourPace, doStartTour, onClose, onSwitchTab }: any) {
+export default function TourPlannerDrawer({ state, doToggleTourCity, doSetVenueTier, doSetTicketMult, doSetTourPace, doStartTour, doFinancialChoice, onClose, onSwitchTab }: any) {
   const [confirmLaunch, setConfirmLaunch] = useState(false);
   const inQueue = new Set(state.tourQueue.map((q: any) => q.cityName));
-  const upfront = state.tourQueue.reduce((s: number, q: any) => s + q.travelCost + q.venueCost, 0);
   const route = getTourRouteSnapshot(state);
+  const upfront = route.launchCost;
   const routeForecast = forecastRoute(state);
 
   return (
@@ -72,7 +73,7 @@ export default function TourPlannerDrawer({ state, doToggleTourCity, doSetVenueT
               <button key={c.name} type="button" className={`city-row ${isIn ? "booked" : ""}`} onClick={() => doToggleTourCity(c.name)} aria-pressed={isIn}>
                 <div>
                   <div style={{ fontSize: 13, fontWeight: 700 }}>{c.name}</div>
-                  <div className="tip-text">{open?.name ?? v.name} • {fmt(forecast?.capacity ?? v.cap)} cap • {fmtMoney((open?.cost ?? v.cost) + c.travelCost)}</div>
+                  <div className="tip-text">{open?.name ?? v.name} • {fmt(forecast?.capacity ?? v.cap)} cap</div>
                   <div className="tip-text">{regionalDemandLabel(state, c.name)}</div>
                   {forecast && (
                     <div className="scene-forecast">
@@ -88,6 +89,7 @@ export default function TourPlannerDrawer({ state, doToggleTourCity, doSetVenueT
           })}
         </div>
 
+        <RouteBudget state={state} choose={doFinancialChoice}/>
         <div className="tip-text" style={{ marginBottom: 8 }}>Launch cost: {fmtMoney(upfront)} now. Up to {state.tourPace} stops resolve each week — each one adds fatigue. ≈{route.weeks} week{route.weeks === 1 ? "" : "s"} for this route.</div>
         <button className="btn btn-lime btn-block" disabled={state.tourQueue.length === 0} onClick={() => setConfirmLaunch(true)}>
           Launch Tour ({fmtMoney(upfront)})

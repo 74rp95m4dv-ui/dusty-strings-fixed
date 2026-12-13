@@ -1,3 +1,4 @@
+import { studioRate } from "./gameSystems/prices";
 import {
   ARCHETYPES,
   FEATURES,
@@ -115,7 +116,7 @@ export function getRecordingSessionForecast(state: GameState): RecordingSessionF
   const stage = getProjectPipelineStage(project);
   const mode = RECORDING_MODE_CONFIG[project.mode ?? "standard"];
   const studio = getStudio(project.studioId);
-  const studioCost = Math.floor((studio?.perWeek ?? 0) * mode.costMult);
+  const studioCost = Math.floor(studioRate(studio?.perWeek ?? 0,state) * mode.costMult);
   const focusedCost = stage === "complete" ? 0 : project.tracks.filter(track => getTrackDevelopment(track)[stage].investment === "focused").length * getFocusedSessionCost(studio?.tier ?? 0);
   const featureDiscount = ARCHETYPES[state.archetype]?.bonus === "featureCostDisc" && typeof ARCHETYPES[state.archetype]?.bonusVal === "number"
     ? ARCHETYPES[state.archetype].bonusVal as number

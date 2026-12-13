@@ -1,3 +1,6 @@
+import { quote, routeBookings, settle } from "./gameSystems/road";
+import { cents, dollars, roundCash, prices, studioRate, ticketPrice } from "./gameSystems/prices";
+import { newFinance, commission, actionEntry, accrue, billMaster, masterTerms, payInvoices, bookWeek, updateAccount, restructure, forfeit } from "./gameSystems/books";
 import { useState, useCallback } from "react";
 import {
   GameState, Genre, ReleaseType, SongLifecycle,
@@ -103,8 +106,7 @@ import {
 
 function archHas(arch: string, bonus: string) { return ARCHETYPES[arch]?.bonus === bonus; }
 function archVal(arch: string): number { const v = ARCHETYPES[arch]?.bonusVal; return typeof v === "number" ? v : 1; }
-function tourCostMult(arch: string) { return archHas(arch,"tourCostDiscount") ? archVal(arch) : 1; }
-function showRevBonus(arch: string, managerPct: number) { return (archHas(arch,"midwestShowBonus") ? 1 : 1) * (1 + managerPct); }
+
 function evergreenMult(arch: string) { return archHas(arch,"evergreenBoost") ? archVal(arch) : 1; }
 function featCostMult(arch: string) { return archHas(arch,"featureCostDisc") ? archVal(arch) : 1; }
 function applyArchQuality(arch: string, q: number) {
@@ -134,6 +136,10 @@ function getRecordingFundAvailable(state: GameState, project: NonNullable<GameSt
 /** Routes a label revenue share into recoupment and pays post-recoup royalties. */
 function collectLabelShare(s: GameState, labelShare: number, accounting?: WeeklyLedgerExtras): number {
   if (!s.currentLabel || labelShare <= 0) return 0;
+  if(s.finance) {
+    if(s.currentLabel.crossCollateralization) updateAccount(s,cents(labelShare));
+    return 0;
+  }
   const wasRecouped = s.currentLabel.isRecouped;
   const settlement = settleLabelShare(s.currentLabel, labelShare);
   s.currentLabel.advanceRecouped += settlement.recoupedThisWeek;
@@ -398,11 +404,12 @@ function resolveProjectSongSession(state: GameState, project: NonNullable<GameSt
   return true;
 }
 
-function calcCrewCost(tier:number) { return ({1:120,2:180,3:280,4:450,5:750,6:1500,7:3500} as Record<number,number>)[tier]??120; }
+
 
 function calcMarketRevenue(s: GameState, labelCut: number) {
   const era = getMarketEra(s.currentYear);
   let grossTotal = 0;
+  let writing=0;
   let artistTotal = 0;
   for (const t of s.catalog) {
     const format = t.format ?? "streaming";
@@ -422,7 +429,10 @@ function calcMarketRevenue(s: GameState, labelCut: number) {
       streaming: Math.floor(attention * era.revenueMix.streaming * streamingRate * channelBoost("streaming")),
     };
     const gross = breakdown.physical + breakdown.download + breakdown.streaming;
-    const artist = Math.floor(gross * (1 - labelCut));
+    const statement=s.finance?billMaster(s,t,breakdown):null;
+    writing+=(statement?.writing??0)+(t.master?.pendingWriting??0);
+    if(t.master) t.master.pendingWriting=0;
+    const artist = statement?.artist??Math.floor(gross * (1 - labelCut));
     t.weeklyRevenueBreakdown = breakdown;
     const lifetime = t.lifetimeRevenueBreakdown ?? { physical:0, download:0, streaming:0 };
     lifetime.physical += breakdown.physical;
@@ -430,6 +440,7 @@ function calcMarketRevenue(s: GameState, labelCut: number) {
     lifetime.streaming += breakdown.streaming;
     t.lifetimeRevenueBreakdown = lifetime;
     t.weeklyRevenue = artist;
+    if(s.finance)t.lifetimeRevenue=roundCash((t.lifetimeRevenue??0)+artist);
     if (t.streamStats) {
       t.streamStats.weeklyRevenue = breakdown.streaming;
       t.streamStats.effectiveRate = streamingRate;
@@ -441,7 +452,7 @@ function calcMarketRevenue(s: GameState, labelCut: number) {
     grossTotal += gross;
     artistTotal += artist;
   }
-  return { gross: grossTotal, artist: artistTotal };
+  return { gross: grossTotal, artist: artistTotal, writing };
 }
 
 function classifyLifecycle(quality:number, outcome:string, mkt:number, score:number, arch:string): SongLifecycle {
@@ -570,6 +581,10 @@ function tickRivals(s: GameState): void {
 function refreshInboundOffers(s: GameState): void {
   if (!s.currentManager && (!s.pendingManagerOffers || s.pendingManagerOffers.length === 0)) {
     const offers = generateManagerOffers(s);
+    if(s.finance) for(const offer of offers) {
+      offer.weeklyFee=0;
+      offer.showRevPct=offer.showRevPct>=.2?.2:.15;
+    }
     if (offers.length) {
       s.pendingManagerOffers = offers;
       s.log.unshift({ week: s.week, msg: `${offers.length} manager${offers.length > 1 ? "s" : ""} reached out.`, type: "good" });
@@ -713,16 +728,14 @@ function resolveTourShow(
   const cancelChance = burnoutCancelChance(s.burnout ?? 0);
   if (cancelChance > 0 && Math.random() < cancelChance) {
     // Lost gig: cover travel/crew, ding rep, lose a few casual fans.
-    const lost = show.travelCost + Math.floor(calcCrewCost(show.venueTier) * 0.5);
-    s.money -= lost;
-    accounting.cancelledShowCost = (accounting.cancelledShowCost ?? 0) + lost;
+    const lost=forfeit(s,1,false);
     s.rep = clamp(s.rep - 4, 0, 100);
     // Cancelled = forced rest. Reward a burnout recovery to soften the spiral.
     s.burnout = clamp((s.burnout ?? 0) - 12, 0, 100);
     s.energy = clamp(s.energy + 8, 0, 100);
     const tier = getBurnoutTier(s.burnout ?? 0);
     s.log.unshift({ week:s.week, msg:`CANCELLED: ${show.cityName} @ ${show.venueName} — ${tier.label.toLowerCase()}. -${fmtMoney(lost)} sunk costs. Got some rest.`, type:"bad" });
-    activeTour.progress++;
+
     return { ...empty, cancelled: true };
   }
 
@@ -800,43 +813,26 @@ function resolveTourShow(
   const encore = recordLivePerformance(s);
   const encoreFanBonus = encore ? Math.floor(seats * 0.006) : 0;
   const encoreRepBonus = encore ? (fill >= 0.7 ? 0.5 : 0.25) : 0;
-  const ticket = computeShowTicket({
+  const ticket = ticketPrice(computeShowTicket({
     venueTier: show.venueTier,
     fame: s.fame,
     rep: s.rep,
     ticketMultiplier: activeTour.ticketMult,
     venueTicketMod: venueTicketMod * sceneCtx.ticketMod,
     balanceProfile: s.balanceProfile,
-  });
-  // Door gross
-  const doorGross = seats * ticket;
-  // Merch per head: superfans spend 3-6x more than casuals
-  const sfRatio = s.fans > 0 ? (s.superfans ?? 0) / s.fans : 0;
-  const merchPerHead = Math.floor((3.50 + s.fame*0.08) * (1 + sfRatio*4) * ((show.genreMod[s.genre]??1)>1.2?1.15:1.0));
-  const merchGross = seats * merchPerHead;
-  // Venue guarantee (small rooms pay YOU, big rooms you pay or split door)
-  const venueGuarantee = show.venueTier <= 2 ? Math.floor(roll(120, 350))
-                       : show.venueTier === 3 ? Math.floor(roll(200, 600))
-                       : -Math.floor(show.venueTier * 180 * venueCostMod * liveVenueCostMod);
-  const totalGross = doorGross + merchGross + venueGuarantee;
-  // Expenses: travel, lodging, food, vehicle, crew
-  const people = 1 + 2; // artist + 2 crew minimum
-  const lodgingPerPerson = show.venueTier <= 2 ? 55 : show.venueTier <= 4 ? 85 : 120;
-  const lodging = lodgingPerPerson * people;
-  const food = 28 * people;
-  const travel = show.travelCost; // gas, tolls, van wear for this leg
-  const vehicleFixed = 26; // van payment/insurance/maintenance per day
-  const crewDayRate = [120, 180, 280, 450, 750, 1500, 3500][Math.min(show.venueTier-1, 6)] || 120;
-  const crew = crewDayRate * 2;
-  const totalExpenses = travel + lodging + food + vehicleFixed + crew;
-  const mgrPct = s.currentManager?.showRevPct ?? (s.hasManager ? 0.15 : 0);
-  const revMult=showRevBonus(s.archetype,mgrPct);
-  const preCutNet = (totalGross - totalExpenses) * revMult;
-  const tourCutPct = s.currentLabel?.tourGrossCut ?? (s.labelSigned ? 0.10 : 0);
-  const labelCut = tourCutPct > 0 ? Math.floor(preCutNet * tourCutPct) : 0;
-  const net = Math.floor(preCutNet - labelCut);
-  s.money+=net; s.totalEarned+=Math.max(0,net);
-  if (labelCut > 0) collectLabelShare(s, labelCut, accounting);
+  }),show.venueTier,show.booking?.modern ? show.booking.year : undefined);
+  const booking=show.booking ?? quote(s,show,s.city);
+  const legacyFee=booking.modern ? 0 : show.venueTier<=2 ? Math.floor(roll(120,350))
+    : show.venueTier===3 ? Math.floor(roll(200,600)) : -Math.floor(show.venueTier*180*venueCostMod*liveVenueCostMod);
+  const receipt=settle(s,show,booking,seats,ticket,legacyFee,booking.modern?roll(.85,1.15):1);
+  const doorGross=dollars(receipt.gross), labelCut=dollars(receipt.cut), net=dollars(receipt.net);
+  const crew=dollars(receipt.costs.Crew??receipt.costs["Band, crew & drivers"]??0);
+  s.money=roundCash(s.money+dollars(receipt.cash));
+  s.totalEarned+=Math.max(0,net);
+  if (!booking.modern && labelCut>0) collectLabelShare(s,labelCut,accounting);
+  if (booking.modern && booking.cross && s.currentLabel?.labelId===booking.labelId && s.currentLabel?.signedAtWeek===booking.signed) {
+    collectLabelShare(s,labelCut+dollars(receipt.goods.expenses["Label merchandise"]),accounting);
+  }
   const fG=Math.floor(seats*0.3*((show.genreMod[s.genre]??1)>1.2?1.2:1) * venueFanMod) + setlistFanBonus + encoreFanBonus;
   s.fans+=fG;
   // The local scene remembers who played, how full the room was, and whether
@@ -878,8 +874,9 @@ function resolveTourShow(
   s.tourHistory.unshift({
     week:s.week, cityName:show.cityName, venueName:show.venueName,
     venueCap: liveVenueCap, seats, attendancePct: fillPct,
-    ticket, gross, crew, travelCost:show.travelCost, labelCut, net,
+    ticket, gross, crew, travelCost:dollars(booking.travelPaid), labelCut, net, receipt,
   });
+  (activeTour.results??=[]).push(s.tourHistory[0]);
   if (s.tourHistory.length>50) s.tourHistory.length=50;
   const sfNote = sfG > 0 ? ` · +${fmt(sfG)} superfans` : "";
   const setlistNote = setlistSatisfaction ? ` · Setlist: ${setlistSatisfaction.label}` : "";
@@ -912,10 +909,10 @@ function finalizeTourIfComplete(s: GameState): boolean {
   // Build tour wrap presentation before clearing tourActive
   const tourShows = s.tourActive.shows;
   const completedCount = s.tourActive.progress;
-  const recentHistory = (s.tourHistory ?? []).slice(0, completedCount);
-  const totalGross = recentHistory.reduce((a, h) => a + h.gross, 0);
-  const totalExp   = recentHistory.reduce((a, h) => a + (h.crew ?? 0) + h.travelCost + h.labelCut, 0);
-  const totalNet   = recentHistory.reduce((a, h) => a + h.net, 0);
+  const recentHistory=s.tourActive.results??[];
+  const totalGross=recentHistory.reduce((a,h)=>a+(h.receipt?dollars(h.receipt.revenue):h.gross),0);
+  const totalNet=roundCash(recentHistory.reduce((a,h)=>a+h.net,0)-(s.tourActive.lostDeposits??0));
+  const totalExp=roundCash(totalGross-totalNet);
   const avgFill    = recentHistory.length > 0 ? recentHistory.reduce((a, h) => a + h.attendancePct, 0) / recentHistory.length : 0;
   const bestH  = recentHistory.length > 0 ? recentHistory.reduce((a, b) => b.net > a.net ? b : a) : null;
   const worstH = recentHistory.length > 1 ? recentHistory.reduce((a, b) => b.attendancePct < a.attendancePct ? b : a) : null;
@@ -951,6 +948,17 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   };
   s.pendingEvent = null; s.modal = null;
   s.week++; s.weeksSinceRelease++;
+  if(s.tourActive && !s.tourActive.results) {
+    const tour=s.tourActive;
+    tour.results=[];
+    for(const stop of tour.shows.slice(0,tour.progress).reverse()) {
+      const result=s.tourHistory[tour.results.length];
+      if(!result||result.cityName!==stop.cityName||result.venueName!==stop.venueName) break;
+      tour.results.push(result);
+    }
+    tour.results.reverse();
+  }
+  payInvoices(s);
   // Street Circuit shows are chosen during the week and settle alongside the
   // rest of the week's income, so the ledger stays fully reconciled.
   if (s.streetHustle?.pendingPerformance) {
@@ -1028,7 +1036,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     // Mode may modify cost (Rush = 1.5× studio cost)
     const recStudio = getStudio(s.project.studioId);
     if (recStudio && recStudio.perWeek > 0) {
-      const weeklyCost = Math.floor(recStudio.perWeek * modeCfg.costMult);
+      const weeklyCost = Math.floor(studioRate(recStudio.perWeek,s) * modeCfg.costMult);
       const payment = payRecordingCost(s, s.project, weeklyCost);
       if (payment.fromCash > 0) accounting.studioRent = (accounting.studioRent ?? 0) + payment.fromCash;
       if (payment.fromFund > 0) {
@@ -1186,8 +1194,8 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   evaluateSignatureSong(s);
   const streamCutPct = s.currentLabel?.streamingCut ?? (s.labelSigned ? 0.18 : 0);
   const marketIncome = calcMarketRevenue(s, streamCutPct);
-  s.money+=marketIncome.artist; s.totalEarned+=marketIncome.artist;
-  if (s.currentLabel) {
+  if (!s.finance) {s.money+=marketIncome.artist; s.totalEarned+=marketIncome.artist;}
+  if (s.currentLabel && !s.finance) {
     // Streaming pay is already settled by calcMarketRevenue; route the label's
     // share through recoupment and the post-recoup royalty.
     collectLabelShare(s, Math.max(0, marketIncome.gross - marketIncome.artist), accounting);
@@ -1238,13 +1246,16 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
 
   // ── Publishing Deal Accounting ──
   const totalStreams = s.catalog.reduce((sum, t) => sum + t.weeklyStreams, 0);
-  const grossPublishingRev = Math.floor(totalStreams * 0.0012);
+  const grossPublishingRev = s.finance?dollars(marketIncome.writing):Math.floor(totalStreams * 0.0012);
   const labelPublishingCut = s.currentLabel ? clamp(s.currentLabel.publishingCut ?? 0, 0, 1) : 0;
   const labelPublishingShare = Math.floor(grossPublishingRev * labelPublishingCut);
   const publishingAfterLabel = Math.max(0, grossPublishingRev - labelPublishingShare);
   let publishingArtistShare = publishingAfterLabel;
   if (s.currentPublishing) {
-    const acct = runPublishingAccounting(s.currentPublishing, publishingAfterLabel);
+    const earned=roundCash(publishingAfterLabel*s.currentPublishing.artistSplit);
+    const remaining=Math.max(0,s.currentPublishing.advance-s.currentPublishing.advanceRecouped);
+    const acct = s.finance ? {artistShare:Math.max(0,roundCash(earned-remaining)),recouped:Math.min(remaining,earned),isRecouped:earned>=remaining}
+      :runPublishingAccounting(s.currentPublishing, publishingAfterLabel);
     publishingArtistShare = acct.artistShare;
     s.currentPublishing.advanceRecouped += acct.recouped;
     s.currentPublishing.isRecouped = acct.isRecouped;
@@ -1257,9 +1268,12 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
       s.currentPublishing = null;
     }
   }
-  s.money += Math.floor(publishingArtistShare);
-  s.totalEarned += Math.floor(publishingArtistShare);
-  s.totalPublishingRevenue = (s.totalPublishingRevenue || 0) + Math.floor(publishingArtistShare);
+  if(s.finance) accrue(s,"Publishing",publishingArtistShare,13,4);
+  else {
+    s.money += Math.floor(publishingArtistShare);
+    s.totalEarned += Math.floor(publishingArtistShare);
+  }
+  s.totalPublishingRevenue=roundCash((s.totalPublishingRevenue||0)+(s.finance?publishingArtistShare:Math.floor(publishingArtistShare)));
   collectLabelShare(s, labelPublishingShare, accounting);
 
   // Brand deals
@@ -1270,7 +1284,10 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     s.log.unshift({week:s.week,msg:`Brand deal ended: ${d.name}`,type:"neutral"});
     return false;
   });
-  s.money+=brandInc; s.totalEarned+=brandInc;
+  if(s.finance) {
+    s.finance.weekly.gross+=cents(brandInc);
+    accrue(s,"Sponsorship",brandInc,4,1);
+  } else {s.money+=brandInc; s.totalEarned+=brandInc;}
 
   // ── Sellout Score ──
   if (s.selloutScore === undefined) s.selloutScore = 0;
@@ -1297,7 +1314,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
 
       // Apply breakdown effects
       if (eff.showsCancelled && eff.showsCancelled > 0) {
-        s.tourActive.progress += eff.showsCancelled;
+        forfeit(s,eff.showsCancelled,false);
         s.log.unshift({ week: s.week, msg: `${breakdown.emoji} ${breakdown.title}: ${eff.showsCancelled} show(s) cancelled.`, type: "bad" });
       }
       if (eff.moneyCost) {
@@ -1321,8 +1338,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
 
       // Check if tour ended due to cancellations
       if (s.tourActive.progress >= s.tourActive.shows.length) {
-        s.tourActive = null;
-        s.log.unshift({ week: s.week, msg: "Tour ended early due to breakdowns.", type: "bad" });
+        finalizeTourIfComplete(s);
       }
     }
   }
@@ -1363,12 +1379,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
       if (finalizeTourIfComplete(s)) break;
     }
 
-    // A cancelled final date ends the run without a wrap, matching the old
-    // single-show behaviour (the tour simply runs out of booked nights).
-    if (s.tourActive && s.tourActive.progress >= s.tourActive.shows.length) {
-      s.tourActive = null;
-      s.log.unshift({ week:s.week, msg:"Tour ended early.", type:"neutral" });
-    }
+    if (s.tourActive) finalizeTourIfComplete(s);
 
     // One night-in-the-city choice per week, after the last show of the run.
     if (playedThisWeek > 0 && s.tourActive && lastShow) {
@@ -1397,10 +1408,21 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   }
 
   // ── Opening Act Progress ──
-  if (s.activeOpeningAct && s.activeOpeningAct.expiresWeek <= s.week) {
-    s.activeOpeningAct = null;
-    s.openingActProgress = 0;
-    s.log.unshift({ week: s.week, msg: "Opening act slot expired.", type: "neutral" });
+  if (s.activeOpeningAct) {
+    // expiresWeek is the deadline to accept, not the final performance date.
+    const slot = s.activeOpeningAct;
+    if (s.openingActProgress < slot.showsCount) {
+      const net = commission(s, slot.payPerShow, true);
+      accounting.openingIncome = net;
+      s.money += net;
+      s.totalEarned += net;
+      s.openingActProgress++;
+      s.log.unshift({week:s.week, msg:"Opened for "+slot.headlinerName+" ("+s.openingActProgress+"/"+slot.showsCount+") · "+fmtMoney(net), type:"good"});
+    }
+    if (s.openingActProgress >= slot.showsCount) {
+      s.activeOpeningAct = null;
+      s.openingActProgress = 0;
+    }
   }
 
   // ── Festival Performance Check ──
@@ -1410,8 +1432,10 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
         // Perform at festival!
         const fest = FESTIVALS.find(f => f.id === booking.festivalId);
         if (fest) {
-          s.money += booking.pay;
-          s.totalEarned += booking.pay;
+          const festivalNet=commission(s,booking.pay,true);
+          booking.artistPay=festivalNet;
+          s.money += festivalNet;
+          s.totalEarned += festivalNet;
           const fanGain = Math.floor(booking.fanExposure * (1 + s.fame / 100));
           s.fans += fanGain;
           const fameBeforeFestival = s.fame;
@@ -1421,13 +1445,13 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
           booking.completed = true;
           if (!s.completedFestivals) s.completedFestivals = [];
           s.completedFestivals.push(fest.id);
-          s.log.unshift({ week: s.week, msg: `🎪 ${fest.name}: Performed on the ${booking.stage} stage! +${fmtMoney(booking.pay)} · +${fmt(fanGain)} fans`, type: "great" });
-          s.pendingEvent = { msg: `Played ${fest.name}! ${fmtMoney(booking.pay)} payday.`, type: "gold" };
+          s.log.unshift({ week: s.week, msg: `🎪 ${fest.name}: Performed on the ${booking.stage} stage! +${fmtMoney(festivalNet)} · +${fmt(fanGain)} fans`, type: "great" });
+          s.pendingEvent = { msg: `Played ${fest.name}! ${fmtMoney(festivalNet)} payday.`, type: "gold" };
         }
       }
     }
     // Clean up completed bookings older than 4 weeks
-    s.festivalBookings = s.festivalBookings.filter(b => !b.completed || s.week - b.bookedWeek < 4);
+    s.festivalBookings = s.festivalBookings.filter(b => !b.completed || s.week - b.performanceWeek < 4);
   }
 
   // ── Generate Opening Act Offers ──
@@ -1589,13 +1613,21 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
 
   // ── Overdraft and financial crisis ──
   if (s.money < 0) {
-    const overdraft = Math.min(250, Math.max(25, Math.round(Math.abs(s.money) * 0.01)));
+    const overdraft = s.finance ? (s.money>=-250?5:s.money>=-1000?15:s.money>=-5000?35:75)
+      :Math.min(250, Math.max(25, Math.round(Math.abs(s.money) * 0.01)));
     s.money -= overdraft;
     accounting.overdraftCost = (accounting.overdraftCost ?? 0) + overdraft;
     s.log.unshift({ week: s.week, msg: `Overdraft fee: -${fmtMoney(overdraft)}. The bank is watching.`, type: "bad" });
 
-    const priorNegativeWeeks = (s.weeklyLedger ?? []).slice(0, 3).filter(entry => (entry.closingCash ?? 0) < 0).length;
-    if (priorNegativeWeeks >= 3 && (s.cooldowns["financial_crisis"] ?? 0) <= 0) {
+    let priorNegativeWeeks=0;
+    for(const e of s.weeklyLedger.slice(0,3)){if((e.closingCash??0)>=0)break;priorNegativeWeeks++}
+    if(s.finance && priorNegativeWeeks===1 && !s.pendingEvent) s.pendingEvent={msg:"Two weeks in the red. Review expenses and repayment options in Office → Finances.",type:"bad"};
+    if (s.finance && priorNegativeWeeks >= 3 && !s.finance.dayJob) {
+      s.finance.dayJob=true;
+      s.rep=clamp(s.rep-2,0,100);
+      s.pendingEvent={msg:"Four weeks overdrawn. You picked up day work until you have two weeks of bills saved. Each working week costs 20 energy.",type:"bad"};
+    }
+    if (!s.finance && priorNegativeWeeks >= 3 && (s.cooldowns["financial_crisis"] ?? 0) <= 0) {
       const relief = 1000;
       s.money += relief;
       s.totalEarned += relief;
@@ -1607,6 +1639,20 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
       s.log.unshift({ week: s.week, msg: `Financial crisis: you took a week of day work to keep the lights on. +${fmtMoney(relief)}, -20 energy, -2 rep.`, type: "bad" });
       s.pendingEvent = { msg: "You were in the red for four straight weeks. Day work kept the lights on — but the scene noticed.", type: "bad" };
     }
+  }
+
+  // Sustained temporary work gives a stranded artist a way back to booking.
+  if (s.finance?.dayJob) {
+    const reserve=2*calculateWeeklyOverhead(s);
+    if (s.money<reserve) {
+      const pay=Math.round(560*prices(s.currentYear));
+      s.money+=pay;
+      s.totalEarned+=pay;
+      accounting.emergencyIncome=pay;
+      s.energy=clamp(s.energy-20,0,100);
+      s.log.unshift({week:s.week,msg:"Day work · +"+fmtMoney(pay)+" · -20 energy",type:"neutral"});
+    }
+    s.finance.dayJob=s.money<reserve;
   }
 
   // Label contract countdown runs at the end of the week so the label still
@@ -1661,7 +1707,8 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   const storyCashDelta = s.money - storyCashBefore;
   if (storyCashDelta > 0) accounting.storyIncome = (accounting.storyIncome ?? 0) + storyCashDelta;
   else if (storyCashDelta < 0) accounting.storyCost = (accounting.storyCost ?? 0) - storyCashDelta;
-
+  s.money=roundCash(s.money);
+  updateAccount(s);
   return s;
 }
 
@@ -1690,7 +1737,7 @@ export function advanceWithSimulation(prev: GameState): GameState {
     .map(entry => entry.msg);
   const entry = buildWeeklyEconomyLedger(before, s, {
     week: s.week,
-    cashDelta: Math.round(s.money - before.money),
+    cashDelta: roundCash(s.money - before.money),
     fanDelta: Math.round(s.fans - before.fans),
     fameDelta,
     fameBySource,
@@ -1704,7 +1751,8 @@ export function advanceWithSimulation(prev: GameState): GameState {
     highlights,
     ...accounting,
   });
-  s.weeklyLedger = [entry, ...(s.weeklyLedger ?? [])].slice(0, 16);
+  bookWeek(s,entry,before.activeLoan);
+  s.weeklyLedger = [entry, ...(s.weeklyLedger ?? [])].slice(0, 52);
   return s;
 }
 
@@ -1795,6 +1843,7 @@ export function useGameState() {
     setState(prev=>{
       const next = JSON.parse(JSON.stringify(prev)) as GameState;
       const updated = withSimulationRandom(next, () => fn(next)).result;
+      actionEntry(prev,updated);
       applyCareerProgressionCaps(updated);
       const result = normalizeGameState(updated);
       saveToDisk(result);
@@ -1897,6 +1946,7 @@ export function useGameState() {
 
   const startNewGame = useCallback((name:string,genre:Genre,city:string,archetype:string,origin:"standard"|"street_hustle"="standard")=>{
     const s:GameState={...INITIAL_STATE,screen:"game",hasSave:false,balanceProfile:"progression_v2",overheadModel:"gentle_ramp",artistName:name,genre,city,archetype, simulation:createSimulation(), weeklyLedger:[],
+      finance:newFinance(),cashJournal:[],
       qualityBase:archHas(archetype,"acousticQBonus")?35+archVal(archetype):35,
       trends:{Country:1,Blues:1},
       themeCounts:{},
@@ -1930,6 +1980,13 @@ export function useGameState() {
     setState({ ...next, hasSave: true });
   },[]);
 
+  const doFinancialChoice=useCallback((choice:"agent"|"business"|"lawyer"|"restructure"|"deal",deal?:import("./gameSystems/road").Deal)=>upd(s=>{
+    if(!s.finance)return s;
+    if(choice==="restructure") restructure(s);
+    else if(choice==="deal") s.finance.deal=deal??null;
+    else s.finance[choice]=!s.finance[choice];
+    return s;
+  }),[upd]);
   const doAdvance = useCallback(() => setState(prev => {
     const next = normalizeGameState(advanceWithSimulation(JSON.parse(JSON.stringify(prev)) as GameState));
     saveToDisk(next);
@@ -2546,7 +2603,7 @@ export function useGameState() {
     // party-heavy = more streams + fans, literary-heavy = critic rep but slower
     // commercial pickup. Co-writers add a smaller-than-feature fan bump.
     const writingMix = computeAlbumWritingMix(p.tracks);
-    const revenue=Math.floor(bRev*rm[outcome]*roll(0.7,1.4)*revMult2*readiness.releaseMultiplier);
+    let revenue=Math.floor(bRev*rm[outcome]*roll(0.7,1.4)*revMult2*readiness.releaseMultiplier);
     let fansG=Math.floor(bFan*fm[outcome]*roll(0.7,1.4)*fanMult*themeFanMult*writingMix.fanMult*readiness.releaseMultiplier);
     for(const t of p.tracks){
       if(t.featId){
@@ -2584,6 +2641,7 @@ export function useGameState() {
     const headline=rnd(criticBand.headlines);
     const cid=createGameEntityId(s, "release");
     s.catalog.push({
+    master:s.finance?masterTerms(s,p.tracks,!["self","none","home"].includes(p.producerId)):undefined,
     id:cid,title:p.title,type:p.type,genre:p.genre,quality:q,appeal:avgAppeal,leadTrackIndex,outcome,lifecycle,
     decayRate:lcP.decayRate,streamFloor:Math.floor(peakStr*lcP.floorPct),
     weeklyStreams:peakStr,peakStreams:peakStr,totalStreams:0,
@@ -2617,7 +2675,18 @@ export function useGameState() {
     weeklyRevenue: 0,
     revenueHistory: [],
   });
-    s.money+=revenue; s.totalEarned+=revenue; s.fans+=fansG;
+    if(s.finance){
+      const release=s.catalog[s.catalog.length-1];
+      const launch={physical:0,download:0,streaming:0};
+      launch[format==="streaming"?"streaming":format==="download"?"download":"physical"]=revenue;
+      // First-week orders follow the same terms and payment calendar as catalog sales.
+      const statement=billMaster(s,release,launch);
+      release.lifetimeRevenueBreakdown={...launch};
+      release.lifetimeRevenue=statement.artist;
+      revenue=statement.artist;
+      release.master!.pendingWriting=statement.writing;
+    } else {s.money+=revenue; s.totalEarned+=revenue;}
+    s.fans+=fansG;
     // Releases convert casuals → superfans based on outcome. A masterpiece
     // (q >= 85) converts an extra slice on top of the outcome bonus.
     const sfRate = outcome === "Viral" ? 0.030 : outcome === "Hit" ? 0.015 : outcome === "Moderate" ? 0.004 : 0;
@@ -2844,18 +2913,12 @@ export function useGameState() {
     if(!s.tourQueue.length) return s;
     const setlistIssue = getTourSetlistIssue(s);
     if (setlistIssue) { s.pendingEvent = { msg: setlistIssue, type: "bad" }; return s; }
-    const mult=tourCostMult(s.archetype);
+    const booked=routeBookings(s);
     const usingMicroRoute = !!s.streetHustle?.microRouteReady && !s.streetHustle.microRouteUsed && s.tourQueue.length <= 3;
-    // Upfront tour costs: travel + venue deposit + crew advance
-    const upfront=s.tourQueue.reduce((sum,q)=>{
-      const travel = q.travelCost; // gas, tolls, van wear for the leg
-      const venueDeposit = Math.floor(q.venueCost * 0.3); // 30% deposit
-      const crewAdvance = usingMicroRoute ? 0 : Math.floor(calcCrewCost(q.venueTier) * 0.5); // street contacts cover the first small route
-      return sum + Math.floor((travel + venueDeposit + crewAdvance) * mult);
-    },0);
+    const upfront=dollars(booked.reduce((a,b)=>a+b.prepaid,0));
     if(s.money<upfront){s.pendingEvent={msg:`Need ${fmtMoney(upfront)} upfront.`,type:"bad"};return s;}
     s.money-=upfront;
-    s.tourActive={shows:s.tourQueue.map(stop => ({ ...stop })),progress:0,ticketMult:s.tourTicketMult,demandDecayIndex:0,showsPerWeek:s.tourPace};
+    s.tourActive={results:[],shows:s.tourQueue.map((stop,i) => ({ ...stop,booking:booked[i] })),progress:0,ticketMult:s.tourTicketMult,demandDecayIndex:0,showsPerWeek:s.tourPace};
     // Stamp the number the player was shown. This is what the post-show log
     // compares against, so the receipt is honest even if the world drifts.
     const launchForecast = forecastRoute(s);
@@ -2960,10 +3023,13 @@ export function useGameState() {
     if (!offer) return s;
     const L = getLabel(labelId);
     if (!L) return s;
-    s.money += offer.advance;
+    const legalFee=s.finance?.lawyer ? roundCash(offer.advance*.05) : 0;
+    if(s.finance) s.finance.weekly.fees+=cents(legalFee);
+    s.money += offer.advance-legalFee;
     s.fame = clamp(s.fame + 10, 0, 100);
     s.currentLabel = {
       labelId: L.id, name: L.name, exec: L.exec, type: L.type,
+      terms:offer.terms,
       advance: offer.advance, advanceRecouped: 0,
       recordingFund: offer.recordingFund, recordingFundUsed: 0,
       royaltyRate: offer.royaltyRate, recoupRate: offer.recoupRate,
@@ -2986,7 +3052,7 @@ export function useGameState() {
     };
     s.labelSigned = true;
     s.pendingLabelOffers = [];
-    s.log.unshift({week:s.week,msg:`Signed with ${L.name}! ${fmtMoney(offer.advance)} advance.`,type:"great"});
+    s.log.unshift({week:s.week,msg:`Signed with ${L.name}! ${fmtMoney(offer.advance)} advance.${legalFee?" Legal fee "+fmtMoney(legalFee):""}`,type:"great"});
     // Build signing presentation
     const typeColor: Record<string,string> = {
       major:"#c0442c", americana:"#d4a820", indie:"#6a8d5a", boutique:"#a47bb8", specialty:"#5a8da8",
@@ -2997,10 +3063,10 @@ export function useGameState() {
       exec: L.exec,
       city: L.city,
       accentColor: typeColor[L.type] ?? "#d4a820",
-      advance: offer.advance,
+      advance: offer.advance-legalFee,
       terms: [
         { label: "Master cut", value: Math.round(offer.streamingCut * 100) + "%", isGood: false },
-        { label: "Tour cut", value: Math.round(offer.tourGrossCut * 100) + "%", isGood: false },
+        { label: "Tour cut", value: Math.round(offer.tourGrossCut * 100) + "% " + (offer.terms?.basis??"of profit"), isGood: false },
         { label: "Marketing boost", value: "×" + offer.marketingBoost.toFixed(2), isGood: true },
         { label: "Contract length", value: offer.termWeeks + " wk", isGood: true },
       ],
@@ -3061,7 +3127,7 @@ export function useGameState() {
     };
     const terms = [
       { label: "Weekly retainer", value: fmtMoney(offer.weeklyFee) + "/wk", isGood: false },
-      { label: "Show net bonus", value: "+" + Math.round(offer.showRevPct * 100) + "%", isGood: true },
+      { label: s.finance?"Management commission":"Show net bonus", value: (s.finance?"":"+") + Math.round(offer.showRevPct * 100) + "%", isGood: !s.finance },
     ];
     if (offer.brandDealBoost > 1) terms.push({ label: "Brand deal boost", value: "+" + Math.round((offer.brandDealBoost - 1) * 100) + "%", isGood: true });
     if (offer.repPerWeek > 0) terms.push({ label: "Rep accrual", value: "+" + offer.repPerWeek.toFixed(2) + "/wk", isGood: true });
@@ -3103,8 +3169,9 @@ export function useGameState() {
       return s;
     }
     s.energy -= 10;
-    s.money += req.fee;
-    s.totalEarned += req.fee;
+    const featureNet=commission(s,req.fee);
+    s.money += featureNet;
+    s.totalEarned += featureNet;
     s.fame = clamp(s.fame + req.fameBonus, 0, 100);
     s.rep  = clamp(s.rep  + req.repBonus,  0, 100);
     s.fans += req.fanBonus;
@@ -3198,7 +3265,9 @@ export function useGameState() {
     if (s.currentPublishing) { s.pendingEvent={msg:"Wait for the current publishing deal to end before signing another.",type:"bad"}; return s; }
     const offer = s.pendingPublishingOffers.find(o => o.id === id);
     if (!offer) return s;
-    s.money += offer.advance;
+    const legalFee=s.finance?.lawyer ? roundCash(offer.advance*.05) : 0;
+    if(s.finance) s.finance.weekly.fees+=cents(legalFee);
+    s.money += offer.advance-legalFee;
     s.currentPublishing = {
       id: offer.id,
       publisherName: offer.publisherName,
@@ -3212,7 +3281,7 @@ export function useGameState() {
       signedAtWeek: s.week,
     };
     s.pendingPublishingOffers = [];
-    s.log.unshift({week:s.week,msg:`Signed publishing deal with ${offer.publisherName}! ${offer.type === "admin" ? "Copyright retained." : offer.type === "co_pub" ? "50/50 split." : "Catalog assigned."} ${fmtMoney(offer.advance)} advance.`,type:"great"});
+    s.log.unshift({week:s.week,msg:`Signed publishing deal with ${offer.publisherName}! ${offer.type === "admin" ? "Copyright retained." : offer.type === "co_pub" ? "50/50 split." : "Catalog assigned."} ${fmtMoney(offer.advance)} advance.${legalFee?" Legal fee "+fmtMoney(legalFee):""}`,type:"great"});
     s.pendingEvent = {msg:`Publishing deal signed: ${offer.publisherName}`,type:"gold"};
     return s;
   }),[upd]);
@@ -3230,8 +3299,8 @@ export function useGameState() {
     const offer = s.pendingSyncOffers.find(o => o.id === id);
     if (!offer) return s;
     const payout = syncPayoutFor(offer, s.currentLabel);
-    s.money += payout.artistNet;
-    s.totalEarned += payout.artistNet;
+    const syncNet=commission(s,payout.artistNet);
+    s.money+=syncNet;s.totalEarned+=syncNet;
     s.fame = clamp(s.fame + offer.fameBonus, 0, 100);
     s.rep = clamp(s.rep + offer.repBonus, 0, 100);
     s.selloutScore = Math.min(100, (s.selloutScore || 0) + offer.selloutHit);
@@ -3239,7 +3308,7 @@ export function useGameState() {
     const cutNote = payout.labelShare > 0 ? ` after ${fmtMoney(payout.labelShare)} label cut` : "";
     s.log.unshift({
       week:s.week,
-      msg:`Sync deal: "${offer.songTitle}" in ${offer.showName} — ${fmtMoney(payout.artistNet)}${cutNote}${offer.showType === "embarrassing" ? " · Some fans are questioning it." : ""}`,
+      msg:`Sync deal: "${offer.songTitle}" in ${offer.showName} — ${fmtMoney(syncNet)}${cutNote}${offer.showType === "embarrassing" ? " · Some fans are questioning it." : ""}`,
       type: offer.showType === "embarrassing" ? "bad" : "good"
     });
     s.pendingEvent = {
@@ -3447,7 +3516,8 @@ export function useGameState() {
     // Cutting the road short means real rest — meaningful burnout + energy recovery.
     s.burnout = clamp((s.burnout ?? 0) - 20, 0, 100);
     s.energy = clamp(s.energy + 15, 0, 100);
-    s.tourActive = null;
+    forfeit(s,remaining,true);
+    finalizeTourIfComplete(s);
     s.log.unshift({ week: s.week, msg: `Pulled off the road. ${remaining} show${remaining===1?"":"s"} cancelled. -${repPenalty} rep. Got some rest.`, type: "bad" });
     s.pendingEvent = { msg: `Tour ended early — ${remaining} show${remaining===1?"":"s"} cut. -${repPenalty} rep.`, type: "bad" };
     return s;
@@ -3471,6 +3541,7 @@ export function useGameState() {
   return {
     state, hasSave, saveIssue, restoreBackup, dismissSaveIssue, advance:doAdvance, doDismissEvent, doResolveTourAftercare, dismissModal, dismissNewspaper, openArchivedNewspaper, doResolveNewspaperResponse,
     doCloseReleasePresentation,
+    doFinancialChoice,
     goToMenu, goToSetup, beginNewCareer, loadGame, clearSave, startNewGame,
     doStartProject, doUpdateProject, doAddTrack, doRemoveTrack, doConfigureTrackStage, doChooseTrackOrigin,
     doFinishProject, doReleaseProject, doSubmitLabelRelease, doReviseLabelSubmission, doDeleteUnreleased, doReissueRelease, doScrubProject,

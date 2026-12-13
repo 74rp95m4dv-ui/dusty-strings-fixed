@@ -1,3 +1,5 @@
+import { configureOffer, type Terms, type Finance, type Master } from "./gameSystems/books";
+import type { Booking, Receipt } from "./gameSystems/road";
 // ============================================================
 // Dusty Strings — Game Logic (Data, Types, Helpers)
 // Country / Blues career simulator
@@ -350,6 +352,7 @@ export interface Label {
 }
 
 export interface LabelOffer {
+  terms?: Terms;
   labelId: string;
   // Financial
   advance: number;
@@ -387,6 +390,7 @@ export interface LabelOffer {
 }
 
 export interface SignedLabel {
+  terms?: Terms;
   labelId: string;
   name: string;
   exec: string;
@@ -813,7 +817,8 @@ export function scoreDeal(offer: LabelOffer): number {
   // Royalty rate (18% is neutral; each point away shifts 4)
   score += (offer.royaltyRate - 0.18) * 400;
   // 360 cuts — each percentage point costs 1.5 score
-  score -= offer.streamingCut * 150;
+  if (!offer.terms) score -= offer.streamingCut * 150;
+  if (offer.terms?.basis==="box office") score-=15;
   score -= offer.tourGrossCut * 200;
   score -= offer.merchCut * 200;
   score -= offer.syncCut * 120;
@@ -841,7 +846,8 @@ export function assessRisk(offer: LabelOffer): DealRisk {
   if (offer.tourGrossCut > 0.12) redFlags += 2;
   if (offer.merchCut > 0.12) redFlags += 2;
   if (offer.publishingCut > 0.12) redFlags += 2;
-  if (offer.streamingCut > 0.22) redFlags += 1;
+  if (!offer.terms && offer.streamingCut > 0.22) redFlags += 1;
+  if (offer.terms?.basis==="box office") redFlags+=3;
   if (offer.royaltyRate < 0.13) redFlags += 2;
   if (offer.creativeControl < 30) redFlags += 1;
   if (offer.controlledComposition < 0.85) redFlags += 1;
@@ -864,7 +870,7 @@ export function generateLawyerNote(offer: LabelOffer): string {
 
   if (offer.crossCollateralization) notes.push("CROSS-COLLATERALIZATION: Every album pays for every other album. Dangerous.");
   if (offer.suspensionRights) notes.push("SUSPENSION RIGHTS: They can freeze you indefinitely.");
-  if (offer.tourGrossCut > 0.10) notes.push(`Tour cut of ${Math.round(offer.tourGrossCut*100)}% — they take a slice of the tour's net.`);
+  if (offer.tourGrossCut > 0.10) notes.push(`Tour cut of ${Math.round(offer.tourGrossCut*100)}% — based on ${offer.terms?.basis??"tour net"}.`);
   if (offer.merchCut > 0.10) notes.push(`Merch cut of ${Math.round(offer.merchCut*100)}% — your table revenue isn't fully yours.`);
   if (offer.publishingCut > 0.10) notes.push(`Publishing cut of ${Math.round(offer.publishingCut*100)}% — they want your songwriting money too.`);
   if (offer.creativeControl < 35) notes.push("Low creative control. Expect notes on your mixes, your look, and your singles.");
@@ -950,6 +956,7 @@ export function generateLabelOffers(s: GameState): LabelOffer[] {
     if (s.fame >= L.minFame + 12) fitParts.push("your visibility");
     offer.fitNote = `They love ${fitParts.join(" and ")}.`;
 
+    if(s.finance) configureOffer(offer,L.type,s.currentYear);
     // Assessments
     offer.riskLevel = assessRisk(offer);
     offer.dealScore = Math.round(scoreDeal(offer));
@@ -959,7 +966,7 @@ export function generateLabelOffers(s: GameState): LabelOffer[] {
   });
 }
 
-export type LabelCounterFocus = "advance" | "royalty" | "term" | "cuts";
+export type LabelCounterFocus = "advance" | "royalty" | "term" | "cuts" | "basis" | "ownership" | "cross" | "budget" | "marketing" | "expenses";
 
 export interface LabelCounterResult {
   accepted: boolean;
@@ -977,7 +984,7 @@ export function counterLabelOffer(offer: LabelOffer, state: GameState, focus: La
     0,
     1,
   );
-  const accepted = Math.random() < clamp(0.2 + leverage * 0.6, 0.2, 0.8);
+  const accepted = Math.random() < clamp(0.2 + leverage * 0.6 + (state.finance?.lawyer ? .1 : 0) + (state.finance ? Math.min(.12,(state.pendingLabelOffers.length-1)*.04) : 0), 0.2, 0.8);
   const next: LabelOffer = { ...offer, counterUsed: true };
 
   if (!accepted) {
@@ -998,14 +1005,26 @@ export function counterLabelOffer(offer: LabelOffer, state: GameState, focus: La
       next.advance = Math.round(offer.advance * (1.15 + Math.random() * 0.1));
       break;
     case "royalty":
-      next.royaltyRate = clamp(offer.royaltyRate + 0.02, 0, 0.30);
+      next.royaltyRate = Math.min(offer.terms?.model==="Distribution"?.95:offer.terms?.model==="Profit share"?.65:.30,offer.royaltyRate+.02);
       break;
     case "term":
       next.termWeeks = Math.max(52, Math.round(offer.termWeeks * 0.85));
       next.options = Math.max(0, offer.options - 1);
       break;
+    case "ownership":
+      if (next.terms) next.terms={...next.terms, owns:true};
+      break;
+    case "basis":
+      if (next.terms) next.terms={...next.terms,basis:"profit"};
+      break;
+    case "cross": next.crossCollateralization=false; break;
+    case "budget": next.recordingFund=Math.round(next.recordingFund*1.2);break;
+    case "marketing": next.marketingCommitment=Math.round(next.marketingCommitment*1.2);break;
+    case "expenses":
+      if (next.terms) next.terms={...next.terms,fundShare:.5};
+      break;
     case "cuts":
-      next.streamingCut = clamp(offer.streamingCut - 0.02, 0, 0.40);
+      if(!offer.terms) next.streamingCut = clamp(offer.streamingCut - 0.02, 0, 0.40);
       next.tourGrossCut = clamp(offer.tourGrossCut - 0.02, 0, 0.30);
       next.merchCut = clamp(offer.merchCut - 0.02, 0, 0.25);
       next.syncCut = clamp(offer.syncCut - 0.02, 0, 0.30);
@@ -1014,6 +1033,7 @@ export function counterLabelOffer(offer: LabelOffer, state: GameState, focus: La
   }
 
   next.fitNote = "They came back to the table. The revised terms are on the page.";
+  if(next.terms) next.streamingCut=1-next.royaltyRate;
   next.riskLevel = assessRisk(next);
   next.dealScore = Math.round(scoreDeal(next));
   next.lawyerNote = generateLawyerNote(next);
@@ -1394,7 +1414,7 @@ export interface LabelSubmission {
 
 /** The advance and every dollar drawn from the recording fund are recoupable. */
 export function getLabelRecoupableBalance(label: SignedLabel): number {
-  return Math.max(0, label.advance + label.recordingFundUsed);
+  return Math.max(0, label.advance + label.recordingFundUsed*(label.terms?.fundShare ?? 1));
 }
 
 export function getLabelRecoupmentRemaining(label: SignedLabel): number {
@@ -1431,7 +1451,7 @@ export function get360Summary(offer: LabelOffer | SignedLabel): {
   severity: "light" | "moderate" | "heavy" | "crushing";
   color: string;
 } {
-  const total = offer.streamingCut + offer.tourGrossCut + offer.merchCut + offer.syncCut + offer.publishingCut;
+  const total = (offer.terms?0:offer.streamingCut) + offer.tourGrossCut + offer.merchCut + offer.syncCut + offer.publishingCut;
   if (total < 0.15) return { totalCut: total, severity: "light", color: "var(--sage)" };
   if (total < 0.35) return { totalCut: total, severity: "moderate", color: "var(--amber)" };
   if (total < 0.60) return { totalCut: total, severity: "heavy", color: "var(--rust)" };
@@ -2233,6 +2253,7 @@ export const FESTIVALS: Festival[] = [
 ];
 
 export interface FestivalBooking {
+  artistPay?:number;
   festivalId: string;
   festivalName: string;
   stage: string;
@@ -4314,6 +4335,7 @@ export function pickTrendTheme(current: string | null | undefined): string {
 export type PlaylistTier = "none" | "discovery" | "editorial" | "flagship";
 
 export interface CatalogEntry {
+  master?: Master;
   id: string;
   title: string;
   type: ReleaseType;
@@ -4406,6 +4428,7 @@ export interface SignaturePresentation {
 }
 
 export interface TourStop {
+  booking?: Booking;
   cityName: string;
   venueName: string;
   venueCap: number;
@@ -4422,6 +4445,8 @@ export interface TourStop {
 }
 
 export interface ActiveTour {
+  results?: ShowResult[];
+  lostDeposits?: number;
   shows: TourStop[];
   progress: number;
   ticketMult: number;
@@ -4557,6 +4582,7 @@ export interface TourAftercare {
 }
 
 export interface ShowResult {
+  receipt?: Receipt;
   week: number;
   cityName: string;
   venueName: string;
@@ -5019,6 +5045,8 @@ export function getStoryArc(id: string): StoryArc | undefined {
 }
 
 export interface GameState {
+  finance?: Finance;
+  cashJournal?: import('./gameSystems/books').Entry[];
   screen: GameScreen;
   hasSave: boolean;
   /** Legacy saves retain their original tuning; newly started careers use the slower progression curve. */
@@ -5205,6 +5233,7 @@ export interface WeeklyLedgerEntry {
 export type WeeklyFinanceCategories = Record<string, number>;
 
 export interface ActiveLoan {
+  restructured?: boolean;
   lenderId: string;
   lenderName: string;
   principal: number;

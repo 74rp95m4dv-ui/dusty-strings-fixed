@@ -1,3 +1,5 @@
+import {ticketPrice} from "./prices";
+import { launchCost } from "./road";
 import { CITIES, clamp, getTrackDevelopment, type GameState, type ProjectDirection, type RecordingProject, type SongStrengths, type TrackEntry } from "../gameLogic";
 
 export const PROJECT_DIRECTIONS: Record<ProjectDirection, { label: string; description: string; quality: number; appeal: number; lyrics: number; hook: number; live: number }> = {
@@ -80,9 +82,9 @@ export function getTourRouteSnapshot(state: GameState): TourRouteSnapshot {
     seats,
     travel,
     venue,
-    launchCost: travel + venue,
+    launchCost: launchCost(state),
     fatigue: stops * 10,
-    soldOutDoor: Math.floor(seats * tierBase * state.tourTicketMult),
+    soldOutDoor: state.finance ? state.tourQueue.reduce((a,q)=>a+q.venueCap*ticketPrice(Math.floor(baseTicketByTier[q.venueTier-1]*Math.max(1,state.tourTicketMult)),q.venueTier,state.currentYear),0):Math.floor(seats * tierBase * state.tourTicketMult),
     weeks: stops > 0 ? Math.ceil(stops / pace) : 0,
   };
 }

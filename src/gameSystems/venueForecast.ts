@@ -1,3 +1,4 @@
+import {ticketPrice} from "./prices";
 import {
   CITIES,
   burnoutShowMult,
@@ -172,14 +173,14 @@ function buildForecast(
   const lowSeats = Math.floor(lowFill * economy.capacity);
   const highSeats = Math.floor(highFill * economy.capacity);
 
-  const ticket = computeShowTicket({
+  const ticket = ticketPrice(computeShowTicket({
     venueTier: venue.tier,
     fame: state.fame ?? 0,
     rep,
     ticketMultiplier,
     venueTicketMod,
     balanceProfile: state.balanceProfile,
-  });
+  }),venue.tier,state.finance ? state.currentYear : undefined);
   const bookingCost = venue.tier <= 2
     ? 0
     : Math.max(0, Math.floor(venue.tier * 180 * (venuePerk?.effect.moneyMod ?? 1) * scene.costMod));

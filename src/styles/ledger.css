@@ -1,0 +1,59 @@
+.accounts h2 {
+  font: 32px/1.2 var(--script);
+  margin-bottom: 14px;
+  color: var(--ivory);
+}
+.book-lines {margin: 12px 0; font-size: 14px}
+.book-lines > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  border-bottom: 1px dotted currentColor;
+  padding: 6px 0;
+}
+.book-lines dd {font: 600 14px/1.5 var(--mono); text-align: right; margin: 0}
+.book-note, .book-slip, .accounts details {overflow-wrap: anywhere; min-width: 0}
+.book-note {
+  border-left: 3px solid var(--turquoise);
+  padding: 14px;
+  margin: 12px 0;
+  background: #122c28;
+  color: var(--ivory);
+  text-align: left;
+}
+.book-note :is(p,label), .accounts p, .book-slip p {font: 14px/1.55 var(--font); margin: 7px 0}
+.book-note select {width: 100%; margin: 8px 0; min-height: 44px}
+.accounts details {border-top: 1px solid var(--border2)}
+.accounts summary, .book-slip summary {
+  cursor: pointer;
+  font: 600 16px/1.4 var(--paint);
+  padding-block: 12px;
+  color: var(--turquoise);
+}
+.accounts details details {padding-inline: 10px}
+.accounts .btn {margin: 5px 0}
+.accounts .btn[aria-pressed=true] {background: var(--turquoise); color:#12332f}
+.book-slip[open] {
+  color:#301d12;
+  text-shadow:none;
+  padding: 5px 16px 12px;
+  background:var(--paper);
+  border-block: 3px dashed #794323;
+  box-shadow: 1px 4px 8px #150a0761;
+  margin-block: 8px;
+}
+.book-slip[open] summary, .book-slip h4 {color:#83201a}
+.book-slip h4 {font:600 16px var(--paint);text-transform:uppercase}
+.book-slip[open] p {color:#4c3020}
+.book-slip .book-lines {font:14px var(--type)}
+.book-slip .book-lines dd {font-size:13px}
+.book-entry {padding:10px 0;border-top:1px dashed var(--border2)}
+.book-entry p {color:var(--text2)}
+@media(max-width:460px) {
+  .accounts .book-lines,.book-lines dd {font-size:12px}
+  .book-note {padding:10px}
+  .book-slip[open] {padding-inline:9px}
+  .book-lines > div {gap:6px}
+  .accounts details details {padding-inline:5px}
+}

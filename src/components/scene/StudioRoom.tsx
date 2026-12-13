@@ -20,6 +20,8 @@ export default function StudioRoom({state:s,doStudioGear:act,open}:Props){
   const ribbon=!!q?.live||!!(p?.trackedBonus&&p.trackedBonus>=.25);
   const title=p?.tracks[0]?.name||p?.title||s.artistName;
   const rolling=running||stage==="recording";
+  const transport=useRef(rolling);
+  useEffect(()=>{transport.current=rolling;room.current?.run(rolling)},[rolling]);
   const costDue=confirm==="rent"?q?.rent??0:(q?.service??0)+(confirm==="buy"?q?.buy??0:0);
   const owned=s.studioKit?.ribbon;
   const locked=stage!=="writing"&&stage!=="recording";
@@ -29,11 +31,11 @@ export default function StudioRoom({state:s,doStudioGear:act,open}:Props){
     const still=document.documentElement.classList.contains("still-room")||matchMedia("(prefers-reduced-motion: reduce)").matches;
     import("./ControlRoom").then(({mountRoom})=>{
       if(dead||!canvas.current)return;
-      room.current=mountRoom(canvas.current,{tier,garage,digital,ribbon,rolling,title},still);
+      room.current=mountRoom(canvas.current,{tier,garage,digital,ribbon,rolling:transport.current,title},still);
       room.current.focus(focus);
     }).catch(()=>{if(!dead)setFlat(true)});
     return ()=>{dead=true;room.current?.dispose();room.current=undefined};
-  },[tier,garage,digital,ribbon,rolling,title,flat]);
+  },[tier,garage,digital,ribbon,title,flat]);
   useEffect(()=>{room.current?.focus(focus);setConfirm(undefined)},[focus,p?.studioId]);
   useEffect(()=>{
     if(silent||!window.AudioContext)return;

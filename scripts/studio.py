@@ -152,7 +152,8 @@ for i in range(3):
  for point,pos in zip(sp.bezier_points,[(.84+i*.026,.23,.028),(.86+i*.02,-.12,.01),(.72+i*.02,-.28-i*.018,.012),(.65,-.49,.01),(1.45,-.71+i*.08,.01)]):
   point.co=pos;point.handle_left_type='AUTO';point.handle_right_type='AUTO'
  obj('Patch cord',path,0,0,0)
-B(0,0,-.046,6,4,.09,oak,.008)
+desk_top=-.001
+B(0,0,desk_top-.045,6,4,.09,oak,.008)
 B(0,.99,.63,6,.1,2,gray)
 for j in range(90):
  x=-2+j*.048;B(x,.92,.64,.028,.054,1.6,oak,.003)
@@ -186,16 +187,19 @@ def axes(x,y,z,r):
  a,b1=project(x+r,y,z)
  c,d=project(x,y,z-r)
  return [a-u,b1-v,c-u,d-v,u,v]
-data=dict(reels=[axes(x,-.089,.49,.123) for x in [X-.154,X+.154]],needles=[axes(x,-.042,.105,.061) for x in [X-.077,X+.077]],meters=[axes(-1.017+j*.046,-.059,.217,.008) for j in range(24)])
-if not mobile:(root/'src/components/scene/projection.json').write_text(json.dumps(data,indent=2))
+def projection():return dict(reels=[axes(x,-.089,.49,.123) for x in [X-.154,X+.154]],needles=[axes(x,-.042,.105,.061) for x in [X-.077,X+.077]],meters=[axes(-1.017+j*.046,-.059,.217,.008) for j in range(24)])
+if not mobile:(root/'src/components/scene/projection.json').write_text(json.dumps(projection(),indent=2))
 def render(name):
  s.render.filepath=str(root/('public/studio/'+name+'.webp'))
  b.ops.render.render(write_still=True)
 if not mobile and 'extras' not in sys.argv:render('session')
 
-# Make a near-field mic at the left edge of the desk.
+# Leave clearance between the weighted foot and the mixer cheek at x=.111.
+mic_x,mic_y=.211,-.345
+foot_radius=.084
+assert mic_x-foot_radius > .111
 def mic(x,y,z,ribbon):
- for height,rad,depth,finish in [(0,.12,.004,bk),(.01,.09,.02,gray),(.094,.008,.16,steel),(.15,.011,.032,gray),(.184,.008,.04,steel),(.23,.023,.08,bk if ribbon else silver),(.275,.026,.012,steel),(.323,.023,.091,bk),(.373,.025,.009,silver)]:
+ for height,rad,depth,finish in [(.002,foot_radius,.004,bk),(.009,.081,.010,gray),(.015,.073,.002,steel),(.017,.071,.003,bk),(.023,.018,.012,steel),(.094,.008,.16,steel),(.15,.011,.032,gray),(.184,.008,.04,steel),(.23,.023,.08,bk if ribbon else silver),(.275,.026,.012,steel),(.323,.023,.091,bk),(.373,.025,.009,silver)]:
   shape(x,y,z+height,rad,rad,depth,finish,.001,64)
  for i in range(38):
   shape(x,y,z+.281+i*.0024,.024,.024,.001,silver if not ribbon else gray,.0002,48)
@@ -207,7 +211,7 @@ def mic(x,y,z,ribbon):
   B(x+side*.028,y,z+.26,.015,.012,.012,gray,.002)
  B(x,y,z+.191,.068,.009,.006,steel,.001)
  txt(x,y-.024,z+.238,'DS',.009,red)
-mic(-.064,-.164,.184,False)
+mic(mic_x,mic_y,desk_top,False)
 if mobile:
  for k in range(7):
   x=-.94+k*.147
@@ -218,7 +222,13 @@ if mobile:
    C(x+.04,.37,.225+j*.071,.004,.015,teal)['joint']=30+k
  exec((root/'scripts/export_mobile.py').read_text(encoding='utf8'))
  sys.exit(0)
-light(-.32,-.45,.65,(-.064,-.164,.455),(1,.77,.51),1.4,.16,.28)
+light(-.06,-.62,.57,(mic_x,mic_y,.275),(1,.77,.51),1.4,.16,.28)
+# Frame the entire desk stand while keeping the menu camera unchanged.
+s.camera.location=(.18,-2.04,.89)
+s.camera.rotation_euler=(Vector((-.02,0,.255))-s.camera.location).to_track_quat('-Z','Y').to_euler()
+cam.lens=26;cam.dof.focus_distance=2.06;cam.dof.aperture_fstop=3.2
+b.context.view_layer.update()
+(root/'src/components/scene/studioProjection.json').write_text(json.dumps(projection(),indent=2))
 s.render.resolution_x=2202;s.render.resolution_y=645
 s.cycles.samples=18
 for name,color,material,count in [('indie',(.19,.5,1),gray,1),('garage',(.85,.36,.14),gray,2),('home',(.25,.37,.78),oak,0),('regional',(.34,.82,1),oak,3),('legend',(.86,.53,.34),bk,5),('flagship',(.34,.92,.92),silver,7)]:
@@ -235,8 +245,8 @@ for name,color,material,count in [('indie',(.19,.5,1),gray,1),('garage',(.85,.36
  render(name)
  for o in added:b.data.objects.remove(o,do_unlink=True)
  b.data.objects.remove(list(s.objects)[-1],do_unlink=True)
-cam.lens=51;cam.dof.focus_distance=.53;cam.dof.aperture_fstop=2.8
-s.camera.location=(-.19,-.69,.5)
-s.camera.rotation_euler=(Vector((-.064,-.164,.465))-s.camera.location).to_track_quat('-Z','Y').to_euler()
-s.render.resolution_x=1440;s.render.resolution_y=660
+cam.lens=28;cam.dof.focus_distance=1.32;cam.dof.aperture_fstop=2.8
+s.camera.location=(mic_x+.18,mic_y-1.22,.61)
+s.camera.rotation_euler=(Vector((mic_x,mic_y,.18))-s.camera.location).to_track_quat('-Z','Y').to_euler()
+s.render.resolution_x=1920;s.render.resolution_y=563
 render('mic')

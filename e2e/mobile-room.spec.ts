@@ -17,6 +17,11 @@ test("mobile studio uses a live canvas and can switch to the lightweight room",a
     return;
   }
   await expect(screen).toBeVisible();
+  const bounds=await screen.boundingBox();
+  if(!bounds)throw new Error("Missing studio canvas");
+  await screen.click({position:{x:bounds.width*.582,y:bounds.height*.62}});
+  await expect(button("Vocal mic")).toHaveAttribute("aria-pressed","true");
+  await button("Reset view").click();
   await button("Tape deck").click();
   await button("Test transport").click();
   await expect(screen).toHaveAttribute("data-playing","true");
@@ -25,6 +30,8 @@ test("mobile studio uses a live canvas and can switch to the lightweight room",a
   await button("Reset view").click();
   await button("3D on").click();
   await expect(page.locator(".soundview .transport")).toBeVisible();
+  await button("Inspect Vocal mic").click();
+  await expect(page.getByRole("img",{name:"House microphone"})).toBeVisible();
   await button("Enable 3D").click();
   await expect(button("3D on")).toBeVisible();
 });

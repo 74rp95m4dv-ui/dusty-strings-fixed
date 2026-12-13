@@ -40,7 +40,7 @@ void main(){
     float signal=4.+2.*sin(joint*2.7)+run*(3.+2.4*sin(clock*12.+joint)+1.6*cos(clock*21.+joint*.3));
     if(floor(level+.5)<signal){base=level>8.5?vec3(1.,.44,.1):vec3(.06,.89,.80);light=2.8;}
   }
-  if(ribbon>.5&&distance(P.xy,vec2(-.064,-.164))<.028&&P.z>.381&&P.z<.454)base=vec3(.02,.027,.03);
+  if(ribbon>.5&&distance(P.xy,vec2(.211,-.345))<.028&&P.z>.185&&P.z<.270)base=vec3(.02,.027,.03);
   vec3 r=P-eye;
   float z=dot(r,forward);
   gl_Position=vec4(dot(r,right)*lens.x,dot(r,up)*lens.y,z*1.008032-.08032,z);
@@ -81,6 +81,7 @@ void main(){
     if(P.z<.002){
       float shade=smoothstep(-.18,.02,P.y)*(1.-smoothstep(.78,.93,P.x));
       col*=1.-.71*shade;
+      if(P.z<0.)col*=mix(.24,1.,smoothstep(.081,.114,distance(P.xy,vec2(.211,-.345))));
     }
     col+=vec3(.02,.10,.135)*pow(1.-max(dot(n,v),0.),3.)*ambient;
     col+=vec3(1.,.38,.08)*.08*exp(-15.*distance(P,vec3(.46,-.06,.13)));
@@ -139,12 +140,12 @@ export async function mount(canvas:HTMLCanvasElement,initial:Lens,inspect:(s?:St
     gl!.clearColor(.033,.044,.055,1);gl!.clear(gl!.COLOR_BUFFER_BIT|gl!.DEPTH_BUFFER_BIT);
     const ratio=w/h;
     // Target, framing width, azimuth and elevation, in Blender coordinates.
-    const base=state.focus==="tape"?[.46,-.05,.336,.83,-.18,.09]:
-      state.focus==="mic"?[-.064,-.164,.468,.30,-.37,.15]:
+    const base=state.focus==="tape"?[.46,-.05,.336,.83,.25,.09]:
+      state.focus==="mic"?[.211,-.345,.18,.51,.14,.35]:
       state.focus==="desk"?[-.47,-.285,.201,1.29,.19,.91]:
-      state.cover?[.18,0,.335,1.70,-.32,.22]:[.015,-.02,.278,2.26,-.26,.29];
+      state.cover?[.18,0,.335,1.70,-.32,.22]:[.015,-.02,.278,2.26,.10,.35];
     if(state.cover && ratio>2.6)base[0]=-.094;
-    const width=Math.max(base[3],ratio*(state.focus==="mic"?.245:state.focus==="desk"?.65:.75));
+    const width=Math.max(base[3],ratio*(state.focus==="mic"?.49:state.focus==="desk"?.65:.75));
     const target=[...base.slice(0,3),width*.9/zoom,base[4]+yaw,clamp(base[5]+pitch,.032,1.23)];
     if(!current.length||state.reduced)current=target;
     let moving=false;
@@ -170,7 +171,7 @@ export async function mount(canvas:HTMLCanvasElement,initial:Lens,inspect:(s?:St
         ray.forEach((r,i)=>{const l=(lo[i]-eye[i])/(r||1e-8),h=(hi[i]-eye[i])/(r||1e-8);near=Math.max(near,Math.min(l,h));far=Math.min(far,Math.max(l,h))});
         return near<=far;
       };
-      if(hit([-.131,-.235,.2],[.004,-.1,.6]))return "mic";
+      if(hit([.167,-.389,.018],[.255,-.301,.38])||hit([.127,-.429,-.001],[.295,-.261,.018]))return "mic";
       if(hit([.116,-.125,0],[.809,.22,.645]))return "tape";
       if(hit([-1.08,-.71,0],[.115,.22,.35]))return "desk";
     };

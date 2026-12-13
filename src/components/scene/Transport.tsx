@@ -1,7 +1,8 @@
 import {art} from "../../art";
 import {useEffect, useId, useRef, useState} from "react";
 import {getProjectPipelineStage,type RecordingProject} from "../../gameLogic";
-import projection from "./projection.json";
+import menuProjection from "./projection.json";
+import studioProjection from "./studioProjection.json";
 
 export function isRecording(p?: RecordingProject | null) {
   return !!p && !p.studioBreakThisWeek && getProjectPipelineStage(p)==="recording";
@@ -10,6 +11,7 @@ export function isRecording(p?: RecordingProject | null) {
 // All coordinates are exported from the same Blender camera as the plate.
 const matrix=(m:number[])=>"matrix("+m.join(" ")+")";
 export function Transport({rolling=false,room="session"}:{rolling?:boolean;room?:string}) {
+  const projection=room==="session"?menuProjection:studioProjection;
   const ref=useRef<SVGSVGElement>(null);
   const id=useId().replace(/:/g,"");
   const [visible,setVisible]=useState(false);

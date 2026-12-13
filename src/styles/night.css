@@ -137,7 +137,7 @@ html.still-room *,html.still-room *:before,html.still-room *:after{animation:non
 .soundview button{position:absolute;inset:0;background:none}
 .soundview .spot:focus-visible,.soundview .spot:hover{outline:1px solid var(--cyan);outline-offset:-2px}
 .soundview .desk{inset:55% 43% 0 6%}
-.soundview .mic{inset:0 51% 42% 38%}
+.soundview .mic{inset:34% 37% 0 55%;z-index:1}
 .soundview .tape{inset:4% 13% 6% 57%}
 /* System surfaces */
 body :is(.pg-title,.drawer-title,.modal-title,.music-detail-head h2,.career-hub-title){font:700 clamp(32px,3vw,56px)/1.08 var(--head);letter-spacing:-.015em;color:var(--ivory);text-shadow:none}
@@ -307,6 +307,7 @@ body .ds-picks button[aria-pressed=true]{border-color:var(--cyan);color:var(--cy
  .soundview{aspect-ratio:2.3}
  .soundview>.transport{position:absolute;width:148%;max-width:none;left:-22%}
  .soundview .desk{left:0}
+ .soundview .mic{inset:34% 30% 0 57%}
  .soundview .tape{inset:0 0 0 62%}
  .soundview[data-focus=tape] .transport{transform-origin:98% 30%}
  .soundview[data-focus=desk] .transport{transform-origin:28% 100%}
@@ -359,7 +360,7 @@ body .session-hero .transport{max-width:none}
  .registration .pg-title{font-size:36px}
  .cut-bar-row{grid-template-columns:1fr 1fr;gap:6px}
  .cut-bar-track{grid-row:2;grid-column:1/-1}
- .soundview .mic{inset:0 47% 43% 29%}
+ 
  .studio-add-track-row input{min-width:0}
  .vitals{font-size:12px}
 }

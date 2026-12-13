@@ -8,6 +8,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (id.includes("node_modules/three/")) return "studio-engine";
           if (id.includes("node_modules")) return "vendor";
           if (id.includes("gameLogic")) return "game";
         },

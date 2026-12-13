@@ -4172,6 +4172,10 @@ export function producerStyleBonus(producer: Producer | undefined, track: TrackE
 }
 
 export interface RecordingProject {
+  ribbonSelected?: boolean;
+  doubleTake?: boolean;
+  takeChosen?: boolean;
+  trackedBonus?: number;
   creativeDirection?: ProjectDirection;
   type: ReleaseType;
   title: string;
@@ -5045,6 +5049,7 @@ export function getStoryArc(id: string): StoryArc | undefined {
 }
 
 export interface GameState {
+  studioKit?: import("./gameSystems/studioGear").StudioKit;
   finance?: Finance;
   cashJournal?: import('./gameSystems/books').Entry[];
   screen: GameScreen;

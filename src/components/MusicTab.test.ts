@@ -8,7 +8,7 @@ describe("MusicTab", () => {
   it("renders the workspace master-detail layout", () => {
     const html = renderToStaticMarkup(createElement(MusicTab, {
       state: structuredClone(INITIAL_STATE),
-      doReleaseProject: vi.fn(),
+      doStudioGear: vi.fn(), doReleaseProject: vi.fn(),
       doSubmitLabelRelease: vi.fn(),
       doReviseLabelSubmission: vi.fn(),
       doDeleteUnreleased: vi.fn(),

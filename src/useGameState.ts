@@ -1,3 +1,4 @@
+import { chooseGear, micQuote, type StudioAction } from "./gameSystems/studioGear";
 import { quote, routeBookings, settle } from "./gameSystems/road";
 import { cents, dollars, roundCash, prices, studioRate, ticketPrice } from "./gameSystems/prices";
 import { newFinance, commission, actionEntry, accrue, billMaster, masterTerms, payInvoices, bookWeek, updateAccount, restructure, forfeit } from "./gameSystems/books";
@@ -367,7 +368,8 @@ function resolveProjectSongSession(state: GameState, project: NonNullable<GameSt
       if (feature) featureCost += getFeatureEffectiveCost(feature, state.featureWorkCounts, featCostMult(state.archetype));
     }
   }
-  const totalSessionCost = focusedCost + featureCost;
+  const mic = micQuote(state, project);
+  const totalSessionCost = focusedCost + featureCost + (stage==="recording" ? mic.fee : 0);
   const fundAvailable = getRecordingFundAvailable(state, project);
   const cashRequired = Math.max(0, totalSessionCost - fundAvailable);
   if (state.money < cashRequired) {
@@ -380,6 +382,10 @@ function resolveProjectSongSession(state: GameState, project: NonNullable<GameSt
     state.log.unshift({ week: state.week, msg: `${fmtMoney(payment.fromFund)} of this ${stage} pass came from the label recording fund.`, type: "neutral" });
   }
   if (stage === "recording") {
+    if (state.studioKit) {
+      project.trackedBonus=mic.quality;
+      if (mic.live && state.studioKit.ribbon) state.studioKit.ribbon.passes++;
+    }
     for (const track of project.tracks) {
       if (!track.featId) continue;
       state.featureWorkCounts ??= {};
@@ -1946,7 +1952,7 @@ export function useGameState() {
 
   const startNewGame = useCallback((name:string,genre:Genre,city:string,archetype:string,origin:"standard"|"street_hustle"="standard")=>{
     const s:GameState={...INITIAL_STATE,screen:"game",hasSave:false,balanceProfile:"progression_v2",overheadModel:"gentle_ramp",artistName:name,genre,city,archetype, simulation:createSimulation(), weeklyLedger:[],
-      finance:newFinance(),cashJournal:[],
+      finance:newFinance(),cashJournal:[],studioKit:{},
       qualityBase:archHas(archetype,"acousticQBonus")?35+archVal(archetype):35,
       trends:{Country:1,Blues:1},
       themeCounts:{},
@@ -1980,6 +1986,7 @@ export function useGameState() {
     setState({ ...next, hasSave: true });
   },[]);
 
+  const doStudioGear=useCallback((action:StudioAction)=>upd(s=>{chooseGear(s,action);return s}),[upd]);
   const doFinancialChoice=useCallback((choice:"agent"|"business"|"lawyer"|"restructure"|"deal",deal?:import("./gameSystems/road").Deal)=>upd(s=>{
     if(!s.finance)return s;
     if(choice==="restructure") restructure(s);
@@ -3544,7 +3551,7 @@ export function useGameState() {
     doFinancialChoice,
     goToMenu, goToSetup, beginNewCareer, loadGame, clearSave, startNewGame,
     doStartProject, doUpdateProject, doAddTrack, doRemoveTrack, doConfigureTrackStage, doChooseTrackOrigin,
-    doFinishProject, doReleaseProject, doSubmitLabelRelease, doReviseLabelSubmission, doDeleteUnreleased, doReissueRelease, doScrubProject,
+    doStudioGear, doFinishProject, doReleaseProject, doSubmitLabelRelease, doReviseLabelSubmission, doDeleteUnreleased, doReissueRelease, doScrubProject,
     doGrind, doSceneAction, doClaimScenePerk, doStreetCircuit, doSetStreetLodging, doToggleTourCity, doSetVenueTier, doSetTicketMult, doSetTourPace, doStartTour,
     doPromotionAction, doFocusPromotion,
     doTakeLoan, doPayOffLoan, doSignBrandDeal, doSignLabel, doSwitchGenre,

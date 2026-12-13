@@ -1,3 +1,4 @@
+import StudioRoom from "./scene/StudioRoom";
 import Dial from "./ui/Dial";
 import { useState } from "react";
 import { buildChart, fmt, fmtMoney, getTrackDevelopment, SPOTIFY_MIN_STREAMS, STREAMING_PLATFORMS, BASE_STREAMING_RATE, getMarketEra, getReleaseFormat, RELEASE_FORMATS, CAREER_IDENTITIES, type CampaignAllocation, type GameState, type ReleaseFormat, type TrackEntry, type UnreleasedProject } from "../gameLogic";
@@ -7,10 +8,10 @@ import type { GameController } from "../useGameState";
 const DEFAULT_ALLOCATION: CampaignAllocation = { streaming: 25, radio: 25, press: 25, live: 25 };
 
 type MusicTabProps = Pick<GameController,
-  "state" | "doReleaseProject" |
+  "state" | "doStudioGear" | "doReleaseProject" |
   "doSubmitLabelRelease" | "doReviseLabelSubmission" | "doDeleteUnreleased" |
   "doReissueRelease" | "doFocusPromotion"
-> & { onOpenDrawer: (drawer: "promote") => void };
+> & { studioOpen?: boolean; onOpenDrawer: (drawer: "promote"|"studio") => void };
 
 type MusicSelection = { kind: "unreleased"; id: string } | { kind: "release"; id: string };
 
@@ -53,6 +54,7 @@ export default function MusicTab(game: MusicTabProps) {
     {identity && <div className="tip-text" style={{ marginTop: 8 }}>Public identity: <b>{identity.title}</b> · {identity.perk}</div>}
     <div className="music-switcher" role="tablist" aria-label="Studio views"><button role="tab" aria-selected={view === "workspace"} className={view === "workspace" ? "active" : ""} onClick={() => setView("workspace")}>Sessions</button><button role="tab" aria-selected={view === "insights"} className={view === "insights" ? "active" : ""} onClick={() => setView("insights")}>Streaming</button><button role="tab" aria-selected={view === "songbook"} className={view === "songbook" ? "active" : ""} onClick={() => setView("songbook")}>Songbook</button></div>
 
+    {view === "workspace" && !game.studioOpen && <StudioRoom state={state} doStudioGear={game.doStudioGear} open={()=>game.onOpenDrawer("studio")}/>}
     {view === "workspace" && <div className="music-workspace-grid stagger-1">
       <aside className="music-master-list" aria-label="Your music">
         <section className="music-list-section">

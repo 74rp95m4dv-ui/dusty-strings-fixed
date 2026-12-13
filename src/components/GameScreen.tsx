@@ -180,7 +180,7 @@ const s = game.state;
             />
           )}
           {tab === "career" && <CareerTab {...game} />}
-          {tab === "music" && <MusicTab {...game} onOpenDrawer={openDrawer} />}
+          {tab === "music" && <MusicTab {...game} studioOpen={drawer==="studio"} onOpenDrawer={openDrawer} />}
           {tab === "office" && (
             <OfficeTab
               {...game}

@@ -1,3 +1,4 @@
+import { micQuote } from "./gameSystems/studioGear";
 import { studioRate } from "./gameSystems/prices";
 import {
   ARCHETYPES,
@@ -38,6 +39,7 @@ export interface RecordingSessionForecast {
   stage: ReturnType<typeof getProjectPipelineStage>;
   status: "recording" | "break" | "stalled" | "push_through" | "complete";
   studioCost: number;
+  micCost: number;
   focusedCost: number;
   featureCost: number;
   labelFundCost: number;
@@ -91,7 +93,8 @@ export function getTrackRatingBounds(
   const focused = stages.filter(pass => pass.investment === "focused").length;
   const craft = 1.55 + state.qualityBase * 0.06;
   const team = (producer?.qB ?? 0) * 0.045 + (studio?.qB ?? 0) * 0.035 + (relationship?.qBonus ?? 0) * 0.04 + themeFit;
-  const choices = directionQuality + focused * 0.22 + (track.cowriterId ? 0.30 : 0) + projectDirection.quality;
+  const gear = state.studioKit ? (project.trackedBonus ?? micQuote(state,project).quality) : 0;
+  const choices = gear + directionQuality + focused * 0.22 + (track.cowriterId ? 0.30 : 0) + projectDirection.quality;
   const condition = archetypeQualityBonus(state.archetype) + burnoutQualityPenalty(state.burnout ?? 0) / 10 - 0.2 * (project.pushThroughCount ?? 0) + RECORDING_MODE_CONFIG[project.mode ?? "standard"].qualityMod / 10;
   // A song's origin is a small, visible tilt — never a build-defining bonus.
   const originQuality = track.origin?.effect.quality ?? 0;
@@ -137,7 +140,8 @@ export function getRecordingSessionForecast(state: GameState): RecordingSessionF
   const progressing = status === "recording" || status === "push_through";
   const chargedFocusedCost = progressing ? focusedCost : 0;
   const chargedFeatureCost = progressing ? featureCost : 0;
-  const totalCost = studioCost + chargedFocusedCost + chargedFeatureCost;
+  const micCost = progressing && stage==="recording" ? micQuote(state,project).fee : 0;
+  const totalCost = micCost + studioCost + chargedFocusedCost + chargedFeatureCost;
   const labelFund = project.labelFunding && state.currentLabel && !state.currentLabel.fundingFrozen
     ? Math.max(0, state.currentLabel.recordingFund - state.currentLabel.recordingFundUsed)
     : 0;
@@ -146,7 +150,7 @@ export function getRecordingSessionForecast(state: GameState): RecordingSessionF
     stage,
     status,
     studioCost,
-    focusedCost: chargedFocusedCost,
+    micCost, focusedCost: chargedFocusedCost,
     featureCost: chargedFeatureCost,
     labelFundCost,
     cashCost: totalCost - labelFundCost,

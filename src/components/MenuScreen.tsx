@@ -1,9 +1,63 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { useGameState } from "../useGameState";
 import SettingsModal from "./SettingsModal";
 
+function SongCard({ number, title }: { number: number; title: string }) {
+  return <span className="song-card" aria-hidden="true"><b>{number}</b>{title}</span>;
+}
+
+// A spring key, the changer motor, then the needle settling into the groove.
+function soundKey(changeRecord: boolean) {
+  if (!window.AudioContext) return;
+  try {
+    const ctx = new AudioContext();
+    const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const samples = noise.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    const start = ctx.currentTime;
+    function strike(delay: number, hz: number, volume: number, duration: number) {
+      const source = ctx.createBufferSource();
+      source.buffer = noise;
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = hz;
+      const gain = ctx.createGain();
+      const t = start + delay;
+      gain.gain.setValueAtTime(volume, t);
+      gain.gain.exponentialRampToValueAtTime(.0001, t + duration);
+      source.connect(filter).connect(gain).connect(ctx.destination);
+      source.start(t, 0, duration);
+    }
+    strike(0, 2100, .34, .045);
+    strike(.04, 510, .55, .12);
+    if (changeRecord) {
+      strike(.12, 360, .21, .62);
+      strike(.39, 820, .38, .14);
+      strike(.49, 3100, .09, .25);
+    }
+    window.setTimeout(() => void ctx.close(), changeRecord ? 850 : 250);
+  } catch { /* Audio availability never blocks a selection. */ }
+}
+
 export default function MenuScreen(game: ReturnType<typeof useGameState>) {
   const [settings, setSettings] = useState(false);
+  const [selected, setSelected] = useState("");
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  function select(title: string, action: () => void) {
+    if (timer.current !== undefined) return;
+    const leaving = title !== "Settings";
+    soundKey(leaving);
+    const still = document.documentElement.classList.contains("still-room") ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!leaving || still) return action();
+    setSelected(title);
+    timer.current = window.setTimeout(() => {
+      timer.current = undefined;
+      setSelected("");
+      action();
+    }, 650);
+  }
   const keys = [
     ...(game.hasSave ? [{ title: "Continue Career", action: game.loadGame }] : []),
     { title: "New Career", action: game.goToSetup },
@@ -12,7 +66,28 @@ export default function MenuScreen(game: ReturnType<typeof useGameState>) {
 
   return (
     <main className="saloon">
-      <div className="roadhouse">
+      <div className={selected ? "roadhouse changing" : "roadhouse"}>
+        <div className="jukebox-frame">
+          <nav className="song-keys" aria-label="Main menu">
+            <div className="song-column">
+              {["Long Way Home", "No Regrets", "After Midnight", "Second Chances"].map((title, i) =>
+                <SongCard key={title} number={i + 1} title={title} />)}
+            </div>
+            <div className="song-column">
+              {!game.hasSave && <SongCard number={5} title="Last Train Out" />}
+              {keys.map(({ title, action }, i) => (
+                <button key={title} type="button" data-selected={selected === title} onClick={() => select(title, action)}>
+                  <b aria-hidden="true">{8 - keys.length + i}</b>{title}
+                </button>
+              ))}
+              <SongCard number={8} title="Sunday Morning" />
+            </div>
+            <div className="song-column">
+              {["One More Dance", "The Last Waltz", "Blue Horizon", "Back to You"].map((title, i) =>
+                <SongCard key={title} number={i + 9} title={title} />)}
+            </div>
+          </nav>
+        </div>
         <div className="roadhouse-title">
           <h1 aria-label="Dusty Strings">
             <span>Dusty</span> <span>Strings</span>
@@ -23,14 +98,6 @@ export default function MenuScreen(game: ReturnType<typeof useGameState>) {
             </svg>
           </h1>
           <p>Country &amp; Blues Career Simulator</p>
-          <nav className="song-keys" aria-label="Main menu">
-            {keys.map(({ title, action }, i) => (
-              <button key={title} type="button" onClick={action}>
-                <span aria-hidden="true">A{i + 1}</span>{title}
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l12 8-12 8z"/></svg>
-              </button>
-            ))}
-          </nav>
           <div className="roadhouse-links">
             <details>
               <summary>How saves work</summary>

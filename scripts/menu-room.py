@@ -173,20 +173,19 @@ for m,r,y in [(chrome,.096,-.284),(lacquer,.084,-.295),(gold,.066,-.302),(blue,.
 for i in range(8):
     a=i*pi/4
     mesh("Compass",[(0,-.335,.462)]+[(r*cos(a+b),-.315,.462+r*sin(a+b)) for r,b in [(.016,-.39),(.055 if i%2==0 else .039,0),(.016,.39)]],[(0,1,2),(0,2,3)],gold)
-# Sloping song index and playing keys.
-for m,y,w,h,z in [(chrome,-.31,.75,.295,.86),(lacquer,-.326,.73,.27,.86),(gold,-.343,.65,.219,.878),(black,-.347,.641,.21,.878)]:
-    box(m,0,y,z,w,.063,h,.018)
-tracks=['Long Way Home','No Regrets','After Midnight','Second Chances','Last Train Out','East of Memphis','Worn Out Boots','Sunday Morning','One More Dance','The Last Waltz','Blue Horizon','Back to You']
-for col in range(3):
-    for row in range(4):
-        x=.208*(col-1);z=.95-.046*row
-        box(cream,x,-.384,z,.2,.008,.041,.002)
-        box(lacquer,x-.086,-.39,z,.024,.002,.041)
-        label(str(1+col*4+row),x-.086,-.393,z,.012,cream)
-        label(tracks[col*4+row],x+.011,-.39,z,.016,black,'georgia.ttf')
-for i in range(21):box(cream if i!=10 else lacquer,(i-10)*.026,-.391,.754,.023,.044,.034,.003)
+# Recessed selector. The glass strips and moving keys are live in MenuScreen.
+for m,y,w,h in [(chrome,-.31,.796,.408),(lacquer,-.326,.778,.389),(gold,-.343,.692,.348),(black,-.358,.68,.337)]:
+    box(m,0,y,.84,w,.063,h,.012)
+# The original ivory keyboard sits just below the four rows of song cards.
+box(chrome,0,-.393,.710,.668,.015,.065,.006)
+box(black,0,-.404,.710,.632,.013,.054,.004)
+for i in range(21):
+    box(cream if i!=10 else lacquer,(i-10)*.0295,-.424,.710,.027,.046,.045,.004)
 for side in [-1,1]:
-    for i in range(3):box(chrome,side*.343,-.366,.864+i*.015,.039,.009,.006,.002)
+    for i in range(5):box(chrome,side*.367,-.366,.84+(i-2)*.019,.043,.012,.009,.003)
+    for z in [.69,.99]:
+        cyl(chrome,side*.367,-.362,z,.009,.008,1)
+        box(black,side*.367,-.367,z,.011,.001,.002)
 
 # Dance floor and booth.
 for i in range(50):
@@ -270,15 +269,21 @@ out=tree.nodes.new('NodeGroupOutput')
 tree.links.new(rl.outputs[0],gl.inputs[0]);tree.links.new(gl.outputs[0],out.inputs[0])
 cam=link(bpy.data.objects.new('Opening shot',bpy.data.cameras.new('50mm')))
 S.camera=cam;cam.data.dof.use_dof=True;cam.data.dof.aperture_fstop=2.0
-def render(name,loc,aim,lens,w,h):
-    cam.location=loc;cam.rotation_euler=(Vector(aim)-cam.location).to_track_quat('-Z','Y').to_euler()
-    cam.data.lens=lens;cam.data.dof.focus_distance=(Vector((0,-.27,.934))-cam.location).length
+def render(name,w,h,height,center,z):
+    # Keep selector parallel to film. Shift the lens instead of rotating the camera.
+    cam.location=(0,-3.39,z)
+    cam.rotation_euler=(pi/2,0,0)
+    cam.data.sensor_fit='VERTICAL'
+    cam.data.sensor_height=24
+    cam.data.lens=24*3/height
+    cam.data.shift_x=(.5-center)*w/h
+    cam.data.dof.focus_distance=3
     S.render.resolution_x=w;S.render.resolution_y=h
     S.render.resolution_percentage=50 if preview else 100
     S.render.filepath=str(root/('node_modules' if preview else 'public/honky')/('roadhouse-'+name+'.jpg'))
     bpy.ops.render.render(write_still=True)
-render('wide',(1.415,-3.86,1.251),(.75,.06,.794),41,2160,1296)
-render('portrait',(.505,-2.35,1.141),(-.051,0,.587),39,1120,1960)
+render('wide',2640,1200,1.32,.32,.84)
+render('portrait',1440,1920,1.78,.5,1.146)
 if not preview:
     bpy.ops.file.pack_all()
     bpy.ops.wm.save_as_mainfile(filepath=str(root/'node_modules'/'Roadhouse.blend'))

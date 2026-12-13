@@ -21,13 +21,18 @@
   grid-template-columns:48% 48% 4%; align-items:center;
   background:#120b09; color:#ffedc7; overflow:hidden;
 }
-.roadhouse::before,.roadhouse::after {content:"";position:absolute;inset:0;pointer-events:none;z-index:-1}
-.roadhouse::before {background:url("/honky/roadhouse-wide.jpg") 31% 46% / cover no-repeat}
+/* Film and controls share a coordinate system. See render() in menu-room.py. */
+.jukebox-frame {
+  position:absolute;left:30%;top:50%;width:max(220dvh,104vw,1060px);aspect-ratio:2.2;
+  translate:-32% -50%;transform-origin:32% 50%;
+  background:url("/honky/roadhouse-wide.jpg") center/100% 100% no-repeat;
+}
 .roadhouse::after {
-  background:radial-gradient(ellipse at 32% 43%,transparent 29%,#0903026b 90%),
-    linear-gradient(90deg,transparent 30%,#10070873 53%,#10090bc9 78%,#0b070a95);
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,transparent 42%,#11060797 68%,#09030794);
 }
 .roadhouse-title {
+  z-index:1;
   grid-column:2; text-align:center; padding:5vh 0; width:min(100%,63dvh,640px);justify-self:center;
   container-type:inline-size;
 }
@@ -46,25 +51,39 @@
   font:500 clamp(11px,3.05cqw,19px)/1.4 var(--paint);letter-spacing:.21em;
   text-transform:uppercase;margin:6cqw auto 7cqw;text-shadow:0 2px 4px #000;color:#ffe0a9;
 }
+/* The .66 m index ends just above the ivory keys. */
 .song-keys{
-  display:grid;gap:5px;width:78%;margin:auto;border:2px solid #271910;border-radius:9px;
-  padding:clamp(6px,1.9cqw,12px);background:var(--walnut);
-  box-shadow:0 0 0 1px #ecd8af,0 2px 0 3px #655448,0 3px 0 4px #180f0c,0 7px 15px #080300a8;
+  position:absolute;left:32%;top:47.54%;transform:translate(-50%,-50%);
+  width:22.73%;height:19%;display:grid;grid-template-columns:29% 40% 29%;gap:1%;
+  container-type:inline-size;background:#28160c;
+}
+.song-column{display:grid;grid-template-rows:repeat(4,1fr);gap:2%;min-width:0}
+.song-card,.song-keys button{
+  display:grid;grid-template-columns:15% 1fr;align-items:center;
+  min-height:0;min-width:0;padding:0;border:0;border-radius:1px;
+  text-align:center;white-space:nowrap;color:#462919;
+  font:bold 2.62cqw/1 Georgia,serif;
+  background:var(--grain),linear-gradient(#b48c60,#efd6ad 18%,#f7e1bb 52%,#e4c69e 92%,#ae8255);
+  box-shadow:inset 0 0 3px #704b2c85;
+}
+.song-keys b{
+  display:grid;place-items:center;align-self:stretch;color:#ffe6bc;
+  background:linear-gradient(#651410,#ab3021 25%,#8a1f19 85%,#591714);
+  font:500 2.65cqw/1 var(--paint);box-shadow:inset -1px 0 #6f241b;
 }
 .song-keys button{
-  display:grid; grid-template-columns:15% 1fr 15%;align-items:center;cursor:pointer;
-  height:clamp(48px,11.8cqw,70px);padding:0;
-  font:600 clamp(17px,4.4cqw,26px)/1 var(--paint);color:#312119;letter-spacing:.065em;text-transform:uppercase;
-  border-radius:3px;border:1px solid #150b08;box-shadow:inset 0 2px 0 #ffffff70,inset 0 -4px 0 #52322254;
-  background:var(--grain),linear-gradient(#d9c296,#fff0c9 18%,#f3dbad 88%,#dab585);
-  transition:filter .16s,transform .16s;
+  cursor:pointer;grid-template-columns:13% 1fr;
+  font:600 4.15cqw/1 var(--paint);letter-spacing:.018em;text-transform:uppercase;color:#391a0c;
+  background:var(--grain),linear-gradient(#ebaa59,#ffedae 17%,#fff4ce 52%,#ffdf91 89%,#ac6825);
+  box-shadow:inset 0 1px #fffad2,0 2px #703419;
 }
-.song-keys button:first-child{background:var(--grain),linear-gradient(#69c5b2,#a2f1d9 20%,#65d4c0 88%,#429587);color:#102e2a}
-.song-keys span{padding-top:4px;border-right:1px solid #3c251b66;font:normal .83em var(--type)}
-.song-keys svg{width:.92em;justify-self:center;fill:#a2251e}
-.song-keys button:hover,.song-keys button:focus-visible{filter:brightness(1.15);transform:translateY(-1px)}
-.song-keys button:focus-visible{outline:3px solid #ffbd57;outline-offset:2px}
-.song-keys button:active{transform:translateY(2px)}
+.song-keys button b{background:var(--cherry);font-size:3.1cqw;box-shadow:inset 1px 1px 2px #ffb994,inset -1px -1px 2px #550504}
+.song-keys button:is(:hover,:focus-visible,[data-selected=true]){
+  background:var(--grain),linear-gradient(#e58424,#ffda73 16%,#ffefb3 52%,#ffc245 88%,#d37723);
+  box-shadow:0 0 10px #ffac40aa;z-index:1;
+}
+.song-keys button:focus-visible{outline:2px solid #7ae1cd;outline-offset:1px}
+.song-keys button:is(:active,[data-selected=true]){transform:translateY(1px);box-shadow:inset 0 2px 5px #652c0a99}
 .roadhouse-links{
   margin:5cqw auto 0;display:flex;gap:5px 20px;justify-content:center;align-items:flex-start;flex-wrap:wrap;
   font:14px/1.5 var(--font);text-shadow:0 1px 4px #160901;
@@ -72,35 +91,30 @@
 .roadhouse-links summary,.roadhouse-links button{color:inherit;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:4px;background:none;border:0;padding:6px 0}
 .roadhouse-links p{margin:5px auto;max-width:32ch}
 .saloon .save-notice{position:fixed;z-index:5;top:16%;left:50%;transform:translateX(-50%);width:min(92%,460px);background:#241611;box-shadow:0 10px 28px #000b}
-@media(min-aspect-ratio:2/1){
-  .roadhouse::before{background-size:auto 105%;background-position:12% 50%;mask-image:linear-gradient(90deg,transparent,#000 12% 59%,transparent 83%)}
+@media(max-aspect-ratio:6/5){
+  .roadhouse{display:block;min-height:max(100dvh,530px)}
+  .jukebox-frame{
+    width:min(192vw,max(75dvh,105vw,575px));aspect-ratio:3/4;left:50%;top:65%;
+    translate:-50% -67.19%;transform-origin:50% 67.19%;
+    background-image:url("/honky/roadhouse-portrait.jpg");
+  }
+  .song-keys{left:50%;top:65.36%;width:49.44%;height:14.09%}
+  .roadhouse::after{background:linear-gradient(#0a0506cb,transparent 32%,transparent 75%,#0a0506b5)}
+  .roadhouse-title{position:absolute;inset:0;width:100%;padding:0;pointer-events:none;container-type:normal}
+  .roadhouse-title h1{width:min(75vw,37dvh);font-size:min(19vw,9.5dvh);margin:3dvh auto;padding:0}
+  .roadhouse-title>p{display:none}
+  .roadhouse-links{pointer-events:auto;position:absolute;bottom:max(3dvh,env(safe-area-inset-bottom));width:100%;font-size:13px}
+  .roadhouse-links details[open]{background:#160b09ed;padding:4px 12px}
 }
-@media(max-aspect-ratio:1/1){
-  .roadhouse{display:flex;align-items:end;justify-content:center;padding-top:32dvh}
-  .roadhouse::before{background-image:url("/honky/roadhouse-portrait.jpg");background-position:center top;background-size:auto 92dvh}
-  .roadhouse::after{background:linear-gradient(transparent 15dvh,#0b030735 29dvh,#130809b5 49dvh,#170b09fa 84dvh),
-    radial-gradient(ellipse at 50% 25%,transparent 26%,#0c04048c 75%)}
-  .roadhouse-title{width:min(96%,55dvh);padding:0 0 max(2.5dvh,env(safe-area-inset-bottom))}
-  .roadhouse-title h1{font-size:24cqw}
-  .roadhouse-title h1 svg{width:93%;left:3.5%}
-  .roadhouse-title>p{margin:5cqw auto 5cqw}
-  .roadhouse-links{margin-top:4cqw;font-size:13px}
-  .song-keys{width:84%}
-}
-@media(max-height:520px) and (orientation:landscape){
-  .roadhouse-title{width:min(96%,81dvh);padding:12px 0}
-  .roadhouse-title h1{font-size:19cqw;padding-bottom:7cqw}
-  .roadhouse-title h1 svg{width:74%;left:13%}
-  .roadhouse-title>p{margin:5cqw auto 3cqw;letter-spacing:.12em}
-  .song-keys button{height:40px;font-size:15px}
-  .roadhouse-links{font-size:12px;margin-top:2cqw}
+@media(min-aspect-ratio:6/5) and (max-height:540px){
+  .roadhouse-title{padding:0}
+  .roadhouse-links{margin-top:1cqw;font-size:12px}
 }
 @media(prefers-reduced-motion:no-preference){
-  html:not(.still-room) .roadhouse-title{animation:house-up .48s ease-out}
-  @keyframes house-up{from{opacity:.3;transform:translateY(7px)}}
+  html:not(.still-room) .changing .jukebox-frame{animation:select-record .65s ease-in forwards}
+  html:not(.still-room) .changing .roadhouse-title{opacity:0;transition:opacity .32s}
+  @keyframes select-record{65%{scale:1.13}100%{scale:1.27;opacity:0}}
 }
-.still-room .song-keys button{transition:none}
-@media(prefers-reduced-motion:reduce){.song-keys button{transition:none}}
 
 /* Artist registration */
 .setup-screen, .ds-shell, .saloon {

@@ -179,7 +179,7 @@
 .ds-nav svg {width:24px;height:24px}
 .ds-nav__dot {width:9px;height:9px;top:6px;right:7px;margin:0;background:radial-gradient(#fffcb8,#fe3a11 50%,#b00808);box-shadow:0 0 7px #ff4917}
 .ds-nav:hover,.ds-iconbtn:hover,.btn:not(:disabled):hover,.ds-action:hover,.ds-endweek:hover {filter:brightness(1.15)}
-:is(.ds-shell,.saloon,.registration) .btn:not(.btn-ghost),.ds-toolbar .ds-toolbar__item {
+:is(.ds-shell,.saloon,.registration) .btn:not(.btn-ghost),.ds-toolbar__primary .ds-toolbar__item {
   color:#45231b;background:var(--pearl);border:1px solid #b78751;box-shadow:inset 0 1px #fff3ce,0 2px #673c22;
   font:600 14px/1.3 var(--paint);letter-spacing:.035em;border-radius:4px;min-height:42px
 }
@@ -229,10 +229,14 @@
 .ds-lead {border-color:var(--turquoise);margin-top:25px}
 .ds-lead h2 {font-family:var(--font);font-weight:bold}
 .ds-lead .ds-kicker,.ds-section__title,.ds-link,.ds-inline-link {color:var(--turquoise)}
-.ds-toolbar {margin-top:22px;gap:5px;background:#1b0d08;padding:8px;border:3px solid #ad997d;border-radius:7px}
-.ds-toolbar .ds-toolbar__item {padding:10px 6px;align-items:center;gap:3px}
-.ds-toolbar__index {color:#962c1d;font:13px var(--type)}
-.ds-toolbar__label {color:#412616;font:600 15px var(--paint)}
+.ds-weekly-heading {margin:28px 0 0;color:var(--ivory);font:bold clamp(20px,2vw,26px)/1.2 var(--font)}
+.ds-toolbar__primary .ds-toolbar__item {padding:8px 4px;min-height:44px}
+.ds-toolbar__secondary .ds-toolbar__item {position:relative;padding:0 3px;color:var(--ivory)}
+.ds-toolbar__secondary .ds-toolbar__item + button::before {
+  content:"";position:absolute;left:0;top:28%;height:44%;border-left:1px solid #caa77a70;
+}
+.ds-toolbar__secondary .ds-toolbar__item:hover:not(:disabled){color:var(--turquoise);text-decoration:underline;text-underline-offset:5px}
+.ds-toolbar__label {font:600 15px var(--paint)}
 .ds-section__head {border-bottom:3px double #b68e60;padding-bottom:9px}
 .ds-list__row,.ds-dispatch {border-color:#d8b78942}
 .ds-caption,.ds-list__sub,.ds-meter__label,.ds-meter__value {font-size:13px}
@@ -288,7 +292,7 @@
 .finance-row {border-bottom:1px dotted #dbb87d6b;padding:10px 0}
 .finance-value,.finance-label,.term-numbers {font-family:var(--type)}
 .ink-stamp {display:inline-block;color:#f99676;transform:rotate(-3deg);border:3px double currentColor;font:600 12px/1.25 var(--paint);padding:1px 5px;letter-spacing:.07em;text-transform:uppercase;margin:2px 6px 2px 0}
-.ds-toolbar .ds-toolbar__item:hover:not(:disabled) {background:#fff1bc}
+.ds-toolbar__primary .ds-toolbar__item:hover:not(:disabled) {background:#fff1bc}
 .ds-shell .drawer,.ds-shell .modal-box:not([class*="newspaper"]),.saloon .radio {
   border:4px double #b78c58;border-radius:4px;
   background:var(--grain) 0 0/130px,#261a13;box-shadow:0 8px 45px #000a
@@ -334,7 +338,7 @@
   .ds-page .subtabs {gap:4px}
   .ds-page .subtab-btn {padding:9px 10px;font-size:12px;flex:auto}
   .ds-toolbar__label {font-size:13px;white-space:normal;overflow-wrap:anywhere}
-  .ds-toolbar .ds-toolbar__item {padding:8px 1px}
+  .ds-toolbar__primary .ds-toolbar__item {padding:8px 1px}
   .ds-lead {padding-left:14px}
   .ds-wordmark {font-size:19px}
   .ds-artist {font-size:17px}

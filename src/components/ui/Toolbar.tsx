@@ -1,6 +1,5 @@
 export type ToolbarItem = {
   key: string;
-  index: string;
   label: string;
   detail?: string;
   onClick: () => void;
@@ -10,27 +9,31 @@ export type ToolbarItem = {
 
 type ToolbarProps = {
   items: ToolbarItem[];
+  secondary?: ToolbarItem[];
   label: string;
 };
 
-/** A divided command bar: numbered text actions instead of an emoji tile grid. */
-export default function Toolbar({ items, label }: ToolbarProps) {
+function actionButton(item: ToolbarItem) {
+  return (
+    <button
+      key={item.key}
+      type="button"
+      className="ds-toolbar__item"
+      onClick={item.onClick}
+      disabled={item.disabled}
+      title={item.title}
+    >
+      <span className="ds-toolbar__label">{item.label}</span>
+      {item.detail && <span className="ds-toolbar__index">{item.detail}</span>}
+    </button>
+  );
+}
+
+export default function Toolbar({ items, secondary, label }: ToolbarProps) {
   return (
     <div className="ds-toolbar" role="group" aria-label={label}>
-      {items.map((item) => (
-        <button
-          key={item.key}
-          type="button"
-          className="ds-toolbar__item"
-          onClick={item.onClick}
-          disabled={item.disabled}
-          title={item.title}
-        >
-          <span className="ds-toolbar__index">{item.index}</span>
-          <span className="ds-toolbar__label">{item.label}</span>
-          {item.detail && <span className="ds-toolbar__index" style={{ color: "var(--ds-muted)" }}>{item.detail}</span>}
-        </button>
-      ))}
+      <div className="ds-toolbar__primary">{items.map(actionButton)}</div>
+      {secondary && <div className="ds-toolbar__secondary">{secondary.map(actionButton)}</div>}
     </div>
   );
 }

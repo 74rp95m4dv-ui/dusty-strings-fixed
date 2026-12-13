@@ -684,81 +684,32 @@ body::before {
 
 .ds-toolbar {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  margin-top: 30px;
-  border-top: 1px solid var(--ds-rule-2);
-  border-bottom: 1px solid var(--ds-rule-2);
+  grid-template-columns: 4fr 2.4fr;
+  gap: clamp(18px, 3vw, 44px);
+  align-items: center;
+  margin-top: 18px;
 }
-
+.ds-toolbar__primary, .ds-toolbar__secondary {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.ds-toolbar__primary { gap: clamp(6px, 1vw, 14px); }
 .ds-toolbar__item {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
   min-width: 0;
-  min-height: 66px;
-  padding: 14px 10px 12px;
-  border: 0;
-  border-left: 1px solid var(--ds-rule);
-  background: transparent;
-  color: var(--ds-bone-2);
-  text-align: left;
+  min-height: 44px;
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
+  border: none;
+  background: transparent;
+  color: inherit;
 }
-
-.ds-toolbar__item:first-child {
-  border-left: 0;
-}
-
-.ds-toolbar__item:hover:not(:disabled) {
-  background: rgba(233, 223, 198, 0.035);
-  color: var(--ds-bone);
-}
-
-.ds-toolbar__item:disabled {
-  color: var(--ds-muted);
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.ds-toolbar__index {
-  color: var(--ds-amber);
-  font: 700 9px/1 var(--mono);
-  letter-spacing: 0.1em;
-}
-
-.ds-toolbar__label {
-  overflow: hidden;
-  font-family: var(--font);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.15;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.ds-toolbar__item:disabled { opacity: .55; cursor: not-allowed; }
+.ds-toolbar__item:focus-visible { outline: 2px solid var(--ds-bone); outline-offset: 3px; }
+.ds-toolbar__index { display: block; font: 700 10px var(--mono); }
 
 @media (max-width: 899px) {
-  .ds-toolbar {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .ds-toolbar__item {
-    min-height: 58px;
-    padding: 11px 8px 10px;
-  }
-
-  .ds-toolbar__item:nth-child(4n + 1) {
-    border-left: 0;
-  }
-
-  .ds-toolbar__item:nth-child(n + 5) {
-    border-top: 1px solid var(--ds-rule);
-  }
-
-  .ds-toolbar__label {
-    font-size: 11px;
-  }
+  .ds-toolbar { grid-template-columns: 1fr; gap: 8px; }
+  .ds-toolbar__secondary { width: min(100%, 360px); justify-self: center; }
 }
 
 /* ------------------------------------------------------------

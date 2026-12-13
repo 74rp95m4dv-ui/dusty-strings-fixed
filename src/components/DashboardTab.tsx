@@ -59,7 +59,7 @@ export default function DashboardTab(props: DashboardProps) {
           ? { label: "Play the Street Circuit", detail: "Book one legal set this week to earn tips, listeners, and Street Credibility.", action: focusStreetHustle }
         : s.activePromotion && !s.activePromotion.pendingAction
           ? { label: "Plan this week's release push", detail: `Keep "${s.activePromotion.releaseTitle}" hot, or let it breathe.`, action: () => props.onOpenDrawer("promote") }
-          : { label: "Choose this week's move", detail: "Record, release, book a route, or build your name.", action: () => props.onOpenDrawer("studio") };
+          : null;
 
   const activeDeals = s.activeBrandDeals.length + (s.currentLabel ? 1 : 0) + (s.currentManager ? 1 : 0) + (s.currentPublishing ? 1 : 0);
 
@@ -110,30 +110,35 @@ export default function DashboardTab(props: DashboardProps) {
         </div>
       )}
 
-      <section className="ds-lead" aria-label="Recommended next move">
-        <div>
-          <span className="ds-kicker">This week's call</span>
-          <h2>{primaryAction.label}</h2>
-          <p>{primaryAction.detail}</p>
-        </div>
-        <button className="ds-action" onClick={primaryAction.action}>
-          Go
-          <Icon name="arrow" />
-        </button>
-      </section>
+      {primaryAction ? (
+        <section className="ds-lead" aria-label="Recommended next move">
+          <div>
+            <span className="ds-kicker">This week's call</span>
+            <h2>{primaryAction.label}</h2>
+            <p>{primaryAction.detail}</p>
+          </div>
+          <button className="ds-action" onClick={primaryAction.action}>
+            Go
+            <Icon name="arrow" />
+          </button>
+        </section>
+      ) : (
+        <h2 className="ds-weekly-heading">Choose this week's move</h2>
+      )}
 
       <Toolbar
         label="Quick actions"
         items={[
-          { key: "studio", index: "01", label: "Record", onClick: () => props.onOpenDrawer("studio") },
-          { key: "unreleased", index: "02", label: "Release", onClick: () => props.onOpenDrawer("unreleased") },
-          { key: "tour", index: "03", label: "Tour", onClick: () => props.onOpenDrawer("tour") },
-          { key: "promote", index: "04", label: "Promote", onClick: () => props.onOpenDrawer("promote") },
-          { key: "grind", index: "05", label: "Hustle", onClick: () => props.onOpenDrawer("grind") },
-          { key: "offers", index: "06", label: "Deals", onClick: () => props.onOpenDrawer("offers") },
+          { key: "studio", label: "Record", onClick: () => props.onOpenDrawer("studio") },
+          { key: "unreleased", label: "Release", onClick: () => props.onOpenDrawer("unreleased") },
+          { key: "tour", label: "Tour", onClick: () => props.onOpenDrawer("tour") },
+          { key: "promote", label: "Promote", onClick: () => props.onOpenDrawer("promote") },
+        ]}
+        secondary={[
+          { key: "grind", label: "Hustle", onClick: () => props.onOpenDrawer("grind") },
+          { key: "offers", label: "Deals", onClick: () => props.onOpenDrawer("offers") },
           {
             key: "vacation",
-            index: "07",
             label: "Rest",
             onClick: props.doTakeVacation,
             disabled: (s.vacationCooldown ?? 0) > 0 || s.money < 2200,

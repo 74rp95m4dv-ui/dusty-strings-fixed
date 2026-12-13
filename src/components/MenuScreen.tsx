@@ -12,24 +12,32 @@ export default function MenuScreen(game: ReturnType<typeof useGameState>) {
 
   return (
     <main className="saloon">
-      <h1 className="sr-only">Dusty Strings</h1>
-      <div className="saloon-stage">
-        <div className="saloon-room">
-          <div className="selector">
+      <div className="roadhouse">
+        <div className="roadhouse-title">
+          <h1 aria-label="Dusty Strings">
+            <span>Dusty</span> <span>Strings</span>
+            <svg viewBox="0 0 400 234" aria-hidden="true">
+              <path d="M47 212 Q178 171 359 211 Q205 190 47 221Z"/>
+              <path d="M46 64 L52 91 76 96 52 101 46 129 40 101 16 96 40 91Z M329 18 L334 42 354 47 334 51 329 73 324 51 304 47 324 42Z"/>
+              <path d="M351 68l3 11 10 3-10 3-3 11-3-11-10-3 10-3z M69 39l3 11 10 3-10 3-3 11-3-11-10-3 10-3z"/>
+            </svg>
+          </h1>
+          <p>Country &amp; Blues Career Simulator</p>
+          <nav className="song-keys" aria-label="Main menu">
             {keys.map(({ title, action }, i) => (
               <button key={title} type="button" onClick={action}>
-                <span aria-hidden="true">A{i + 1}</span>{title}<i aria-hidden="true">✦</i>
+                <span aria-hidden="true">A{i + 1}</span>{title}
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l12 8-12 8z"/></svg>
               </button>
             ))}
+          </nav>
+          <div className="roadhouse-links">
+            <details>
+              <summary>How saves work</summary>
+              <p>Your career and its backup live in this browser. Clearing browser data removes both copies.</p>
+            </details>
+            {(game.hasSave || game.saveIssue) && <button onClick={game.clearSave}>Reset Local Save</button>}
           </div>
-        </div>
-        <div className="saloon-foot">
-          <span>★ &nbsp; Country &amp; Blues Career Simulator &nbsp; ★</span>
-          <details>
-            <summary>How saves work</summary>
-            <p>Your career and its backup live in this browser. Clearing browser data removes both copies.</p>
-          </details>
-          {(game.hasSave || game.saveIssue) && <button onClick={game.clearSave}>Reset Local Save</button>}
         </div>
       </div>
       {game.saveIssue && (

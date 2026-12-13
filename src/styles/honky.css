@@ -16,78 +16,91 @@
   --grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.79' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' opacity='.11' filter='url(%23g)' d='M0 0h180v180H0z'/%3E%3C/svg%3E");
 }
 .saloon { min-height: 100dvh; background:#160a05; color:var(--ivory); }
-.saloon-stage {
-  position:relative; isolation:isolate; overflow:hidden;
-  min-height: max(100dvh,540px); display:flex; flex-direction:column; justify-content:end;
+.roadhouse {
+  min-height:100dvh; position:relative; isolation:isolate; display:grid;
+  grid-template-columns:48% 48% 4%; align-items:center;
+  background:#120b09; color:#ffedc7; overflow:hidden;
 }
-.saloon-room {
-  position:absolute; left:50%; top:0; transform:translateX(-50%);
-  width:max(100vw,177.68dvh,960px); aspect-ratio:1672/941;
-  background:center/cover url("/honky/room.jpg"); z-index:-1;
+.roadhouse::before,.roadhouse::after {content:"";position:absolute;inset:0;pointer-events:none;z-index:-1}
+.roadhouse::before {background:url("/honky/roadhouse-wide.jpg") 31% 46% / cover no-repeat}
+.roadhouse::after {
+  background:radial-gradient(ellipse at 32% 43%,transparent 29%,#0903026b 90%),
+    linear-gradient(90deg,transparent 30%,#10070873 53%,#10090bc9 78%,#0b070a95);
 }
-.saloon-room::before, .saloon-room::after {
-  content:""; position:absolute; inset:0; pointer-events:none;
+.roadhouse-title {
+  grid-column:2; text-align:center; padding:5vh 0; width:min(100%,63dvh,640px);justify-self:center;
+  container-type:inline-size;
 }
-.saloon-room::before {
-  background:radial-gradient(ellipse 32% 15% at 50% 10%,#ff541b42,transparent);
-  mix-blend-mode:screen; animation:neon 8s infinite;
+.roadhouse-title h1{
+  margin:0 auto;position:relative;isolation:isolate;transform:rotate(-7deg);width:98%;
+  color:#ffedc4;font:normal 26cqw/.83 var(--script);letter-spacing:-.035em;
+  text-shadow:0 .022em #b4492a,0 .043em #a3291e,0 .061em #680f0c,0 .1em .07em #0b0201b3;
+  padding-bottom:10cqw;
 }
-.saloon-room::after {
-  background:radial-gradient(circle,#ffcf7a88 .8px,transparent 2px) 0 0/197px 129px,
-    radial-gradient(circle,#ffd99066 .6px,transparent 1.6px) 0 0/157px 93px;
-  animation:dust 19s linear infinite alternate;
+.roadhouse-title h1 span{display:block}
+.roadhouse-title h1 span:first-child{margin-right:13%;font-size:.9em}
+.roadhouse-title h1 span:nth-child(2){margin-left:7%}
+.roadhouse-title h1 svg{position:absolute;top:-6%;left:0;width:100%;z-index:-1;fill:#7ae1cd;filter:drop-shadow(0 2px 1px #174b46)}
+.roadhouse-title h1 path:nth-child(2){fill:#ffcc72}
+.roadhouse-title>p{
+  font:500 clamp(11px,3.05cqw,19px)/1.4 var(--paint);letter-spacing:.21em;
+  text-transform:uppercase;margin:6cqw auto 7cqw;text-shadow:0 2px 4px #000;color:#ffe0a9;
 }
-@keyframes neon { 0%,36%,38%,41%,100% {opacity:.85} 37%,40% {opacity:.15} }
-@keyframes dust { to {background-position:55px -85px,-47px -72px} }
-.selector {
-  position:absolute; top:61.4%; left:49.5%; transform:translate(-50%,-50%);
-  width:26.6%; min-width:262px; min-height:13.8%;
-  display:grid; gap:4px; padding:5px; background:#25120c; border-radius:6px;
-  box-shadow:0 0 0 2px #8e613d,0 0 0 3px #f5d998,0 4px 5px #100703;
+.song-keys{
+  display:grid;gap:5px;width:78%;margin:auto;border:2px solid #271910;border-radius:9px;
+  padding:clamp(6px,1.9cqw,12px);background:var(--walnut);
+  box-shadow:0 0 0 1px #ecd8af,0 2px 0 3px #655448,0 3px 0 4px #180f0c,0 7px 15px #080300a8;
 }
-.selector button {
-  display:grid; grid-template-columns:18% 1fr 18%; align-items:center;
-  background:var(--pearl); color:#451e15; min-height:42px; border-radius:3px;
-  box-shadow:inset 0 0 6px #6b2c0e77,0 2px 0 #71432e;
-  font:600 clamp(16px,1.3vw,23px)/1 var(--paint); letter-spacing:.08em; text-transform:uppercase;
+.song-keys button{
+  display:grid; grid-template-columns:15% 1fr 15%;align-items:center;cursor:pointer;
+  height:clamp(48px,11.8cqw,70px);padding:0;
+  font:600 clamp(17px,4.4cqw,26px)/1 var(--paint);color:#312119;letter-spacing:.065em;text-transform:uppercase;
+  border-radius:3px;border:1px solid #150b08;box-shadow:inset 0 2px 0 #ffffff70,inset 0 -4px 0 #52322254;
+  background:var(--grain),linear-gradient(#d9c296,#fff0c9 18%,#f3dbad 88%,#dab585);
+  transition:filter .16s,transform .16s;
 }
-.selector button:first-child {background:linear-gradient(#aef9e1,#51c8bc 49%,#39aa9d 51%,#86e4cd); color:#102f2d}
-.selector button span {border-right:2px solid currentColor; font:.8em var(--type); padding-top:4px}
-.selector button i {color:#a92322;font-style:normal}
-.selector button:hover,.selector button:focus-visible {filter:brightness(1.17);box-shadow:0 0 14px #ffcb61}
-.selector button:active {transform:translateY(2px)}
-.saloon-foot {
-  display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px 22px;
-  background:linear-gradient(transparent,#130803ef 66%); padding:70px 14px max(19px,env(safe-area-inset-bottom));
-  font:13px var(--font); text-shadow:0 1px 4px #000; text-align:center;
+.song-keys button:first-child{background:var(--grain),linear-gradient(#69c5b2,#a2f1d9 20%,#65d4c0 88%,#429587);color:#102e2a}
+.song-keys span{padding-top:4px;border-right:1px solid #3c251b66;font:normal .83em var(--type)}
+.song-keys svg{width:.92em;justify-self:center;fill:#a2251e}
+.song-keys button:hover,.song-keys button:focus-visible{filter:brightness(1.15);transform:translateY(-1px)}
+.song-keys button:focus-visible{outline:3px solid #ffbd57;outline-offset:2px}
+.song-keys button:active{transform:translateY(2px)}
+.roadhouse-links{
+  margin:5cqw auto 0;display:flex;gap:5px 20px;justify-content:center;align-items:flex-start;flex-wrap:wrap;
+  font:14px/1.5 var(--font);text-shadow:0 1px 4px #160901;
 }
-.saloon-foot span {width:100%; font:600 14px var(--paint);letter-spacing:.15em;text-transform:uppercase;color:#ffdf9a}
-.saloon-foot summary,.saloon-foot button {cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-.saloon-foot p {max-width:40ch; margin:.5em auto}
-.saloon .save-notice {position:absolute;top:16%;left:50%;transform:translateX(-50%);width:min(92%,460px);background:#241611;box-shadow:0 10px 28px #000b}
-@media (min-aspect-ratio: 19/10) {
-  .saloon-room {width:177.68dvh; min-width:960px}
-  .saloon-stage {background:linear-gradient(#180c09aa,#180c09ed),center/cover url("/honky/room.jpg")}
+.roadhouse-links summary,.roadhouse-links button{color:inherit;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:4px;background:none;border:0;padding:6px 0}
+.roadhouse-links p{margin:5px auto;max-width:32ch}
+.saloon .save-notice{position:fixed;z-index:5;top:16%;left:50%;transform:translateX(-50%);width:min(92%,460px);background:#241611;box-shadow:0 10px 28px #000b}
+@media(min-aspect-ratio:2/1){
+  .roadhouse::before{background-size:auto 105%;background-position:12% 50%;mask-image:linear-gradient(90deg,transparent,#000 12% 59%,transparent 83%)}
 }
-@media (max-aspect-ratio: 1/1) {
-  .saloon-stage {background:radial-gradient(ellipse at center,#552a19,#130805 76%)}
-  .saloon-room {
-    background-image:url("/honky/upright.jpg");aspect-ratio:941/1672;
-    width:clamp(100vw,56.28dvh,109vw);top:50%;transform:translate(-50%,-50%);
-    mask-image:linear-gradient(transparent,black 8% 89%,transparent)
-  }
-  .selector {top:48.4%;min-width:min(76vw,280px);width:50%;min-height:10%}
-  .saloon-foot span {font-size:12px}
+@media(max-aspect-ratio:1/1){
+  .roadhouse{display:flex;align-items:end;justify-content:center;padding-top:32dvh}
+  .roadhouse::before{background-image:url("/honky/roadhouse-portrait.jpg");background-position:center top;background-size:auto 92dvh}
+  .roadhouse::after{background:linear-gradient(transparent 15dvh,#0b030735 29dvh,#130809b5 49dvh,#170b09fa 84dvh),
+    radial-gradient(ellipse at 50% 25%,transparent 26%,#0c04048c 75%)}
+  .roadhouse-title{width:min(96%,55dvh);padding:0 0 max(2.5dvh,env(safe-area-inset-bottom))}
+  .roadhouse-title h1{font-size:24cqw}
+  .roadhouse-title h1 svg{width:93%;left:3.5%}
+  .roadhouse-title>p{margin:5cqw auto 5cqw}
+  .roadhouse-links{margin-top:4cqw;font-size:13px}
+  .song-keys{width:84%}
 }
-@media (min-aspect-ratio: 2/3) and (max-aspect-ratio: 1/1) {
-  .saloon-room {width:62dvh;min-width:360px;top:48%}
-  .saloon-stage::before {content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(#13080788,#10090599),center/cover url("/honky/room.jpg");filter:blur(12px)}
+@media(max-height:520px) and (orientation:landscape){
+  .roadhouse-title{width:min(96%,81dvh);padding:12px 0}
+  .roadhouse-title h1{font-size:19cqw;padding-bottom:7cqw}
+  .roadhouse-title h1 svg{width:74%;left:13%}
+  .roadhouse-title>p{margin:5cqw auto 3cqw;letter-spacing:.12em}
+  .song-keys button{height:40px;font-size:15px}
+  .roadhouse-links{font-size:12px;margin-top:2cqw}
 }
-@media (max-height:540px) and (orientation:landscape) {
-  .saloon-stage {min-height:475px}
-  .saloon-room {width:844px; min-width:844px}
-  .saloon-foot {padding-top:18px}
+@media(prefers-reduced-motion:no-preference){
+  html:not(.still-room) .roadhouse-title{animation:house-up .48s ease-out}
+  @keyframes house-up{from{opacity:.3;transform:translateY(7px)}}
 }
+.still-room .song-keys button{transition:none}
+@media(prefers-reduced-motion:reduce){.song-keys button{transition:none}}
 
 /* Artist registration */
 .setup-screen, .ds-shell, .saloon {

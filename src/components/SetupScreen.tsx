@@ -31,7 +31,7 @@ export default function SetupScreen(game: any) {
           <label htmlFor="artist-name">Artist Name</label>
           <div style={{ display: "flex", gap: 8 }}>
             <input id="artist-name" type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Enter name or roll the dice" style={{ flex: 1 }} />
-            <button type="button" className="btn" onClick={() => setName(generateRandomName())} title="Generate random name" aria-label="Generate random artist name">⚄</button>
+            <button type="button" className="btn" onClick={() => setName(generateRandomName())} title="Generate random name" aria-label="Generate random artist name">Shuffle</button>
           </div>
         </div>
 
@@ -56,7 +56,7 @@ export default function SetupScreen(game: any) {
 
         <div className="field">
           <label>Archetype</label>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div className="act-options">
             {Object.values(ARCHETYPES)
               .filter((a: any) => a.genre === genre)
               .map((a: any) => (
@@ -64,7 +64,7 @@ export default function SetupScreen(game: any) {
                   <div>
                     <div className="pick-name">{a.name}</div>
                     <div className="pick-bio">{a.desc}</div>
-                    {arch === a.id && <div className="pick-meta">★ Selected act</div>}
+                    {arch === a.id && <div className="pick-meta">Selected</div>}
                   </div>
                 </ActionCard>
               ))}
@@ -73,7 +73,7 @@ export default function SetupScreen(game: any) {
 
         <div className="field">
           <label>Career Origin</label>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <div className="act-options">
             <ActionCard className={origin === "standard" ? "sel" : ""} onClick={() => setOrigin("standard")} aria-pressed={origin === "standard"}>
               <div><div className="pick-name">Standard Start</div><div className="pick-bio">$1,500 and the normal gentle overhead ramp. Start by recording, playing shows, and building your catalog.</div></div>
             </ActionCard>

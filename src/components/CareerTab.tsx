@@ -60,7 +60,7 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
     <div className="animate-fadeIn">
       <div className="pg-hd">
         <div className="pg-title">Career</div>
-        <div className="tip-text">Progress, audience, press, and legacy</div>
+        <div className="tip-text">{state.artistName} · {state.city} · {state.genre}</div>
       </div>
 
       <div className="subtabs">
@@ -72,7 +72,7 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
       </div>
 
       {sub === "overview" && (
-        <div className="stagger-1">
+        <div className="stagger-1 career-grid">
           <section className="card career-hub-hero">
             <div>
               <div className="home-eyebrow">Career tier</div>
@@ -176,7 +176,7 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
       )}
 
       {sub === "ledger" && (
-        <div className="stagger-1">
+        <div className="stagger-1 career-grid">
           <section className="card">
             <div className="card-title">Weekly Ledger</div>
             <div className="career-ledger-context">
@@ -219,7 +219,7 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
       )}
 
       {sub === "press" && (
-        <div className="stagger-1">
+        <div className="stagger-1 career-grid">
           <section className="card">
             <div className="card-title">Recent News</div>
             {state.log.length === 0 ? <div className="empty-state">No news yet. Start your career!</div> : (
@@ -260,7 +260,7 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
       )}
 
       {sub === "legacy" && (
-        <div className="stagger-1">
+        <div className="stagger-1 career-grid">
           <section className="card">
             <div className="card-title">Hall of Fame</div>
             <div className="legacy-score-row">

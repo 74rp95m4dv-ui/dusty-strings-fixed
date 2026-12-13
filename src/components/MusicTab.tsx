@@ -1,3 +1,4 @@
+import {Analytics,Sleeve} from "./Records";
 import StudioRoom from "./scene/StudioRoom";
 import Dial from "./ui/Dial";
 import { useState } from "react";
@@ -11,14 +12,14 @@ type MusicTabProps = Pick<GameController,
   "state" | "doStudioGear" | "doReleaseProject" |
   "doSubmitLabelRelease" | "doReviseLabelSubmission" | "doDeleteUnreleased" |
   "doReissueRelease" | "doFocusPromotion"
-> & { studioOpen?: boolean; onOpenDrawer: (drawer: "promote"|"studio") => void };
+> & { initialView?:"workspace"|"songbook"|"insights"; selectedId?:string; showRelease?:(id:string)=>void; navigate?:(tab:"music"|"streaming",sub?:"songbook")=>void; studioOpen?: boolean; onOpenDrawer: (drawer: "promote"|"studio") => void };
 
 type MusicSelection = { kind: "unreleased"; id: string } | { kind: "release"; id: string };
 
 export default function MusicTab(game: MusicTabProps) {
   const { state, doReleaseProject, doSubmitLabelRelease, doReviseLabelSubmission, doDeleteUnreleased, doReissueRelease, doFocusPromotion, onOpenDrawer } = game;
-  const [view, setView] = useState<"workspace" | "insights" | "songbook">("workspace");
-  const [selection, setSelection] = useState<MusicSelection | null>(null);
+  const [view, setView] = useState<"workspace" | "insights" | "songbook">(game.initialView??"workspace");
+  const [selection, setSelection] = useState<MusicSelection | null>(game.selectedId?{kind:"release",id:game.selectedId}:null);
   const [releaseTarget, setReleaseTarget] = useState<UnreleasedProject | null>(null);
   const weeklyStreams = state.catalog.reduce((sum, item) => sum + (item.weeklyStreams || 0), 0);
   const weeklyRevenue = state.catalog.reduce((sum, item) => sum + (item.weeklyRevenue || 0), 0);
@@ -49,14 +50,15 @@ export default function MusicTab(game: MusicTabProps) {
   const historyRevenue = activeRelease && "revenue" in activeRelease ? activeRelease.revenue : 0;
 
   return <div className="animate-fadeIn music-workspace">
-    <header className="music-header"><div><div className="pg-title">Studio</div><div className="tip-text">Pick a project or release, then work the catalog.</div></div><div className="deck"><Dial label="Energy" value={state.energy} /><Dial label="Hype" value={state.hype} /></div><div className="music-header-stat"><span>This week</span><strong>{fmt(weeklyStreams)}</strong><small>{fmtMoney(weeklyRevenue)}</small></div></header>
+    <header className="music-header"><div><div className="pg-title">{view==="insights"?"Streaming":"Studio"}</div><div className="tip-text">{view==="insights"?"Audience and catalog performance":"Sessions and discography"}</div></div><div className="deck"><Dial label="Energy" value={state.energy} /><Dial label="Hype" value={state.hype} /></div><div className="music-header-stat"><span>This week</span><strong>{fmt(weeklyStreams)}</strong><small>{fmtMoney(weeklyRevenue)}</small></div></header>
     <section className="music-insight-summary music-market-summary"><div><span>Market year</span><strong>{state.currentYear}</strong></div><div className="music-market-brief"><span>{era.name}</span><strong>{era.marketNote}</strong><small>{era.promotionNote}</small></div><div><span>Formats</span><strong>{era.formats.map(format => RELEASE_FORMATS[format].short).join(" · ")}</strong></div></section>
     {identity && <div className="tip-text" style={{ marginTop: 8 }}>Public identity: <b>{identity.title}</b> · {identity.perk}</div>}
-    <div className="music-switcher" role="tablist" aria-label="Studio views"><button role="tab" aria-selected={view === "workspace"} className={view === "workspace" ? "active" : ""} onClick={() => setView("workspace")}>Sessions</button><button role="tab" aria-selected={view === "insights"} className={view === "insights" ? "active" : ""} onClick={() => setView("insights")}>Streaming</button><button role="tab" aria-selected={view === "songbook"} className={view === "songbook" ? "active" : ""} onClick={() => setView("songbook")}>Songbook</button></div>
+    <div className="music-switcher" role="tablist" aria-label="Studio views"><button role="tab" aria-selected={view === "workspace"} className={view === "workspace" ? "active" : ""} onClick={() => game.navigate && view==="insights" ? game.navigate("music") : setView("workspace")}>Sessions</button><button role="tab" aria-selected={view === "insights"} className={view === "insights" ? "active" : ""} onClick={() => game.navigate ? game.navigate("streaming") : setView("insights")}>Streaming</button><button role="tab" aria-selected={view === "songbook"} className={view === "songbook" ? "active" : ""} onClick={() => game.navigate && view==="insights" ? game.navigate("music","songbook") : setView("songbook")}>Songbook</button></div>
 
-    {view === "workspace" && !game.studioOpen && <StudioRoom state={state} doStudioGear={game.doStudioGear} open={()=>game.onOpenDrawer("studio")}/>}
+    {view === "workspace" && !selection && !game.studioOpen && <StudioRoom state={state} doStudioGear={game.doStudioGear} open={()=>game.onOpenDrawer("studio")}/>}
     {view === "workspace" && <div className="music-workspace-grid stagger-1">
       <aside className="music-master-list" aria-label="Your music">
+        {selection&&<button className="btn btn-block" onClick={()=>setSelection(null)}>Back to session</button>}
         <section className="music-list-section">
           <div className="music-list-heading"><span>Unreleased</span><small>{state.unreleased.length}</small></div>
           {state.unreleased.length === 0 ? <div className="tip-text">No unfinished projects.</div> : state.unreleased.map(project => {
@@ -74,7 +76,7 @@ export default function MusicTab(game: MusicTabProps) {
             const catalog = state.catalog.find(item => item.id === release.id);
             const selected = selection?.kind === "release" && selection.id === release.id || (!selection && activeRelease?.id === release.id);
             return <button key={release.id} className={`music-list-row ${selected ? "selected" : ""}`} onClick={() => setSelection({ kind: "release", id: release.id })}>
-              <span><b>{release.title}</b><small>{release.type} · {release.outcome}{catalog ? ` · ${fmt(catalog.weeklyStreams)}/wk` : ""}</small></span>
+              <Sleeve release={release}/><span><b>{release.title}</b><small>{release.type} · {release.outcome}{catalog ? ` · ${fmt(catalog.weeklyStreams)}/wk` : ""}</small></span>
               <span className={`tag ${release.outcome === "Viral" ? "t-gold" : release.outcome === "Hit" ? "t-lime" : release.outcome === "Moderate" ? "t-orange" : "t-red"}`}>{release.outcome}</span>
             </button>;
           })}
@@ -143,6 +145,7 @@ export default function MusicTab(game: MusicTabProps) {
     </div>}
 
     {view === "insights" && <div className="music-insights stagger-1"><section className="music-insight-summary"><div><span>Weekly streams</span><strong>{fmt(weeklyStreams)}</strong></div><div><span>Weekly revenue</span><strong className="text-sage">{fmtMoney(weeklyRevenue)}</strong></div><div><span>Charting songs</span><strong>{mySongs.length}</strong></div></section>
+      <Analytics s={state} onSelect={id=>{if(game.showRelease)return game.showRelease(id);setSelection({kind:"release",id});setView("workspace")}}/>
       <details className="music-insight-panel"><summary><span>Charts</span><small>{mySongs.length ? `${mySongs.length} of your songs charting` : "No songs charting"}</small></summary><div className="music-insight-body">{mySongs.map(item => <div key={item.id} className="chart-row me"><div className="chart-pos">#{item.pos}</div><div style={{ flex: 1 }}>{item.title}</div><div>{fmt(item.streams)}</div></div>)}<details className="music-nested-detail"><summary>Top 20 chart</summary>{chart.slice(0, 20).map(item => <div className={`chart-row ${item.isMe ? "me" : ""}`} key={`${item.pos}-${item.title}`}><div className="chart-pos">#{item.pos}</div><div style={{ flex: 1 }}>{item.title}</div><div className="text-muted">{item.artist}</div></div>)}</details></div></details>
     </div>}
     {view === "songbook" && <SongbookView state={state} />}

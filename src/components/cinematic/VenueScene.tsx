@@ -1,3 +1,4 @@
+import {art} from "../../art";
 import type { TourCinematicDetails } from "../CinematicFramework";
 import { formatNewspaperDate } from "../../newspaperFormat";
 import { billing, sequence, venueKind, venues } from "./venues";
@@ -67,7 +68,7 @@ export function VenueScene({ tour, stage }: Props) {
         <linearGradient id="coach" x2="0" y2="1"><stop stopColor="#a78760"/><stop offset=".09" stopColor="#232129"/><stop offset=".62" stopColor="#10151d"/><stop offset=".8" stopColor="#4e433b"/><stop offset="1" stopColor="#08090c"/></linearGradient>
         <linearGradient id="window" x2="0" y2="1"><stop stopColor="#a47242"/><stop offset=".34" stopColor="#362a24"/><stop offset="1" stopColor="#0a1218"/></linearGradient>
       </defs>
-      <image className="house-photo" href={`${import.meta.env.BASE_URL}venues/${kind}.jpg`} width="500" height="280" preserveAspectRatio="none" />
+      <image className="house-photo" href={art(`/venues/${kind}.jpg`)} width="500" height="280" preserveAspectRatio="none" />
       <Marquee tour={tour} stage={stage}/>
       {stage >= 7 && <Coach/>}
       {stage >= 6 && Array.from({length:preset.fans}, (_, i) =>

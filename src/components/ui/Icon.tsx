@@ -1,6 +1,7 @@
 import type { ReactElement, SVGProps } from "react";
 
 export type IconName =
+  | "streaming"
   | "home"
   | "career"
   | "studio"
@@ -14,30 +15,11 @@ export type IconName =
   | "close";
 
 const GLYPHS: Record<IconName, ReactElement> = {
-  home: (
-    <>
-      <path d="M4 21V10a8 8 0 0 1 16 0v11zM7 12v-2a5 5 0 0 1 10 0v2zM4 15h16M9 16l3 4 3-4"/>
-      <circle cx="12" cy="10" r="1.7"/>
-    </>
-  ),
-  career: (
-    <>
-      <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/>
-      <path d="M5 12a7 7 0 0 1 7-7M19 12a7 7 0 0 1-7 7M11 12h2"/>
-    </>
-  ),
-  studio: (
-    <>
-      <rect x="7" y="2" width="10" height="13" rx="5"/>
-      <path d="M4 10a8 8 0 0 0 16 0M12 18v4M8 22h8M7 7h3m4 0h3M7 10h3m4 0h3"/>
-    </>
-  ),
-  live: (
-    <>
-      <path d="M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4zM16 6v2m0 3v2m0 3v2"/>
-      <path d="m9 8 1 3 3 .2-2.4 1.8.8 3L9 14l-2.4 2 .8-3L5 11.2 8 11z"/>
-    </>
-  ),
+  home:<path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/>,
+  career:<path d="M3 20V13h4v7H3zm7 0V8h4v12h-4zm7 0V3h4v17h-4z"/>,
+  streaming:<><circle cx="12" cy="12" r="2"/><path d="M7 6q-5 6 0 12M17 6q5 6 0 12M4 3q-7 9 0 18M20 3q7 9 0 18"/></>,
+  studio:<path d="M2 5h5m4 0h11M2 12h12m4 0h4M2 19h7m4 0h9M7 3h4v4H7zM14 10h4v4h-4zM9 17h4v4H9z"/>,
+  live:<><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></>,
   office: (
     <>
       <path d="M2 5h20v14H2zM3 6l9 7 9-7M3 18l6-7m6 0 6 7"/>

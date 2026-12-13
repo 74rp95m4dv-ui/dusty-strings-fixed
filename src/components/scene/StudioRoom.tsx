@@ -1,42 +1,32 @@
+import RoomView from "./RoomView";
+import {art} from "../../art";
 import {useEffect,useRef,useState} from "react";
 import {getProjectPipelineStage,getStudio,fmtMoney,type GameState} from "../../gameLogic";
 import {micQuote,type StudioAction} from "../../gameSystems/studioGear";
-import type {Station,mountRoom} from "./ControlRoom";
-import "./room.css";
+import {Transport,isRecording} from "./Transport";
+type Station="tape"|"mic"|"desk";
+
 
 type Props={state:GameState; doStudioGear:(a:StudioAction)=>void; open?:()=>void};
 export default function StudioRoom({state:s,doStudioGear:act,open}:Props){
-  const canvas=useRef<HTMLCanvasElement>(null);
-  const room=useRef<ReturnType<typeof mountRoom>>();
+  const panel=useRef<HTMLElement>(null);
   const [focus,setFocus]=useState<Station>();
   const [confirm,setConfirm]=useState<StudioAction>();
   const [running,setRunning]=useState(false);
   const [silent,setSilent]=useState(true);
-  const [flat,setFlat]=useState(false);
+
   const p=s.project, studio=getStudio(p?.studioId??"home_studio");
   const tier=studio?.tier??0,garage=studio?.id==="garage",digital=s.currentYear>=2005;
   const stage=p?getProjectPipelineStage(p):undefined;
   const q=p?micQuote(s,p):null;
   const ribbon=!!q?.live||!!(p?.trackedBonus&&p.trackedBonus>=.25);
   const title=p?.tracks[0]?.name||p?.title||s.artistName;
-  const rolling=running||stage==="recording";
-  const transport=useRef(rolling);
-  useEffect(()=>{transport.current=rolling;room.current?.run(rolling)},[rolling]);
+  const rolling=isRecording(p)||(running&&stage!=="recording");
   const costDue=confirm==="rent"?q?.rent??0:(q?.service??0)+(confirm==="buy"?q?.buy??0:0);
   const owned=s.studioKit?.ribbon;
   const locked=stage!=="writing"&&stage!=="recording";
-  useEffect(()=>{
-    if(flat)return;
-    let dead=false;
-    const still=document.documentElement.classList.contains("still-room")||matchMedia("(prefers-reduced-motion: reduce)").matches;
-    import("./ControlRoom").then(({mountRoom})=>{
-      if(dead||!canvas.current)return;
-      room.current=mountRoom(canvas.current,{tier,garage,digital,ribbon,rolling:transport.current,title},still);
-      room.current.focus(focus);
-    }).catch(()=>{if(!dead)setFlat(true)});
-    return ()=>{dead=true;room.current?.dispose();room.current=undefined};
-  },[tier,garage,digital,ribbon,title,flat]);
-  useEffect(()=>{room.current?.focus(focus);setConfirm(undefined)},[focus,p?.studioId]);
+  useEffect(()=>setConfirm(undefined),[focus,p?.studioId]);
+  useEffect(()=>setRunning(false),[stage]);
   useEffect(()=>{
     if(silent||!window.AudioContext)return;
     const ctx=new AudioContext();
@@ -55,18 +45,20 @@ export default function StudioRoom({state:s,doStudioGear:act,open}:Props){
     return ()=>{document.removeEventListener("visibilitychange",pause);void ctx.close()};
   },[silent,rolling]);
   function jump(selector:string){
-    const el=canvas.current?.closest(".drawer")?.querySelector<HTMLElement>(selector);
+    const el=panel.current?.closest(".drawer")?.querySelector<HTMLElement>(selector);
     if(el instanceof HTMLDetailsElement)el.open=true;
     el?.scrollIntoView({block:"start"});
   }
   const stations=[["tape","Tape deck"],["desk","Console"],["mic","Vocal mic"]] as const;
-  return <section className="soundroom" aria-label="Control room">
+  return <section ref={panel} className="soundroom" aria-label="Control room">
     <header><strong>{studio?.name}</strong><span>{s.currentYear} · {digital?"Digital":"Analog"}</span>
       <button aria-pressed={!silent} onClick={()=>setSilent(!silent)}>Sound {silent?"off":"on"}</button>
     </header>
-    <div className="soundview">
-      {flat?<img alt="Studio control room" src={garage?"/honky/studio-garage.jpg":tier>=2?"/honky/studio-pro.jpg":"/honky/studio-home.jpg"}/>:<canvas ref={canvas} aria-hidden="true"/>}
-      {focus?<button aria-label="Return to full room" onClick={()=>setFocus(undefined)}/>:stations.map(([k,v])=><button key={k} aria-label={"Inspect "+v} onClick={()=>setFocus(k)}/>)}
+    <div className="soundview" data-focus={focus}>
+      <RoomView focus={focus} rolling={rolling} inspect={setFocus} ribbon={ribbon} room={garage?"garage":["home","indie","regional","legend","flagship"][tier]}>
+      {focus==="mic"?<img alt={ribbon?"Ribbon microphone":"House microphone"} src={art("/studio/mic.webp")}/>:<Transport room={garage?"garage":["home","indie","regional","legend","flagship"][tier]} rolling={rolling}/>}
+      {focus?<button className="unfocus" aria-label="Return to full room" onClick={()=>setFocus(undefined)}/>:stations.map(([k,v])=><button key={k} className={"spot "+k} aria-label={"Inspect "+v} onClick={()=>setFocus(k)}/>)}
+      </RoomView>
     </div>
     <nav aria-label="Studio equipment">{stations.map(([k,v])=><button key={k} aria-pressed={focus===k} onClick={()=>setFocus(focus===k?undefined:k)}>{v}</button>)}</nav>
     {(open||focus||s.studioKit&&stage==="recording"&&!p?.takeChosen)&&<div className="take-sheet">

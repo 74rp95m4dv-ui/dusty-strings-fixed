@@ -25,13 +25,14 @@ import SettingsModal from "./SettingsModal";
 import Dialog from "./ui/Dialog";
 import Icon, { type IconName } from "./ui/Icon";
 
-export type TabId = "home" | "career" | "music" | "office" | "live";
+export type TabId = "streaming" | "home" | "career" | "music" | "office" | "live";
 
 const TABS: ReadonlyArray<{ id: TabId; label: string; icon: IconName }> = [
   { id: "home", label: "Home", icon: "home" },
-  { id: "career", label: "Career", icon: "career" },
   { id: "music", label: "Studio", icon: "studio" },
+  { id: "streaming", label: "Streaming", icon: "streaming" },
   { id: "live", label: "Live", icon: "live" },
+  { id: "career", label: "Career", icon: "career" },
   { id: "office", label: "Office", icon: "office" },
 ];
 
@@ -46,6 +47,9 @@ export type DrawerType =
 
 export default function GameScreen(game: GameController) {
 const [tab, setTab] = useState<TabId>("home");
+const [releaseId,setReleaseId]=useState<string>();
+const [destination,setDestination]=useState<"offers"|"festivals"|"finances"|"songbook">();
+const go=(next:TabId, sub?:typeof destination)=>{setReleaseId(undefined);setDestination(sub);setTab(next)};
 const [drawer, setDrawer] = useState<DrawerType>(null);
 const [viewingOffer, setViewingOffer] = useState<LabelOffer | null>(null);
 const [tourIntro, setTourIntro] = useState<TourCinematicDetails | null>(null);
@@ -85,6 +89,38 @@ const s = game.state;
     hasMounted.current = true;
   }, [s.tourActive, s.artistName, s.week]);
 
+  useEffect(()=>{
+    if(!drawer&&!viewingOffer)return;
+    const trigger=document.activeElement;
+    const focusPanel=()=>{
+      const panel=document.querySelector<HTMLElement>(viewingOffer?".modal-panel":".drawer-overlay .drawer");
+      if(!panel)return;
+      if(!panel.hasAttribute("role"))panel.setAttribute("role","dialog");
+      panel.setAttribute("aria-modal","true");
+      if(!panel.hasAttribute("aria-label")&&!panel.hasAttribute("aria-labelledby"))
+        panel.setAttribute("aria-label",panel.querySelector(".drawer-title")?.textContent??"Career options");
+      panel.tabIndex=-1;
+      panel.focus({preventScroll:true});
+    };
+    focusPanel();
+    const keys=(e:KeyboardEvent)=>{
+      const panel=document.querySelector<HTMLElement>(viewingOffer?".modal-panel":".drawer-overlay .drawer");
+      if(!panel||(!viewingOffer&&document.querySelector(".modal-overlay")))return;
+      if(e.key==="Escape"){
+        e.preventDefault();
+        if(viewingOffer)setViewingOffer(null);else setDrawer(null);
+      }
+      if(e.key!=="Tab")return;
+      const controls=Array.from(panel.querySelectorAll<HTMLElement>("button:enabled,input:enabled,select:enabled,textarea:enabled,summary,a[href]")).filter(el=>el.getClientRects().length);
+      const last=controls[controls.length-1];
+      if(!panel.contains(document.activeElement)||document.activeElement===panel||document.activeElement===(e.shiftKey?controls[0]:last)){
+        e.preventDefault();(e.shiftKey?last:controls[0])?.focus();
+      }
+    };
+    document.addEventListener("keydown",keys);
+    return ()=>{document.removeEventListener("keydown",keys);if(trigger instanceof HTMLElement)trigger.focus({preventScroll:true})};
+  },[drawer,viewingOffer]);
+
   const openDrawer = (d: DrawerType) => setDrawer(d);
   const closeDrawer = () => setDrawer(null);
 
@@ -111,20 +147,17 @@ const s = game.state;
     <div className="ds-shell" data-room={tab}>
       {/* Channel rail — vertical on desktop, bottom bar on phones */}
       <aside className="ds-rail" aria-label="Sections">
-        <div className="ds-rail__brand">
-          <span className="ds-monogram">DS</span>
-          <span className="ds-catalog">HI-FI</span>
-        </div>
+        <div className="wordmark">Dusty Strings</div>
         <nav className="ds-rail__nav">
           {TABS.map((t) => {
             const count = alertCount(t.id);
             return (
               <button
                 key={t.id}
-                className={`ds-nav ${tab === t.id ? "is-active" : ""}`}
-                onClick={() => setTab(t.id)}
+                data-tab={t.id} className={`ds-nav ${tab === t.id ? "is-active" : ""}`}
+                onClick={() => go(t.id)}
                 aria-current={tab === t.id ? "page" : undefined}
-                aria-label={`${t.label}${count ? `, ${count} pending` : ""}`}
+                aria-label={t.label} aria-description={count?count+" pending":undefined}
               >
                 <Icon name={t.icon} />
                 <span className="ds-nav__label">{t.label}</span>
@@ -133,61 +166,38 @@ const s = game.state;
             );
           })}
         </nav>
-        <div className="ds-rail__foot">★ 45 RPM ★</div>
+        <button className="rail-settings" onClick={()=>setSettingsOpen(true)}><Icon name="settings"/>Settings</button>
       </aside>
-
-      {/* Console strip */}
       <header className="ds-topbar">
-        <div className="ds-topbar__id">
-          <span className="ds-wordmark">Dusty Strings</span>
-          <span className="ds-artist" title={s.artistName}>{s.artistName}</span>
-        </div>
-        <div className="ds-topbar__meta" aria-label="Career summary">
-          <span>{s.currentYear}</span>
-          <i>·</i>
-          <span>Week {s.week}</span>
-          <i>·</i>
-          <span>{era}</span>
-          <i>·</i>
-          <span>{s.genre}</span>
-          {s.currentLabel && (
-            <>
-              <i>·</i>
-              <span style={{ color: "var(--ds-amber)" }}>{s.currentLabel.name}</span>
-            </>
-          )}
-        </div>
-        <div className="ds-topbar__actions">
-          <span className="ds-tier">{tierName}</span>
-          <button className="ds-iconbtn" onClick={() => setSettingsOpen(true)} aria-label="Settings">
-            <Icon name="settings" />
-          </button>
+        <strong title={s.artistName}>{s.artistName}</strong>
+        <span className="act-details" title={tierName+" · "+era}>{s.currentLabel?.name??"Independent"}　/　{s.genre}</span>
+        <span className="clock">Week {s.week}　·　{s.currentYear}</span>
+        <button className="phone-settings" aria-label="Settings" onClick={()=>setSettingsOpen(true)}><Icon name="settings"/></button>
           <button className="ds-endweek" onClick={game.advance} aria-label="End Week">
             End Week
             <Icon name="arrow" />
           </button>
-        </div>
       </header>
 
       {/* Main Content */}
-      <main className="ds-content">
+      <main key={tab} className="ds-content">
         <div key={tab} className="ds-page">
           {tab === "home" && (
-            <DashboardTab
+            <DashboardTab obscured={!!drawer}
               {...game}
               onOpenDrawer={openDrawer}
-              onSwitchTab={setTab}
+              onSwitchTab={go}
             />
           )}
           {tab === "career" && <CareerTab {...game} />}
-          {tab === "music" && <MusicTab {...game} studioOpen={drawer==="studio"} onOpenDrawer={openDrawer} />}
+          {(tab === "music"||tab==="streaming") && <MusicTab selectedId={releaseId} showRelease={id=>{go("music");setReleaseId(id)}} initialView={tab==="streaming"?"insights":destination==="songbook"?"songbook":"workspace"} navigate={go} {...game} studioOpen={drawer==="studio"} onOpenDrawer={openDrawer} />}
           {tab === "office" && (
-            <OfficeTab
+            <OfficeTab initialView={destination==="finances"?"finances":"deals"}
               {...game}
               onViewLabelOffer={handleViewLabelOffer}
             />
           )}
-          {tab === "live" && <LiveTab {...game} />}
+          {tab === "live" && <LiveTab initialView={destination==="offers"||destination==="festivals"?destination:"tour"} {...game} />}
         </div>
       </main>
 
@@ -197,7 +207,7 @@ const s = game.state;
       {drawer === "offers" && <OffersDrawer {...game} onClose={closeDrawer} />}
       {drawer === "promote" && <PromotionDrawer {...game} onClose={closeDrawer} />}
       {drawer === "unreleased" && <UnreleasedDrawer {...game} onClose={closeDrawer} />}
-      {drawer === "tour" && <TourPlannerDrawer {...game} onClose={closeDrawer} onSwitchTab={setTab} />}
+      {drawer === "tour" && <TourPlannerDrawer {...game} onClose={closeDrawer} onSwitchTab={go} />}
 
       {/* Modal Stack */}
       {s.pendingTourAftercare && <TourAftercareModal {...game} />}

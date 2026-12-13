@@ -3,12 +3,12 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import "./index.css";
 import "./styles/design-system.css";
-import "@fontsource/lobster/latin-400.css";
-import "@fontsource/oswald/latin-600.css";
-import "@fontsource/lora/latin-400.css";
-import "@fontsource/lora/latin-700.css";
-import "@fontsource/special-elite/latin-400.css";
-import "./styles/honky.css";
+import "@fontsource/barlow-condensed/latin-700.css";
+import "@fontsource/barlow-condensed/latin-800.css";
+import "@fontsource/ibm-plex-sans/latin-400.css";
+import "@fontsource/ibm-plex-sans/latin-600.css";
+import "@fontsource/ibm-plex-mono/latin-500.css";
+import "./styles/night.css";
 import { loadMotion } from "./components/SettingsModal";
 
 document.documentElement.classList.toggle("still-room", loadMotion());

@@ -18,7 +18,6 @@ export default function SettingsModal({ beginNewCareer, onClose }: { beginNewCar
     <div className="modal-overlay" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
       <Dialog titleId="settings-title" className="radio" onClose={onClose}>
         <div className="modal-title" id="settings-title">Settings</div>
-        <div className="radio-scale" aria-hidden="true">54　 70　 90　 110　 140　 160</div>
         {confirmNewCareer ? (
           <>
             <p className="tip-text">Your current career is safe while you set up the new act. Selecting Start Career on the next screen permanently replaces this career and its recovery backup.</p>
@@ -30,7 +29,7 @@ export default function SettingsModal({ beginNewCareer, onClose }: { beginNewCar
         ) : (
           <>
             <button className="radio-switch" role="switch" aria-checked={reduced} onClick={toggleMotion}>
-              Reduce menu motion <i aria-hidden="true" />
+              Reduce motion <i aria-hidden="true">{reduced?"On":"Off"}</i>
             </button>
             <p className="tip-text">Dusty Strings keeps one active local career on this device.</p>
             <div className="modal-footer">

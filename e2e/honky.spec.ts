@@ -1,9 +1,9 @@
 import { test, expect } from "@playwright/test";
 
-test("jukebox settings, registration and department navigation", async ({page}) => {
+test("motion settings, registration and department navigation", async ({page}) => {
   await page.goto("/");
   await page.getByRole("button", {name:"Settings"}).click();
-  const motion = page.getByRole("switch", {name:"Reduce menu motion"});
+  const motion = page.getByRole("switch", {name:"Reduce motion"});
   await motion.click();
   await page.keyboard.press("Escape");
   await page.reload();

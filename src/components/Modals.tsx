@@ -18,7 +18,7 @@ export function TourAftercareModal({ state, doResolveTourAftercare }: any) {
   ];
   return <div className="modal-overlay"><section className="modal-box tour-aftercare-modal" role="dialog" aria-modal="true" aria-labelledby="tour-aftercare-title">
     <div className="label-moment-kicker">After the show</div>
-    <div className="signing-emoji">🌃</div>
+    
     <div className="modal-title" id="tour-aftercare-title">{aftercare.cityName} is still awake.</div>
     <p style={{ fontSize: 14, lineHeight: 1.6, margin: "12px 0 16px" }}>{aftercare.venueName} was {aftercare.attendancePct}% full. {showsPlayed > 1 ? `That closes a ${showsPlayed}-night run this week.` : "The next stop is waiting"}{showsPlayed > 1 ? " How do you spend the night?" : "—how do you spend the night?"}</p>
     <div className="label-moment-choices">
@@ -35,7 +35,7 @@ export function LabelMomentModal({ state, doResolveLabelMoment }: any) {
     <div className="modal-overlay">
       <section className="modal-box" role="dialog" aria-modal="true" aria-labelledby="label-moment-title">
         <div className="label-moment-kicker">{moment.supportLabel}</div>
-        <div className="signing-emoji">{moment.emoji}</div>
+        
         <div className="modal-title" id="label-moment-title">{moment.title}</div>
         <div className="signing-title" style={{ fontSize: 17 }}>{label.name}</div>
         <p style={{ fontSize: 14, lineHeight: 1.6, margin: "12px 0 16px" }}>{moment.description}</p>
@@ -59,8 +59,8 @@ export function ReleaseModal({ state, doCloseReleasePresentation }: any) {
   return (
     <div className="modal-overlay" onClick={doCloseReleasePresentation}>
       <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-title">🎉 Release Results</div>
-        <div className="signing-emoji">{pres.outcome === "Viral" ? "🔥" : pres.outcome === "Hit" ? "🎵" : pres.outcome === "Flop" ? "💔" : "🎶"}</div>
+        <div className="modal-title">Release Results</div>
+        
         <div className="signing-title">"{pres.title}"</div>
         <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>
           {pres.type} • {pres.genre} • Week {pres.week}
@@ -115,8 +115,8 @@ export function TourWrapModal({ state, doCloseTourWrapPresentation }: any) {
   return (
     <div className="modal-overlay" onClick={doCloseTourWrapPresentation}>
       <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-title">🚐 Tour Complete</div>
-        <div className="signing-emoji">🎤</div>
+        <div className="modal-title">Tour Complete</div>
+        
         <div className="signing-title">{pres.tourName || "Tour Wrap"}</div>
         <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>
           {pres.completedShows} shows • {pres.cancelledShows > 0 ? `${pres.cancelledShows} cancelled • ` : ""}Week {pres.week}
@@ -167,8 +167,8 @@ export function SigningModal({ state, doCloseSigningPresentation }: any) {
   return (
     <div className="modal-overlay" onClick={doCloseSigningPresentation}>
       <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-title">📝 {pres.kind === "label" ? "Label Signed" : "Manager Signed"}</div>
-        <div className="signing-emoji">✍️</div>
+        <div className="modal-title">{pres.kind === "label" ? "Label Signed" : "Manager Signed"}</div>
+        
         <div className="signing-title">{pres.name}</div>
         <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>
           {pres.exec || pres.city || ""} • Week {pres.week}
@@ -225,8 +225,8 @@ export function AwardModal({ state, doCloseAwardPresentation }: any) {
   return (
     <div className="modal-overlay" onClick={doCloseAwardPresentation}>
       <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-title">🏆 Award Won</div>
-        <div className="signing-emoji">🏆</div>
+        <div className="modal-title">Award Won</div>
+        
         <div className="signing-title">{pres.name}</div>
         <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12, fontStyle: "italic" }}>
           {pres.desc}
@@ -255,8 +255,8 @@ export function MilestoneModal({ state, doCloseMilestonePresentation }: any) {
   return (
     <div className="modal-overlay" onClick={doCloseMilestonePresentation}>
       <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-title">⭐ Career Milestone</div>
-        <div className="signing-emoji">⭐</div>
+        <div className="modal-title">Career Milestone</div>
+        
         <div className="signing-title">{pres.tier?.name || "New Tier"}</div>
         <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12 }}>
           {pres.tier?.tagline || ""}
@@ -290,7 +290,7 @@ export function SignatureSongModal({ state, doCloseSignaturePresentation }: any)
     <div className="modal-overlay" onClick={doCloseSignaturePresentation}>
       <div className="modal-box signature-song-modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-title">{pres.reason === "eclipsed" ? "A New Signature Song" : "Your Signature Song"}</div>
-        <div className="signing-emoji">🎸</div>
+        
         <div className="signing-title">{pres.title}</div>
         <div className="tip-text" style={{ marginBottom: 12 }}>
           {pres.releaseTitle} · {pres.reason === "eclipsed" ? "the torch has passed" : "the one they'll remember"}
@@ -575,7 +575,7 @@ export function ArcModal({ state, doResolveArcChoice }: any) {
   return (
     <div className="modal-overlay">
       <div className="modal-box">
-        <div className="modal-title">{arc.emoji} {step.title}</div>
+        <div className="modal-title">{step.title}</div>
         {!isOneShot && (
           <div style={{ fontSize: 11, color: "var(--amber)", fontFamily: "var(--mono)", marginBottom: 8 }}>
             {arc.title}

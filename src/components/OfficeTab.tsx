@@ -18,7 +18,7 @@ type OfficeTabProps = Pick<GameController,
   "doDismissLabelOffers" | "doDismissManagerOffers" | "doAcceptLabelOffer" |
   "doAcceptManagerOffer" | "doAcceptPublishingOffer" | "doDismissPublishingOffers" |
   "doAcceptSyncOffer" | "doDismissSyncOffers" | "doTakeLoan" | "doPayOffLoan"
-> & { onViewLabelOffer: (offer: LabelOffer) => void };
+> & { initialView?:OfficeSubtab; onViewLabelOffer: (offer: LabelOffer) => void };
 
 export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps) {
   const {
@@ -29,7 +29,7 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
     doTakeLoan, doPayOffLoan,
   } = game;
 
-  const [subTab, setSubTab] = useState<OfficeSubtab>("deals");
+  const [subTab, setSubTab] = useState<OfficeSubtab>(game.initialView??"deals");
   // Dropping a label removes the Merch tab; fall back to Deals instead of a blank pane.
   const sub: OfficeSubtab = subTab === "merch" && !state.currentLabel ? "deals" : subTab;
   const subtabs: ReadonlyArray<OfficeSubtab> = ["deals", ...(state.currentLabel ? (["merch"] as const) : []), "finances"];
@@ -42,7 +42,7 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
     <div className="animate-fadeIn">
       <div className="pg-hd">
         <div className="pg-title">Office</div>
-        <div className="tip-text">Business operations & career identity</div>
+        <div className="tip-text">{state.currentLabel?.name??"Independent"} · {fmtMoney(state.money)} cash on hand</div>
       </div>
 
       <div className="subtabs">
@@ -55,7 +55,7 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
 
       {/* DEALS */}
       {sub === "deals" && (
-        <div className="stagger-1">
+        <div className="stagger-1 deals-grid">
           <div className="card"><div className="card-title">Public Identity</div>{state.currentCareerIdentity ? <><div style={{ fontWeight: 700 }}>{CAREER_IDENTITIES[state.currentCareerIdentity as keyof typeof CAREER_IDENTITIES].title}</div><div className="tip-text">{CAREER_IDENTITIES[state.currentCareerIdentity as keyof typeof CAREER_IDENTITIES].perk}</div></> : <div className="tip-text">Still emerging. Consistent creative, commercial, touring, independent, or crossover choices will earn a public identity.</div>}</div>
           {/* Label Contract */}
           <LabelContractCard state={state} onDrop={doDropLabel} onSign={(offer) => doAcceptLabelOffer(offer.labelId)} onView={onViewLabelOffer} onDismiss={doDismissLabelOffers} />
@@ -204,7 +204,7 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
 
       {/* FINANCES */}
       {sub === "finances" && (
-        <div className="stagger-1">
+        <div className="stagger-1 books-grid">
           <Accounts state={state} choose={game.doFinancialChoice}/>
           <div className="card">
             <div className="card-title">Next week · expected cash</div>

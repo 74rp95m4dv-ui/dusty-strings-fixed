@@ -1,3 +1,4 @@
+import {venuePhoto} from "./Records";
 import { RouteBudget, ShowSlip } from "./Accounts";
 import { useMemo, useState } from "react";
 import {
@@ -21,7 +22,7 @@ const bandClass = (lowPct: number, highPct: number) => {
   return mid >= 80 ? "hot" : mid < 35 ? "cold" : "";
 };
 
-type LiveTabProps = Pick<GameController,
+type LiveTabProps = {initialView?:"tour"|"offers"|"festivals"} & Pick<GameController,
   "state" | "doToggleTourCity" | "doSetVenueTier" | "doSetTicketMult" | "doSetTourPace" |
   "doFinancialChoice" | "doStartTour" | "doSetSetlist" | "doAcceptOpeningAct" |
   "doDismissOpeningActOffers" | "doAcceptFestival" | "doDismissFestivalOffers"
@@ -33,7 +34,7 @@ export default function LiveTab(game: LiveTabProps) {
     doSetSetlist, doAcceptOpeningAct, doDismissOpeningActOffers,
     doAcceptFestival, doDismissFestivalOffers,
   } = game;
-  const [sub, setSub] = useState<"tour" | "setlist" | "offers" | "festivals" | "reputation">("tour");
+  const [sub, setSub] = useState<"tour" | "setlist" | "offers" | "festivals" | "reputation">(game.initialView??"tour");
   const [confirmTour, setConfirmTour] = useState(false);
   const [draftEdits, setDraftEdits] = useState<SetlistConfig | null>(null);
 
@@ -75,11 +76,11 @@ export default function LiveTab(game: LiveTabProps) {
 
   return (
     <div className="animate-fadeIn">
-      <div className="pg-hd">
-        <div className="pg-title">Live</div>
-        <div className="tip-text">Touring, festivals & performance</div>
-      </div>
-
+      <header className="road-header" style={{backgroundImage:"url("+venuePhoto(activeStop?.venueTier??state.tourVenue)+")"}}>
+        <div><small>{activeStop?"On tour":"Live · Tour planner"}</small><h1>{activeStop?.venueName??VENUES.find(v=>v.tier===state.tourVenue)?.name}</h1>
+          <p>{activeStop?activeStop.cityName:state.tourQueue.length+" stops selected"} · {fmtMoney(state.money)} available</p></div>
+      </header>
+      {(state.tourActive?.shows??state.tourQueue).length>0&&<ol className="route-line">{(state.tourActive?.shows??state.tourQueue).map((stop,i)=><li key={i} aria-current={state.tourActive?.progress===i?"step":undefined}>{stop.cityName}</li>)}</ol>}
       <div className="subtabs">
         {(["tour", "setlist", "offers", "festivals", "reputation"] as const).map((t) => (
           <button key={t} className={`subtab-btn ${sub === t ? "active" : ""}`} onClick={() => setSub(t)}>
@@ -93,7 +94,7 @@ export default function LiveTab(game: LiveTabProps) {
         <div className="stagger-1">
           {state.tourActive ? (
             <div className="card card-active">
-              <div className="card-title">🚐 On The Road</div>
+              <div className="card-title">On the road</div>
               <div style={{ fontSize: 14, fontWeight: 700 }}>
                 Show {state.tourActive.progress + 1} of {state.tourActive.shows.length}
               </div>
@@ -153,7 +154,8 @@ export default function LiveTab(game: LiveTabProps) {
               )}
             </div>
           ) : (
-            <>
+            <div className="tour-layout">
+              <div className="tour-controls">
               <div className="card">
                 <div className="card-title">Venue Tier</div>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -181,7 +183,8 @@ export default function LiveTab(game: LiveTabProps) {
                 </div>
                 <div className="tip-text" style={{ marginTop: 6 }}>{TOUR_PACES.find(pace => pace.showsPerWeek === state.tourPace)?.blurb}</div>
               </div>
-              <div className="card">
+              </div>
+              <div className="card city-list">
                 <div className="card-title">Cities ({state.tourQueue.length} selected)</div>
                 <div style={{ maxHeight: 320, overflowY: "auto" }}>
                   {CITIES.map((c) => {
@@ -262,7 +265,7 @@ export default function LiveTab(game: LiveTabProps) {
                 Launch Tour ({fmtMoney(route.launchCost)})
               </button>
               {confirmTour && <div className="modal-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmTour(false); }}><Dialog titleId="live-tour-confirm" onClose={() => setConfirmTour(false)}><div className="modal-title" id="live-tour-confirm">Launch this tour?</div><p className="tip-text">You will pay {fmtMoney(route.launchCost)} now and commit to {state.tourQueue.length} stop{state.tourQueue.length === 1 ? "" : "s"}. You can still abort later at a reputation cost.</p><div className="modal-footer"><button data-dialog-initial className="btn btn-lime" onClick={() => { doStartTour(); setConfirmTour(false); }}>Launch tour</button><button className="btn btn-ghost" onClick={() => setConfirmTour(false)}>Review route</button></div></Dialog></div>}
-            </>
+            </div>
           )}
         </div>
       )}

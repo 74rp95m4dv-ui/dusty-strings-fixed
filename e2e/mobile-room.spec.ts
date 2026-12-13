@@ -1,0 +1,30 @@
+import {test,expect} from "@playwright/test";
+
+test("mobile studio uses a live canvas and can switch to the lightweight room",async({page})=>{
+  await page.goto("/");
+  const button=(name:string)=>page.getByRole("button",{name,exact:true});
+  await button("New Career").click();
+  await page.getByRole("textbox",{name:"Artist Name"}).fill("June Walker");
+  await button("Start Career").click();
+  await button("Studio").click();
+  const screen=page.locator(".soundview canvas");
+  await expect(page.getByRole("button",{name:/3D on|Retry 3D/})).toBeVisible();
+  if(await button("Retry 3D").isVisible()){
+    await expect(page.locator(".soundview .transport")).toBeVisible();
+    await button("Tape deck").click();
+    await button("Test transport").click();
+    await expect(page.locator(".soundview .running")).toBeVisible();
+    return;
+  }
+  await expect(screen).toBeVisible();
+  await button("Tape deck").click();
+  await button("Test transport").click();
+  await expect(screen).toHaveAttribute("data-playing","true");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await expect(screen).toHaveAttribute("data-playing","false");
+  await button("Reset view").click();
+  await button("3D on").click();
+  await expect(page.locator(".soundview .transport")).toBeVisible();
+  await button("Enable 3D").click();
+  await expect(button("3D on")).toBeVisible();
+});

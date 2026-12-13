@@ -11,10 +11,10 @@ export default function LabelOfferModal({ offer, allOffers, state, onSign, onCou
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-panel" role="dialog" aria-modal="true" aria-label="Label offer" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div className="deal-memo-stamp">DEAL MEMO</div>
-          <button className="modal-close" onClick={onClose}>×</button>
+          <button className="modal-close" aria-label="Close offer" onClick={onClose}>×</button>
         </div>
         <div className="offer-letterhead">
           <div className="offer-letterhead-name">{def?.name}</div>

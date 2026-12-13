@@ -36,38 +36,6 @@ export function studioSurfaces(paint:Paint, random:()=>number) {
       wear(c,24000);
     });
   }
-  function reel(){
-    return paint(512,512,c=>{
-      const g=c.createConicGradient(.31,256,256);
-      const stops=["#706961","#fbf7e9","#aaa59b","#57524c","#ded8ca","#fff6de","#777675","#4b5153","#b9b8b3","#e3d1b3","#706961"];
-      stops.forEach((color,i)=>g.addColorStop(i/10,color));
-      c.fillStyle=g;c.fillRect(0,0,512,512);
-      for(let i=0;i<400;i++){
-        c.strokeStyle=i%2?"#221b141c":"#ffffed2a";c.lineWidth=.65;
-        c.beginPath();c.arc(256,256,random()*256,0,Math.PI*2);c.stroke();
-      }
-      c.translate(256,256);
-      for(let i=0;i<3;i++){
-        c.rotate(2*Math.PI/3);
-        c.beginPath();c.arc(0,0,217,-2.16,-.98);
-        c.quadraticCurveTo(148,-162,62,-91);
-        c.quadraticCurveTo(0,-38,-62,-91);
-        c.quadraticCurveTo(-148,-162,-121,-180);c.closePath();
-        c.fillStyle="#120f0c";c.fill();c.lineWidth=4;c.strokeStyle="#ddd7cc";c.stroke();
-        c.save();c.clip();
-        for(let r=70;r<187;r+=2){
-          c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.strokeStyle=r%4?"#48352c":"#281914";c.lineWidth=2;c.stroke();
-        }
-        c.restore();
-        label(c,["OXIDE","1800 FT","DS • 7"][i],0,181,21);
-        label(c,"◆",0,205,14);
-        for(const r of [65,234,245,253]){
-          c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.strokeStyle="#30271f88";c.lineWidth=2;c.stroke();
-        }
-      }
-      c.resetTransform();wear(c,12000);
-    });
-  }
   function faceplate(pro:boolean){
     return paint(800,900,c=>{
       finish(c,pro?["#302f2b","#73726d","#373738"]:["#938574","#ddd4c2","#b0a99f","#d3c9b6","#978f80"]);
@@ -86,7 +54,7 @@ export function studioSurfaces(paint:Paint, random:()=>number) {
           c.fillStyle="#e1d8c3";c.fillRect(-1,-64,2,i%2===0?10:5);c.restore();
         }
       }
-      label(c,"STEREO   TAPE   RECORDER       •       MODEL   702",400,557,13,"#decaa5");
+      label(c,"STEREO       •       15   IPS",400,557,13,"#decaa5");
       label(c,"OUTPUT",88,867,11,ivory);label(c,"REC LEVEL",712,867,11,ivory);
       wear(c,38000);
     });
@@ -118,35 +86,6 @@ export function studioSurfaces(paint:Paint, random:()=>number) {
       wear(c,21000);
     });
   }
-  function night(garage:boolean){
-    return paint(1024,512,c=>{
-      finish(c,garage?["#090b0c","#253c43","#28342a"]:["#081222","#284351","#ba785b"],true);
-
-      for(let i=0;i<36;i++){
-        const x=i*32,h=110+random()*222;
-        c.fillStyle=i%3?"#0b1720":"#15212a";c.fillRect(x,512-h,52,h);
-        for(let j=510;j>520-h;j-=18)if(random()<.35){
-          c.fillStyle=random()>.33?"#ffc579":"#89c7da";c.fillRect(x+4,j,10,6);
-        }
-      }
-      for(let i=0;i<85;i++){
-        c.fillStyle=random()>.4?"#ffb056ac":"#8bc9ff79";
-        c.beginPath();c.arc(random()*1024,270+random()*228,random()*10,0,Math.PI*2);c.fill();
-      }
-      // Blur the distant city once, then lay the rain on the near pane.
-    const city=document.createElement("canvas");
-    city.width=1024;city.height=512;
-    city.getContext("2d")!.drawImage(c.canvas,0,0);
-    c.filter="blur(5px)";c.clearRect(0,0,1024,512);
-    c.drawImage(city,0,0);c.filter="none";
-      for(let i=0;i<3400;i++){
-        const x=random()*1024,y=random()*512,r=random()**3*3;
-        c.fillStyle="#06162977";c.beginPath();c.ellipse(x,y,r,1.4*r,0,0,7);c.fill();
-        c.fillStyle="#f4fbff80";c.fillRect(x-r/2,y+r*.5,r,.7);
-      }
-      finish(c,["#061521d9","#0b0b0c00","#10233217","#110d0fba"]);
-    });
-  }
   function notes(title:string,digital:boolean){
     return paint(768,384,c=>{
       if(digital){
@@ -168,7 +107,7 @@ export function studioSurfaces(paint:Paint, random:()=>number) {
         label(c,"SESSION   LOG     /     MASTER",545,62,24);
         for(let i=0;i<5;i++){c.fillStyle="#47381f77";c.fillRect(34,174+i*41,700,2)}
         c.font="italic 56px Georgia";c.fillStyle="#242a32";c.fillText(title,385,155,670);
-        for(const [i,l] of ["01    LEAD VOCAL      •      CLOSE","02    ACOUSTIC         •      BRIDGE","03    ROOM               •      PAIR"].entries()){
+        for(const [i,l] of ["1     4     1     1","4     4     1     1","5     4     1     5"].entries()){
           c.font="24px monospace";c.textAlign="left";c.fillText(l,52,206+i*41);
         }
         c.save();c.translate(630,264);c.rotate(-.12);c.strokeStyle="#a23b29";c.lineWidth=4;c.strokeRect(-80,-30,160,60);
@@ -176,5 +115,5 @@ export function studioSurfaces(paint:Paint, random:()=>number) {
       }
     });
   }
-  return {walnut,reel,faceplate,meter,cone,night,notes,wear,label,finish};
+  return {walnut,faceplate,meter,cone,notes,wear,label,finish};
 }

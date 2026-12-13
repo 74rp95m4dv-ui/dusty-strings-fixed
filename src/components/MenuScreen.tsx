@@ -1,42 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { useGameState } from "../useGameState";
+import { soundKey } from "./jukeboxSound";
 import SettingsModal from "./SettingsModal";
 
 function SongCard({ number, title }: { number: number; title: string }) {
   return <span className="song-card" aria-hidden="true"><b>{number}</b>{title}</span>;
-}
-
-// A spring key, the changer motor, then the needle settling into the groove.
-function soundKey(changeRecord: boolean) {
-  if (!window.AudioContext) return;
-  try {
-    const ctx = new AudioContext();
-    const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-    const samples = noise.getChannelData(0);
-    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-    const start = ctx.currentTime;
-    function strike(delay: number, hz: number, volume: number, duration: number) {
-      const source = ctx.createBufferSource();
-      source.buffer = noise;
-      const filter = ctx.createBiquadFilter();
-      filter.type = "bandpass";
-      filter.frequency.value = hz;
-      const gain = ctx.createGain();
-      const t = start + delay;
-      gain.gain.setValueAtTime(volume, t);
-      gain.gain.exponentialRampToValueAtTime(.0001, t + duration);
-      source.connect(filter).connect(gain).connect(ctx.destination);
-      source.start(t, 0, duration);
-    }
-    strike(0, 2100, .34, .045);
-    strike(.04, 510, .55, .12);
-    if (changeRecord) {
-      strike(.12, 360, .21, .62);
-      strike(.39, 820, .38, .14);
-      strike(.49, 3100, .09, .25);
-    }
-    window.setTimeout(() => void ctx.close(), changeRecord ? 850 : 250);
-  } catch { /* Audio availability never blocks a selection. */ }
 }
 
 export default function MenuScreen(game: ReturnType<typeof useGameState>) {

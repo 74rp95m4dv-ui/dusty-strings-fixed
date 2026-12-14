@@ -15,9 +15,9 @@ export function getProjectDirection(project: RecordingProject) {
 }
 
 export function canChangeProjectDirection(project: RecordingProject): boolean {
-  return project.tracks.every(track => {
+  return !project.production?.locked && project.tracks.every(track => {
     const development = getTrackDevelopment(track);
-    return development.stage === "writing" && !development.writing.completed;
+    return development.stage === "writing" && !development.writing.work && !development.writing.completed;
   });
 }
 
@@ -31,9 +31,9 @@ export function getSongStrengths(track: TrackEntry, project?: RecordingProject):
   const origin = track.origin?.effect;
   const score = (value: number) => Number(clamp(value, 1, 10).toFixed(1));
   return {
-    lyrics: score(5 + direction.lyrics + (development.writing.direction === "artistic" ? 1.5 : development.writing.direction === "commercial" ? -0.5 : 0.3) + (track.cowriterId ? 0.5 : 0) + (origin?.lyrics ?? 0)),
+    lyrics: score(5 + (development.writing.flavor==="Personal"?1.1:0) + direction.lyrics + (development.writing.direction === "artistic" ? 1.5 : development.writing.direction === "commercial" ? -0.5 : 0.3) + (track.cowriterId ? 0.5 : 0) + (origin?.lyrics ?? 0)),
     hook: score(5 + direction.hook + (development.writing.direction === "commercial" ? 1.5 : 0) + (development.mixing.direction === "commercial" ? 0.7 : 0) + (origin?.hook ?? 0)),
-    live: score(5 + direction.live + (development.recording.direction === "balanced" ? 0.7 : development.recording.direction === "artistic" ? 0.4 : -0.2) + (origin?.live ?? 0)),
+    live: score(5 + (development.mixing.flavor==="Raw"?.9:0) + direction.live + (development.recording.direction === "balanced" ? 0.7 : development.recording.direction === "artistic" ? 0.4 : -0.2) + (origin?.live ?? 0)),
   };
 }
 

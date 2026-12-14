@@ -5,7 +5,7 @@ import menuProjection from "./projection.json";
 import studioProjection from "./studioProjection.json";
 
 export function isRecording(p?: RecordingProject | null) {
-  return !!p && !p.studioBreakThisWeek && getProjectPipelineStage(p)==="recording";
+  return !!p && !p.studioBreakThisWeek && (getProjectPipelineStage(p)==="recording" || p.tracks.some(t=>t.development?.stage==="recording"));
 }
 
 // All coordinates are exported from the same Blender camera as the plate.

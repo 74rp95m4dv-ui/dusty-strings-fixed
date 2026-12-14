@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 740" preserveAspectRatio="xMidYMid slice">
+<defs><filter id="p"><feTurbulence baseFrequency=".54" numOctaves="3" stitchTiles="stitch"/></filter><filter id="cut" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".08 .23" numOctaves="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="7"/></filter>
+<g id="pole" fill="#162f32"><path d="M0 0L9 1 15 522 -4 522Z M-40 18h87v6h-87z M-33 37h70v4h-70z M-36 11h4v10h-4z M35 11h5v9h-5z M-29 31h4v8h-4z M28 31h4v8h-4z"/><path d="M-28 22l34 29 27-29" stroke="#162f32" stroke-width="2" fill="none"/></g></defs>
+<path fill="#e5ddbc" d="M0 0h700v740H0z"/>
+<circle fill="#de412c" cx="445" cy="225" r="143"/>
+<g filter="url(#cut)">
+<path fill="#879c8d" d="M-5 225L94 252 150 269 205 253 277 272 317 267 386 295 480 276 526 261 596 251 710 214V750H-5Z"/>
+<path fill="#477574" d="M-5 278L100 299 150 312 185 309 296 331 333 318 385 330 462 319 538 295 601 300 705 264V750H-5Z"/>
+<path fill="#254d50" d="M-5 338L88 325 147 344 201 337 271 363 358 379 448 354 499 362 596 332 706 310V750H-5Z"/>
+<path fill="#c1c1a0" d="M130 393L563 375 421 406 616 426 190 476 0 450Z"/>
+<path fill="#142e31" d="M-5 339L97 365 170 377 289 424 76 416 371 448 606 389 707 365V750H-5Z"/>
+<path fill="#efdeb8" d="M420 420C695 453 70 513 54 755L435 755C164 572 720 449 420 420"/>
+<path fill="#d93e28" d="M445 428C625 477 75 538 185 746H244C87 566 625 476 445 428"/>
+<path fill="#427574" d="M-10 474L322 454 42 491 228 479 0 531ZM700 478L574 502 706 496 510 550 662 531 442 617 710 546Z"/>
+</g>
+<use href="#pole" transform="translate(138 139) rotate(-4) scale(.83)"/><use href="#pole" transform="translate(271 285) scale(.38)"/><use href="#pole" transform="translate(350 343) scale(.21)"/><use href="#pole" transform="translate(391 376) scale(.12)"/>
+<g stroke="#142e31" fill="none" stroke-width="2"><path d="M-10 55Q40 124 110 153Q188 271 258 291Q293 333 343 347L387 378M-5 13Q97 133 171 152Q216 265 285 291Q306 337 358 347L395 378M-5 94Q65 157 116 171Q210 309 261 299L346 351"/></g>
+<path fill="#142e31" d="M244 108q13-1 26 7 8-12 25-14-18 7-24 21zM296 141q12 0 17 4 4-7 16-8l-15 13zM230 143l13 4 11-6-11 11Z"/>
+<path filter="url(#p)" opacity=".38" style="mix-blend-mode:overlay" d="M0 0h700v740H0z"/></svg>

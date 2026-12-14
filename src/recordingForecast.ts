@@ -93,14 +93,15 @@ export function getTrackRatingBounds(
   const focused = stages.filter(pass => pass.investment === "focused").length;
   const craft = 1.55 + state.qualityBase * 0.06;
   const team = (producer?.qB ?? 0) * 0.045 + (studio?.qB ?? 0) * 0.035 + (relationship?.qBonus ?? 0) * 0.04 + themeFit;
-  const gear = state.studioKit ? (project.trackedBonus ?? micQuote(state,project).quality) : 0;
-  const choices = gear + directionQuality + focused * 0.22 + (track.cowriterId ? 0.30 : 0) + projectDirection.quality;
+  const gear = track.capturedGear ?? (state.studioKit ? (project.trackedBonus ?? micQuote(state,project).quality) : 0);
+  const revisions=stages.reduce((v,a)=>v+.4*(1-Math.pow(.5,a.revisions||0)),0);
+  const choices = revisions - (track.studioPenalty||0) + (development.writing.flavor==="Personal"?.18:0) + (development.mixing.flavor==="Raw"?.12:0) + gear + directionQuality + focused * 0.22 + (track.cowriterId ? 0.30 : 0) + projectDirection.quality;
   const condition = archetypeQualityBonus(state.archetype) + burnoutQualityPenalty(state.burnout ?? 0) / 10 - 0.2 * (project.pushThroughCount ?? 0) + RECORDING_MODE_CONFIG[project.mode ?? "standard"].qualityMod / 10;
   // A song's origin is a small, visible tilt — never a build-defining bonus.
   const originQuality = track.origin?.effect.quality ?? 0;
   const originAppeal = track.origin?.effect.appeal ?? 0;
   const quality = craft + team + choices + condition + originQuality;
-  const appeal = 3.5 + (producer?.tier ?? 0) * 0.13 + (studio?.tier ?? 0) * 0.09 + directionAppeal + focused * 0.10 + (track.featId ? 0.45 : 0) + (track.cowriterId ? 0.12 : 0) + projectDirection.appeal + originAppeal;
+  const appeal = 3.5 - (development.writing.flavor==="Personal"?.2:0) - (development.mixing.flavor==="Raw"?.15:0) + (producer?.tier ?? 0) * 0.13 + (studio?.tier ?? 0) * 0.09 + directionAppeal + focused * 0.10 + (track.featId ? 0.45 : 0) + (track.cowriterId ? 0.12 : 0) + projectDirection.appeal + originAppeal;
   const boundedQuality = (value: number) => rounded(clamp(value, 1, 10));
   const boundedAppeal = (value: number) => rounded(clamp(value, 1, 10));
   return {

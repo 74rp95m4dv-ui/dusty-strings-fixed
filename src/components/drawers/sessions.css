@@ -1,0 +1,967 @@
+body .drawer.sessionHouse {
+  padding: 0;
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100dvh;
+  border: 0;
+  border-radius: 0;
+  animation: none;
+  overflow: hidden;
+  background: #101820;
+}
+.sessionHouse .dsx {
+  --pad: clamp(20px, 5vw, 100px);
+  --bg: #151a21;
+  --ink: #f6f6f1;
+  --tint: #c8c6ff;
+  --line: #ffffff38;
+  --dark: #151929;
+  --track: 31%;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  isolation: isolate;
+  position: relative;
+  overflow: auto;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    17px/1.45 "IBM Plex Sans",
+    sans-serif;
+  text-align: left;
+  overscroll-behavior: contain;
+}
+.dsx.cinema {
+  --bg: #081018;
+  --tint: #cbeae3;
+}
+.dsx.paper {
+  --ink: #183232;
+  --bg: #efece1;
+  --tint: #ad3424;
+  --line: #19353160;
+  --dark: #fff;
+  font-family: Georgia, serif;
+}
+.dsx :where(button, input, select):not(.soundroom *) {
+  font: inherit;
+  line-height: 1.3;
+  color: inherit;
+  cursor: pointer;
+  letter-spacing: normal;
+  text-transform: none;
+  border-radius: 1px;
+  background: transparent;
+  text-align: left;
+  border: 0;
+  padding: 6px 0;
+  min-height: 44px;
+  box-shadow: none;
+}
+.dsx button:hover:not(:disabled),
+.dsx summary:hover {
+  color: var(--tint);
+}
+.dsx button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.dsx button:focus-visible {
+  outline: 2px solid var(--tint);
+}
+.dsx label {
+  display: block;
+  font: 14px/1.35 "IBM Plex Sans";
+  margin: 16px 0 8px;
+}
+.dsx :is(input, select):not(.soundroom *) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  padding: 10px;
+  background: var(--bg);
+  font: 16px "IBM Plex Sans";
+  margin: 5px 0;
+  color: var(--ink);
+}
+.dsx input {
+  cursor: text;
+}
+.dsx input::placeholder {
+  color: inherit;
+  opacity: 0.6;
+}
+.dsx .pair,
+.dsx form {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.dsx .pair label {
+  width: 50%;
+  min-width: 0;
+}
+.dsx form button {
+  white-space: nowrap;
+  color: var(--tint);
+}
+.dsx > header,
+.dsx > footer,
+.dsx .line,
+.dsx .status,
+.dsx .choices,
+.dsx dl div,
+.dsx > header nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.dsx > header,
+.dsx > footer {
+  padding: 12px var(--pad);
+  flex: none;
+  z-index: 2;
+  position: sticky;
+  background: var(--bg);
+}
+.dsx > header {
+  top: 0;
+  min-height: 76px;
+  border-bottom: 1px solid var(--line);
+  padding-top: max(12px, env(safe-area-inset-top));
+}
+.dsx.cinema > header {
+  background: linear-gradient(#081018db, transparent);
+  border: 0;
+}
+.dsx > header nav {
+  gap: clamp(16px, 3vw, 64px);
+  font: 16px "IBM Plex Sans";
+}
+.dsx > header nav button[aria-current="true"] {
+  color: var(--tint);
+  border-bottom: 2px solid;
+}
+.dsx > header button.dsx-mark {
+  font: bold 23px Georgia;
+  letter-spacing: -0.05em;
+}
+.dsx > header button:last-child:not(nav button),
+.dsx small,
+.dsx .ruler,
+.dsx .entry span,
+.dsx .status,
+.dsx .steps {
+  font:
+    13px/1.5 "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+.dsx > footer {
+  bottom: 0;
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  padding-bottom: max(14px, env(safe-area-inset-bottom));
+  min-height: 82px;
+}
+.dsx > footer button:first-child {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.dsx button.primary,
+.dsx button.primary:hover {
+  display: block;
+  background: var(--tint);
+  color: var(--dark);
+  min-width: 190px;
+  padding: 15px 24px;
+  text-align: center;
+  font: 600 17px "IBM Plex Sans";
+}
+.dsx button.primary:hover {
+  filter: brightness(0.93);
+}
+.dsx .warn {
+  color: #ffbd95;
+}
+.dsx.paper .warn {
+  color: #a53b2c;
+}
+.dsx h1,
+.dsx h2,
+.dsx h3,
+.dsx p {
+  margin: 0;
+  letter-spacing: normal;
+  text-transform: none;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.dsx h1,
+.dsx h2 {
+  font: normal clamp(38px, 5.4vw, 96px) / 1 Georgia;
+  letter-spacing: -0.055em;
+  margin: 10px 0 24px;
+  text-wrap: balance;
+}
+.dsx h1 i,
+.dsx .current,
+.dsx .line button,
+.dsx .choice,
+.dsx .util,
+.dsx aside button,
+.dsx .entry b,
+.dsx .intro small {
+  color: var(--tint);
+}
+.dsx h2 {
+  font-size: clamp(24px, 2.15vw, 44px);
+}
+.dsx.control :is(h1, h2) {
+  font-family: "IBM Plex Sans";
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+.dsx.control h1 {
+  font-size: clamp(32px, 3.5vw, 70px);
+}
+.dsx h3 {
+  font: 500 18px "IBM Plex Sans";
+  margin: 20px 0 10px;
+}
+.dsx p {
+  font: 16px/1.5 "IBM Plex Sans";
+  margin: 12px 0;
+  opacity: 0.91;
+}
+.dsx .line,
+.dsx .choice,
+.dsx details,
+.dsx dl div {
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+}
+.dsx summary {
+  padding: 8px 0;
+  cursor: pointer;
+}
+.dsx .choices {
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 12px 0;
+}
+.dsx .choices button {
+  flex: 1 0 auto;
+  border: 1px solid var(--line);
+  text-align: center;
+  padding: 9px 12px;
+  text-transform: capitalize;
+  font: 15px "IBM Plex Sans";
+}
+.dsx :is(.choices, .choice)[aria-pressed="true"],
+.dsx .choices button[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--dark);
+}
+.dsx button.choice {
+  padding: 12px;
+}
+.dsx .steps {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.dsx .current {
+  border-bottom: 2px solid;
+}
+.dsx .narrow,
+.dsx .work,
+.dsx .spread {
+  padding: 5vh var(--pad);
+  width: 100%;
+  max-width: 1680px;
+  margin: auto;
+  flex-shrink: 0;
+}
+.dsx .narrow {
+  max-width: 880px;
+}
+.dsx .columns,
+.dsx .spread,
+.dsx .timeline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 5vw;
+  align-items: start;
+}
+.dsx .spread {
+  align-items: center;
+}
+.dsx .jacket {
+  position: sticky;
+  top: 110px;
+  align-self: start;
+}
+.dsx .jacket img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1/1;
+  max-height: 66vh;
+  object-fit: cover;
+}
+.dsx .jacket small {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  color: #fff;
+  padding: 10px 15px;
+  background: #0a2428d9;
+}
+.dsx .entry {
+  display: grid;
+  grid-template-columns: 9% 1fr auto 6%;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+  padding: 14px 0;
+}
+.dsx .entry b {
+  text-align: right;
+}
+.dsx .entry strong {
+  font: normal clamp(18px, 1.65vw, 30px) Georgia;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+  padding-right: 10px;
+}
+.dsx .status {
+  flex-wrap: wrap;
+  margin: 16px 0;
+  gap: 12px;
+  text-transform: none;
+  font-size: 14px;
+}
+.dsx .backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-position: center;
+  background-size: cover;
+  animation: dsReveal 0.6s ease-out;
+}
+.dsx .backdrop:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(#06101788, transparent 45%, #0810182b 55%, #081018f5 85%),
+    linear-gradient(105deg, #061017b8, transparent 50%);
+}
+.dsx .world {
+  flex: 1 0 auto;
+  padding: 0 var(--pad);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 530px;
+}
+.dsx .intro {
+  margin-top: 6vh;
+  width: 42%;
+  text-shadow: 0 2px 18px #06131f;
+}
+.dsx .intro h1 {
+  font-style: italic;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding: 0 0.12em 0.1em 0;
+}
+.dsx .roomTargets button {
+  position: absolute;
+  top: 51%;
+  left: 62%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+}
+.dsx .roomTargets button:nth-child(2) {
+  top: 29%;
+  left: 68%;
+}
+.dsx .roomTargets button:nth-child(3) {
+  top: 56%;
+  left: 32%;
+}
+.dsx .roomTargets i {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid white;
+  background: radial-gradient(white 22%, #10203066 25%);
+  box-shadow: 0 0 0 5px #ffffff20;
+}
+.dsx .roomTargets span {
+  background: #07141cdb;
+  padding: 5px 9px;
+}
+.dsx .queue {
+  display: flex;
+  overflow-x: auto;
+  padding: 19px 0;
+}
+.dsx .queue button {
+  flex: 0 0 33.333%;
+  padding-right: 2vw;
+  min-width: 0;
+}
+.dsx .queue button + button {
+  border-left: 1px solid var(--line);
+  padding-left: 2vw;
+}
+.dsx .queue strong {
+  display: block;
+  font: normal clamp(20px, 1.85vw, 34px) Georgia;
+  margin-top: 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dsx .timeline {
+  grid-template-columns: 1fr minmax(285px, 25%);
+  gap: 3vw;
+  margin-top: 28px;
+}
+.dsx .timeline > section {
+  min-width: 0;
+}
+.dsx .ruler,
+.dsx .channel {
+  display: grid;
+  width: 100%;
+  align-items: stretch;
+  border-bottom: 1px solid var(--line);
+  padding: 0;
+  grid-template-columns: var(--track) 1fr;
+}
+.dsx .ruler {
+  padding-bottom: 12px;
+}
+.dsx .channel {
+  min-height: 88px;
+  --c: #b8b5ed;
+}
+.dsx .channel.writing {
+  --c: #99d6c4;
+}
+.dsx .channel.mixing {
+  --c: #ebb6a7;
+}
+.dsx .channel > div:first-child {
+  display: flex;
+  justify-content: center;
+  flex-direction: column;
+  gap: 6px;
+  border-left: 3px solid transparent;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.dsx .channel[aria-pressed="true"] {
+  background: #ffffff09;
+}
+.dsx .channel[aria-pressed="true"] > div:first-child {
+  border-color: var(--c);
+}
+.dsx .channel small {
+  color: var(--c);
+}
+.dsx .waves {
+  background: linear-gradient(to right, #ffffff23 1px, transparent 1px);
+  padding: 13px 0;
+}
+.dsx .waves div {
+  height: 100%;
+  background: var(--c);
+  color: #20202a;
+  padding: 6px;
+  position: relative;
+}
+.dsx .waves svg {
+  position: absolute;
+  inset: 8% 2%;
+  width: 96%;
+  height: 84%;
+}
+.dsx .timeline aside {
+  background: #21262d;
+  position: sticky;
+  top: 105px;
+}
+.dsx aside img {
+  width: 100%;
+  height: 21vh;
+  object-fit: cover;
+}
+.dsx aside section {
+  padding: 18px;
+}
+.dsx .timeline select {
+  width: auto;
+}
+.dsx .veil {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #06090be6;
+  z-index: 5;
+}
+.dsx .veil section {
+  width: min(90%, 460px);
+  padding: 30px;
+  background: var(--bg);
+}
+.dsx .veil button {
+  width: 100%;
+  text-align: center;
+}
+@keyframes dsReveal {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (max-width: 850px) {
+  .sessionHouse .dsx {
+    --pad: 5vw;
+    --track: 41%;
+    font-size: 16px;
+  }
+  .dsx > header {
+    flex-wrap: wrap;
+    gap: 0;
+    padding-bottom: 0;
+    min-height: 0;
+    padding-top: max(0px, env(safe-area-inset-top));
+  }
+  .dsx > header nav {
+    order: 3;
+    width: 100%;
+    gap: 6px;
+    font-size: 15px;
+  }
+  .dsx > header button.dsx-mark {
+    font-size: 19px;
+  }
+  .dsx > footer {
+    display: block;
+    padding-top: 0;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .dsx > footer button:first-child {
+    width: 100%;
+    font-size: 14px;
+    text-align: center;
+  }
+  .dsx button.primary {
+    width: 100%;
+    padding: 12px 4px;
+  }
+  .dsx .spread,
+  .dsx .columns,
+  .dsx .timeline {
+    display: block;
+  }
+  .dsx .narrow,
+  .dsx .spread,
+  .dsx .work {
+    padding: 22px var(--pad);
+  }
+  .dsx .jacket,
+  .dsx .timeline aside {
+    position: relative;
+    top: auto;
+    margin-bottom: 16px;
+  }
+  .dsx .jacket img {
+    height: 21svh;
+  }
+  .dsx .timeline aside {
+    margin-top: 18px;
+  }
+  .dsx aside img {
+    height: 14svh;
+  }
+  .dsx .work > .line {
+    display: block;
+  }
+  .dsx .status {
+    margin: 10px 0;
+    font-size: 12px;
+    gap: 6px;
+  }
+  .dsx .timeline {
+    margin-top: 15px;
+  }
+  .dsx .timeline select {
+    max-width: 62%;
+    font-size: 14px;
+  }
+  .dsx .channel {
+    min-height: 74px;
+  }
+  .dsx .channel > div:first-child {
+    padding: 8px 5px;
+  }
+  .dsx .channel small,
+  .dsx .entry span,
+  .dsx .steps,
+  .dsx .queue small {
+    font-size: 11px;
+  }
+  .dsx .world {
+    min-height: 475px;
+  }
+  .dsx .intro {
+    width: 95%;
+    margin-top: 2vh;
+  }
+  .dsx .intro h1 {
+    font-size: clamp(32px, 5svh, 52px);
+    -webkit-line-clamp: 2;
+  }
+  .dsx .intro small {
+    font-size: 11px;
+  }
+  .dsx .backdrop {
+    background-position: 64% center;
+  }
+  .dsx .backdrop:after {
+    background: linear-gradient(
+      #071019e0,
+      #07101977 22%,
+      transparent 42%,
+      #08101844 51%,
+      #081018fa 71%
+    );
+  }
+  .dsx .world .line {
+    font-size: 13px;
+    padding: 0;
+  }
+  .dsx .roomTargets button {
+    top: 46%;
+    left: 51%;
+    font-size: 13px;
+  }
+  .dsx .roomTargets button:nth-child(2) {
+    top: 32%;
+    left: 58%;
+  }
+  .dsx .roomTargets button:nth-child(3) {
+    top: 51%;
+    left: 8%;
+  }
+  .dsx .queue {
+    display: block;
+    padding: 5px 0;
+    max-height: 155px;
+    overflow: auto;
+  }
+  .dsx .queue button,
+  .dsx .queue button + button {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+    border: 0;
+    padding: 0;
+    width: 100%;
+    gap: 8px;
+  }
+  .dsx .queue strong {
+    font-size: 18px;
+    margin: 0;
+  }
+  .dsx .queue small {
+    flex: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dsx .backdrop {
+    animation: none;
+  }
+}
+
+.dsx .backdrop img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.dsx .backdrop picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@media (orientation: portrait) {
+  .dsx .roomTargets button:first-child {
+    left: 58%;
+    top: 49%;
+  }
+  .dsx .roomTargets button:nth-child(2) {
+    top: 33%;
+    left: 58%;
+  }
+}
+
+.dsx .intro h1.long {
+  font-size: clamp(32px, 3.9vw, 70px);
+}
+.dsx .intro h1 {
+  letter-spacing: -0.035em;
+}
+.dsx .jacket small {
+  font-weight: 400;
+}
+.dsx .line i {
+  font-size: 1.3em;
+}
+.dsx .choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+}
+.dsx .Schedule {
+  scroll-padding-top: 110px;
+}
+.dsx .timeline .choices {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.dsx .timeline .choices button {
+  padding-inline: 4px;
+}
+@media (min-width: 1000px) {
+  .dsx .timeline > section > .choices {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 850px) {
+  .dsx .choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dsx .intro h1.long {
+    font-size: clamp(24px, 3.6svh, 36px);
+  }
+  .dsx .spread {
+    padding-top: 12px;
+  }
+  .dsx .jacket {
+    margin-bottom: 9px;
+  }
+  .dsx .channel strong {
+    font-size: 15px;
+  }
+  .dsx .channel > div:first-child {
+    padding: 8px 3px;
+  }
+  .dsx .work > .line h1 {
+    margin-bottom: 8px;
+  }
+  .dsx .timeline {
+    margin-top: 9px;
+  }
+  .dsx .world {
+    min-height: 0;
+    flex: 1 0 440px;
+  }
+}
+
+.dsx .locationProof {
+  display: block;
+  width: 100%;
+  height: clamp(125px, 18vh, 240px);
+  object-fit: cover;
+  object-position: 50% 30%;
+  margin-top: 14px;
+}
+.dsx .meters {
+  margin: 14px 0;
+}
+.dsx .meters div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 72px 1fr 42px;
+  gap: 12px;
+  font: 14px "IBM Plex Mono";
+  text-transform: capitalize;
+  min-height: 29px;
+}
+.dsx meter {
+  width: 100%;
+  height: 12px;
+}
+.dsx meter::-webkit-meter-bar {
+  background: var(--line);
+  border: 0;
+  border-radius: 0;
+}
+.dsx meter::-webkit-meter-optimum-value {
+  background: var(--tint);
+}
+.dsx .intro h1 {
+  font-size: clamp(42px, 5.1vw, 94px);
+}
+.dsx .intro h1.long {
+  font-size: clamp(34px, 3.65vw, 70px);
+}
+@media (max-width: 850px) {
+  .dsx .intro h1 {
+    font-size: clamp(30px, 5svh, 48px);
+  }
+  .dsx .intro h1.long {
+    font-size: clamp(22px, 3.45svh, 36px);
+  }
+}
+
+.dsx .equipmentDetail {
+  width: 100%;
+  height: clamp(260px, 43vh, 570px);
+  display: block;
+  object-fit: cover;
+  object-position: 50% 39%;
+  animation: dsReveal 0.4s ease-out;
+}
+.dsx .soundroom header strong {
+  font: 500 20px "IBM Plex Sans";
+}
+.dsx .soundroom header {
+  gap: 9px;
+}
+.dsx .soundroom header span {
+  display: none;
+}
+.dsx .soundroom header button {
+  color: var(--tint);
+}
+.dsx .soundroom .take-sheet {
+  padding: 12px 16px;
+  gap: 8px;
+}
+.dsx .soundroom .take-sheet p {
+  margin: 0;
+}
+@media (min-width: 960px) {
+  .dsx .soundroom:has(.equipmentDetail) {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    grid-template-rows: auto auto 1fr;
+    column-gap: 28px;
+    background: transparent;
+  }
+  .dsx .soundroom .equipmentDetail {
+    grid-row: 1/4;
+    grid-column: 1;
+    height: min(54vh, 38vw);
+  }
+  .dsx .soundroom .take-sheet {
+    align-content: start;
+  }
+}
+@media (max-width: 600px) {
+  .dsx .soundroom header strong {
+    font-size: 16px;
+  }
+  .dsx .soundroom header button {
+    font-size: 13px;
+  }
+  .dsx .equipmentDetail {
+    height: 32svh;
+  }
+  .dsx .soundroom .take-sheet p {
+    font-size: 14px;
+  }
+  .dsx.Gear .work {
+    padding-top: 10px;
+  }
+  .dsx.Gear .work h1 {
+    margin-bottom: 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dsx .equipmentDetail {
+    animation: none;
+  }
+}
+
+.dsx:has(.veil) > :not(.veil) {
+  pointer-events: none;
+}
+.dsx .line > span {
+  overflow-wrap: anywhere;
+}
+.dsx .line > small {
+  flex-shrink: 0;
+}
+.dsx .timeline .channel small {
+  overflow-wrap: anywhere;
+}
+.dsx .edit .steps {
+  font-size: 12px;
+  gap: 10px;
+}
+@media (max-width: 370px) {
+  .dsx > header button.dsx-mark {
+    font-size: 17px;
+  }
+  .dsx > header button:last-child:not(nav button) {
+    font-size: 12px;
+  }
+  .dsx .entry span {
+    max-width: 95px;
+  }
+  .dsx .world .line {
+    font-size: 12px;
+  }
+  .dsx .roomTargets button {
+    font-size: 12px;
+  }
+  .dsx .intro h1 {
+    font-size: 30px;
+  }
+  .dsx .intro h1.long {
+    font-size: 23px;
+  }
+}
+@media (max-height: 610px) {
+  .dsx.cinema .roomTargets {
+    display: flex;
+    position: relative;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .dsx.cinema .roomTargets button {
+    position: static;
+  }
+  .dsx.cinema .intro {
+    margin-top: 20px;
+    width: 100%;
+  }
+  .dsx.cinema .intro h1 {
+    font-size: 30px;
+  }
+  .dsx.cinema header {
+    background: var(--bg);
+  }
+}

@@ -17,7 +17,7 @@ export function micQuote(s:GameState, p:RecordingProject) {
 export function chooseGear(s:GameState, action:StudioAction){
   const p=s.project, kit=s.studioKit;
   if(!p||!kit)return;
-  const stage=getProjectPipelineStage(p);
+  const stage=p.tracks.some(t=>t.development?.stage==="recording")?"recording":getProjectPipelineStage(p);
   const q=micQuote(s,p);
   if(action==="sell" && kit.ribbon){
     s.money+=q.resale;

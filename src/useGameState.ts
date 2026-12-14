@@ -1,3 +1,4 @@
+import {cancelBooking,cohesion,runStudio,syncStudio,note,refundProducer} from "./production";
 import { chooseGear, micQuote, type StudioAction } from "./gameSystems/studioGear";
 import { quote, routeBookings, settle } from "./gameSystems/road";
 import { cents, dollars, roundCash, prices, studioRate, ticketPrice } from "./gameSystems/prices";
@@ -341,8 +342,8 @@ function recalculateProjectWeeks(project: NonNullable<GameState["project"]>) {
 function resolveTrackRating(state: GameState, project: NonNullable<GameState["project"]>, track: TrackEntry) {
   const rating = getTrackRatingBounds(state, project, track);
   return {
-    quality: rating.quality.expected,
-    appeal: rating.appeal.expected,
+    quality: track.development?.qualityRating ?? rating.quality.expected,
+    appeal: track.development?.appealRating ?? rating.appeal.expected,
     qualityBreakdown: rating.qualityBreakdown,
     appealBreakdown: rating.appealBreakdown,
   };
@@ -964,6 +965,8 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     }
     tour.results.reverse();
   }
+  // Settle exactly the session reviewed before weekly invoices and promotions.
+  if(s.project?.production)runStudio(s,accounting);
   payInvoices(s);
   // Street Circuit shows are chosen during the week and settle alongside the
   // rest of the week's income, so the ledger stays fully reconciled.
@@ -1032,7 +1035,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   processLabelSubmissionReview(s);
   // Recording: studio fee charged every active week; energy drained & progress ticks only if not exhausted.
   // Energy regen (+20) happens AFTER this block so stall can trigger when artist ends a week too drained.
-  if (s.project && s.project.weeksLeft > 0) {
+  if (s.project && !s.project.production && s.project.weeksLeft > 0) {
     const recEnergy:Record<string,number>={Single:8,EP:10,Album:12,"Live Album":7};
     const drain = recEnergy[s.project.type] ?? 10;
     const mode = s.project.mode ?? "standard";
@@ -1986,6 +1989,7 @@ export function useGameState() {
     setState({ ...next, hasSave: true });
   },[]);
 
+  const changeSession=useCallback((action:(s:GameState,p:NonNullable<GameState["project"]>)=>void)=>upd(s=>{if(s.project?.production)action(s,s.project);return s}),[upd]);
   const doStudioGear=useCallback((action:StudioAction)=>upd(s=>{chooseGear(s,action);return s}),[upd]);
   const doFinancialChoice=useCallback((choice:"agent"|"business"|"lawyer"|"restructure"|"deal",deal?:import("./gameSystems/road").Deal)=>upd(s=>{
     if(!s.finance)return s;
@@ -1995,10 +1999,11 @@ export function useGameState() {
     return s;
   }),[upd]);
   const doAdvance = useCallback(() => setState(prev => {
+    if(prev.week!==state.week)return prev;
     const next = normalizeGameState(advanceWithSimulation(JSON.parse(JSON.stringify(prev)) as GameState));
     saveToDisk(next);
     return next;
-  }), []);
+  }), [state.week]);
   const doDismissEvent     = useCallback(()=>upd(s=>{s.pendingEvent=null;return s;}),[upd]);
   const doResolveTourAftercare = useCallback((choice:"meet_crowd"|"work_promoter"|"cheap_room"|"rest_day")=>upd(s=>{
     const aftercare = s.pendingTourAftercare;
@@ -2060,7 +2065,7 @@ export function useGameState() {
   }),[upd]);
 
   // Project
-  const doStartProject = useCallback((type:ReleaseType, mode:RecordingMode="standard", diyDemo=false)=>upd(s=>{
+  const doStartProject = useCallback((type:ReleaseType, mode:RecordingMode="standard", diyDemo=false, plan?:{title:string;budget:number;weeks:number})=>upd(s=>{
     if (s.project) { s.pendingEvent={msg:"Finish or scrap the current project first.",type:"bad"}; return s; }
     const canMakeDiy = !!s.streetHustle && !s.streetHustle.graduated && s.streetHustle.credibility >= 3 && !s.streetHustle.diyReleased;
     if (diyDemo && (!canMakeDiy || type !== "Single")) { s.pendingEvent={msg:"The DIY Single requires 3 Street Credibility and is available once during the Street Hustle arc.",type:"bad"}; return s; }
@@ -2072,7 +2077,11 @@ export function useGameState() {
     const w = diyDemo ? 2 : calculateRecordingWeeks(type, trackCount, "home_studio", "self", mode);
     if (diyDemo) s.money -= 150;
     s.project={type,genre:s.genre,producerId:"self",studioId:"home_studio",title:genAlbumName(s.artistName),tracks:[],weeksLeft:w,totalWeeks:w,minTracks:mint[type]??1,maxTracks:diyDemo ? 1 : maxt[type]??1,marketingBudget:0,mode,pipelineStage:"writing",labelFunding:false,diyDemo};
-    s.log.unshift({week:s.week,msg:diyDemo ? "Started a DIY Single: $150 self-funded, 2 weeks, rough edges included." : `Started recording a new ${type}. ${w} weeks in the studio.`,type:"neutral"});
+    if(plan?.title.trim())s.project.title=plan.title.trim();
+    syncStudio(s);
+    if(diyDemo)note(s.project,s.week,"DIY session",150);
+    if(plan){s.project.production!.target=s.week+Math.max(1,Math.floor(plan.weeks));s.project.production!.budget=Math.max(0,Math.round(plan.budget))}
+    s.log.unshift({week:s.week,msg:diyDemo?"Started a self-funded DIY single for $150.":"Started recording "+s.project.title+".",type:"neutral"});
     if (type === "Album") queueLabelMoment(s, "recording", s.project.title);
     return s;
   }),[upd]);
@@ -2095,7 +2104,11 @@ export function useGameState() {
       const newProd = PRODUCERS.find(pr => pr.id === ch.producerId);
       const oldEff = oldProd ? getProducerEffectiveCost(oldProd, s.producerWorkCounts) : 0;
       const newEff = newProd ? getProducerEffectiveCost(newProd, s.producerWorkCounts) : 0;
-      delta += newEff - oldEff;
+      if(p.production){
+        const refund=p.production.hired?0:(p.production.producerCash??oldEff);const restore=p.production.hired||!p.labelFunding||!s.currentLabel||s.currentLabel.fundingFrozen?0:Math.min(s.currentLabel.recordingFundUsed,p.production.producerFund||0);
+        if(newEff>s.money+refund+getRecordingFundAvailable(s,p)+restore && newEff>0){s.pendingEvent={msg:"Insufficient funds for this producer.",type:"bad"};return s}
+        refundProducer(s,p);p.production.hired=false;delta=newEff;
+      }else delta += newEff - oldEff;
     }
     // Studio fees are paid weekly during recording — no upfront delta for studio swaps.
 
@@ -2118,12 +2131,14 @@ export function useGameState() {
     if (delta > 0) {
       const fromFund = Math.min(fundAvailable, delta);
       if (fromFund && s.currentLabel) s.currentLabel.recordingFundUsed += fromFund;
+      if(p.production){p.production.producerCash=delta-fromFund;p.production.producerFund=fromFund;note(p,s.week,"Producer",delta-fromFund,fromFund)}
       s.money -= delta - fromFund;
       if (fromFund) s.log.unshift({week:s.week,msg:`${fmtMoney(fromFund)} producer cost covered by the label recording fund.`,type:"neutral"});
     } else if (delta < 0) {
       s.money -= delta;
     }
 
+    if(ch.studioId&&ch.studioId!==p.studioId)cancelBooking(s,p);
     // Apply the partial update first
     s.project = { ...s.project, ...ch } as GameState["project"];
 
@@ -2178,13 +2193,13 @@ export function useGameState() {
     return s;
   }),[upd]);
 
-  const doAutoGenerateTracks = useCallback(()=>upd(s=>{
+  const doAutoGenerateTracks = useCallback((titles?:string[])=>upd(s=>{
     if (!s.project) return s;
     const p = s.project;
-    const remaining = p.maxTracks - p.tracks.length;
+    const remaining = Math.min(titles?.length??p.maxTracks,p.maxTracks - p.tracks.length);
     if (remaining <= 0) return s;
     for (let i = 0; i < remaining; i++) {
-      const name = genThemedTrackName(p.themeId);
+      const name = titles?.[i]?.trim() || genThemedTrackName(p.themeId);if(!name||p.tracks.some(t=>t.name.toLowerCase()===name.toLowerCase()))continue;
       const originOptions = getSongOriginOptions(buildSongSparkContext(
         s,
         `${p.title}|${p.producerId}|${p.studioId}|${name}|${s.week}|${i}`,
@@ -2212,11 +2227,11 @@ export function useGameState() {
     collaborator?: { featId?: string; cowriterId?: string },
   )=>upd(s=>{
     const project = s.project;
-    if (!project || getProjectPipelineStage(project) !== stage) return s;
+    if (!project || project.tracks[index]?.development?.stage!==stage) return s;
     const track = project.tracks[index];
     if (!track) return s;
     const development = getTrackDevelopment(track);
-    if (development[stage].completed) return s;
+    if (development[stage].work||development[stage].completed) return s;
     development[stage] = {
       ...development[stage], direction, investment, riskQuality: undefined, riskAppeal: undefined,
     };
@@ -2236,7 +2251,7 @@ export function useGameState() {
     const development = getTrackDevelopment(track);
     // The story locks once the writing pass is complete so it can't be rerolled
     // after the player has seen the song's ratings.
-    if (development.stage !== "writing" || development.writing.completed) return s;
+    if (development.stage !== "writing" || development.writing.work || development.writing.completed) return s;
     const options = Array.isArray(track.originOptions) && track.originOptions.length
       ? track.originOptions
       : getSongOriginOptions(buildSongSparkContext(
@@ -2268,6 +2283,8 @@ export function useGameState() {
       s.pendingEvent = { msg: "Complete writing, recording, and mix passes for every track first.", type: "bad" };
       return s;
     }
+    if(p.tracks.length<p.minTracks)return s;
+    cancelBooking(s,p);
     let qualitySum = 0;
     let appealSum = 0;
     let coWriteCount = 0;
@@ -2278,8 +2295,8 @@ export function useGameState() {
       development.qualityRating = rating.quality;
       development.appealRating = rating.appeal;
       development.strengths = getSongStrengths(track, p);
-      development.qualityBreakdown = rating.qualityBreakdown;
-      development.appealBreakdown = rating.appealBreakdown;
+      development.qualityBreakdown ??= rating.qualityBreakdown;
+      development.appealBreakdown ??= rating.appealBreakdown;
       track.development = development;
       track.quality = rating.quality * 10;
       qualitySum += rating.quality;
@@ -2288,7 +2305,7 @@ export function useGameState() {
     }
     const avgTrackQuality = p.tracks.length ? qualitySum / p.tracks.length : 1;
     const avgTrackAppeal = p.tracks.length ? appealSum / p.tracks.length : 1;
-    const avgQuality = Number((Math.max(10, avgTrackQuality * 10 - (p.diyDemo ? 8 : 0))).toFixed(1));
+    const avgQuality = Number((clamp(avgTrackQuality * 10 - (p.diyDemo ? 8 : 0)+(p.tracks.length>1?(cohesion(p)-50)*.06:0),10,100)).toFixed(1));
     const avgAppeal = Number(avgTrackAppeal.toFixed(1));
     const producer = PRODUCERS.find(item => item.id === p.producerId);
     if (producer && producer.id !== "self") {
@@ -2301,12 +2318,13 @@ export function useGameState() {
       s.featureWorkCounts[track.cowriterId] = (s.featureWorkCounts[track.cowriterId] ?? 0) + 1;
     }
     const burnAdd = p.type === "Live Album" ? 8 : p.type === "Album" ? 18 : p.type === "EP" ? 10 : 5;
-    s.burnout = Math.min(100, (s.burnout ?? 0) + burnAdd);
+    s.burnout = Math.min(100, (s.burnout ?? 0) + burnAdd + (p.mode==="rush"?8:p.mode==="deliberate"?Math.max(0,p.totalWeeks-getStandardRecordingWeeks(p.type,p.tracks.length,p.studioId,p.producerId))*3:0));
     s.qualityBase = Math.min(95, s.qualityBase + roll(1,4));
     s.unreleased.push({
       id: createGameEntityId(s, "project"), type: p.type, genre: p.genre, title: p.title,
       producerId: p.producerId, studioId: p.studioId, themeId: p.themeId, tracks: p.tracks,
       avgQuality, avgAppeal, hypeSnapshot: s.hype, marketingBudget: p.marketingBudget, diyDemo:p.diyDemo,
+      leadTrackIndex:Math.max(0,p.tracks.findIndex(t=>t.studioIdKey===p.production?.lead)),
     });
     s.project = null;
     const notes = [coWriteCount ? `${coWriteCount} co-write${coWriteCount === 1 ? "" : "s"}` : "", avgTrackAppeal >= 7 ? "strong commercial pull" : ""].filter(Boolean);
@@ -2800,6 +2818,7 @@ export function useGameState() {
   }),[upd]);
   const doScrubProject = useCallback(()=>upd(s=>{
     if (!s.project) return s;
+    if(s.project.production){cancelBooking(s,s.project);refundProducer(s,s.project);s.project=null;return s}
     // Refund the upfront producer fee (studio fees were paid weekly, nothing to refund there).
     const p = s.project;
     const prod = PRODUCERS.find(pr => pr.id === p.producerId);
@@ -3551,7 +3570,7 @@ export function useGameState() {
     doFinancialChoice,
     goToMenu, goToSetup, beginNewCareer, loadGame, clearSave, startNewGame,
     doStartProject, doUpdateProject, doAddTrack, doRemoveTrack, doConfigureTrackStage, doChooseTrackOrigin,
-    doStudioGear, doFinishProject, doReleaseProject, doSubmitLabelRelease, doReviseLabelSubmission, doDeleteUnreleased, doReissueRelease, doScrubProject,
+    changeSession,doStudioGear, doFinishProject, doReleaseProject, doSubmitLabelRelease, doReviseLabelSubmission, doDeleteUnreleased, doReissueRelease, doScrubProject,
     doGrind, doSceneAction, doClaimScenePerk, doStreetCircuit, doSetStreetLodging, doToggleTourCity, doSetVenueTier, doSetTicketMult, doSetTourPace, doStartTour,
     doPromotionAction, doFocusPromotion,
     doTakeLoan, doPayOffLoan, doSignBrandDeal, doSignLabel, doSwitchGenre,

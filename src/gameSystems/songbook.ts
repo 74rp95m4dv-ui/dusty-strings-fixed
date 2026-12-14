@@ -282,7 +282,7 @@ export function getSongOriginOptions(context: SongSparkContext): SongOrigin[] {
   return kinds.map((kind, index) => {
     const copy = ORIGIN_COPY[kind];
     const variantSeed = seed + index * 131;
-    const label = pick(copy.labels, variantSeed, 7);
+    const label = fillText(pick(copy.labels, variantSeed, 7),context);
     const text = fillText(pick(copy.texts, variantSeed, 13), context);
     return {
       kind,

@@ -1,3 +1,4 @@
+import {syncStudio} from "./production";
 import { CITIES, type GameState } from "./gameLogic";
 import { normalizeSimulation } from "./simulation";
 import { ensureSongbookState } from "./gameSystems/songbook";
@@ -164,6 +165,7 @@ export function normalizeGameState(state: GameState): GameState {
     });
     project.weeksLeft = wholeAtLeast(project.weeksLeft, 0);
     project.totalWeeks = Math.max(project.weeksLeft, wholeAtLeast(project.totalWeeks, 1));
+    syncStudio(state);
   }
 
   const cityNames = new Set(CITIES.map(city => city.name));

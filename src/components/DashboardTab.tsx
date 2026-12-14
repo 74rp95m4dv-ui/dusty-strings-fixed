@@ -250,8 +250,8 @@ export default function DashboardTab(props: DashboardProps) {
                     <i style={{ width: `${((s.project.totalWeeks - s.project.weeksLeft) / Math.max(1, s.project.totalWeeks)) * 100}%` }} />
                   </div>
                   <div className="ds-manifest__actions">
-                    <button className="ds-link" onClick={props.doFinishProject}>Finish</button>
-                    <button className="ds-link ds-link--danger" onClick={() => setConfirmation("scrub")}>Scrub</button>
+                    <button className="ds-link" onClick={studio}>Review masters</button>
+                    <button className="ds-link ds-link--danger" onClick={studio}>Manage project</button>
                   </div>
                 </div>
                 <span className="ds-tag is-amber">Session</span>

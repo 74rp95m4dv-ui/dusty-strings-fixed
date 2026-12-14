@@ -3952,6 +3952,7 @@ export interface SongOrigin {
 }
 
 export interface TrackEntry {
+  studioIdKey?:string; featurePaid?:boolean; capturedGear?:number; studioPenalty?:number;
   name: string;
   featId?: string;
   quality?: number;
@@ -3984,6 +3985,7 @@ export interface SongStrengths { lyrics: number; hook: number; live: number; }
 export type SessionInvestment = "standard" | "focused";
 
 export interface StageDevelopment {
+  work?:number; extra?:number; revisions?:number; flavor?:string;
   direction: SongDirection;
   investment: SessionInvestment;
   /** Only artistic decisions roll; the outcome is stored so a score never rerolls. */
@@ -4172,6 +4174,7 @@ export function producerStyleBonus(producer: Producer | undefined, track: TrackE
 }
 
 export interface RecordingProject {
+  production?: import("./production").Production;
   ribbonSelected?: boolean;
   doubleTake?: boolean;
   takeChosen?: boolean;
@@ -5092,6 +5095,7 @@ export interface GameState {
   weeklyExpenses: number;
   totalEarned: number;
   // releases
+  vault?:TrackEntry[];
   project: RecordingProject | null;
   unreleased: UnreleasedProject[];
   discography: DiscographyEntry[];

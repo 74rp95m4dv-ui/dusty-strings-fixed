@@ -1,3 +1,4 @@
+import {schedule} from "../production";
 import { useEffect, useRef, useState } from "react";
 import { getCareerTierIdx, CAREER_TIERS, getMarketEra, type LabelOffer } from "../gameLogic";
 import type { GameController } from "../useGameState";
@@ -108,7 +109,7 @@ const s = game.state;
       if(!panel||(!viewingOffer&&document.querySelector(".modal-overlay")))return;
       if(e.key==="Escape"){
         e.preventDefault();
-        if(viewingOffer)setViewingOffer(null);else setDrawer(null);
+        if(viewingOffer)setViewingOffer(null);else {setReview(false);setDrawer(null)}
       }
       if(e.key!=="Tab")return;
       const controls=Array.from(panel.querySelectorAll<HTMLElement>("button:enabled,input:enabled,select:enabled,textarea:enabled,summary,a[href]")).filter(el=>el.getClientRects().length);
@@ -123,6 +124,12 @@ const s = game.state;
 
   const openDrawer = (d: DrawerType) => setDrawer(d);
   const closeDrawer = () => setDrawer(null);
+  const [review,setReview]=useState(false)
+  const requestWeek=()=>{
+    if(s.project?.production && schedule(s).warnings.length){setReview(true);setDrawer("studio")}
+    else game.advance()
+  }
+
 
   const handleViewLabelOffer = (offer: LabelOffer) => {
     setViewingOffer(offer);
@@ -155,7 +162,7 @@ const s = game.state;
               <button
                 key={t.id}
                 data-tab={t.id} className={`ds-nav ${tab === t.id ? "is-active" : ""}`}
-                onClick={() => go(t.id)}
+                onClick={() => {go(t.id);if(t.id==="music"&&s.project){setReview(false);openDrawer("studio")}}}
                 aria-current={tab === t.id ? "page" : undefined}
                 aria-label={t.label} aria-description={count?count+" pending":undefined}
               >
@@ -173,7 +180,7 @@ const s = game.state;
         <span className="act-details" title={tierName+" · "+era}>{s.currentLabel?.name??"Independent"}　/　{s.genre}</span>
         <span className="clock">Week {s.week}　·　{s.currentYear}</span>
         <button className="phone-settings" aria-label="Settings" onClick={()=>setSettingsOpen(true)}><Icon name="settings"/></button>
-          <button className="ds-endweek" onClick={game.advance} aria-label="End Week">
+          <button className="ds-endweek" onClick={requestWeek} aria-label="End Week">
             End Week
             <Icon name="arrow" />
           </button>
@@ -202,7 +209,7 @@ const s = game.state;
       </main>
 
       {/* Drawers */}
-      {drawer === "studio" && <StudioDrawer {...game} onClose={closeDrawer} />}
+      {drawer === "studio" && <StudioDrawer {...game} initialReview={review} onClose={()=>{setReview(false);closeDrawer()}} />}
       {drawer === "grind" && <GrindDrawer {...game} onClose={closeDrawer} />}
       {drawer === "offers" && <OffersDrawer {...game} onClose={closeDrawer} />}
       {drawer === "promote" && <PromotionDrawer {...game} onClose={closeDrawer} />}

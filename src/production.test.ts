@@ -1,0 +1,175 @@
+import { describe, it, expect } from "vitest";
+import {
+  INITIAL_STATE,
+  createTrackDevelopment,
+  type GameState,
+  type RecordingProject,
+} from "./gameLogic";
+import { createSimulation, withSimulationRandom } from "./simulation";
+import {
+  runStudio,
+  schedule,
+  syncStudio,
+  estimate,
+  reopen,
+  cancelBooking,
+} from "./production";
+import { advanceWithSimulation } from "./useGameState";
+import { normalizeGameState } from "./stateIntegrity";
+function project(size = 3) {
+  const s = structuredClone(INITIAL_STATE) as GameState;
+  s.money = 5000;
+  s.energy = 100;
+  s.week = 1;
+  s.burnout = 0;
+  s.simulation = createSimulation(73);
+  s.project = {
+    type: "EP",
+    genre: "Country",
+    studioId: "home_studio",
+    title: "Reference",
+    mode: "standard",
+    producerId: "self",
+    tracks: Array.from({ length: size }, (_, i) => ({
+      name: "Take " + i,
+      development: createTrackDevelopment(),
+    })),
+    minTracks: size,
+    maxTracks: 16,
+    weeksLeft: 0,
+    totalWeeks: 3,
+    marketingBudget: 0,
+    pipelineStage: "writing",
+  };
+  syncStudio(s);
+  return s;
+}
+describe("Studio production", () => {
+  it("migrates without restarting a paid phase or changing an existing master", () => {
+    const s = project(),
+      p = s.project!;
+    delete p.production;
+    p.weeksLeft = 0;
+    p.tracks[1].development!.stage = "mixing";
+    p.tracks[0].development!.stage = "complete";
+    p.tracks[0].development!.qualityRating = 9;
+    normalizeGameState(s);
+    expect(p.tracks[1].featurePaid).toBe(true);
+    expect(p.weeksLeft).toBeGreaterThan(0);
+    const snapshot = JSON.stringify(p);
+    syncStudio(s);
+    expect(JSON.stringify(p)).toBe(snapshot);
+    expect(p.tracks[0].development!.qualityRating).toBe(9);
+  });
+  it("advances separate stages and preserves pin identity after a reorder", () => {
+    const s = project(),
+      p = s.project!,
+      r = p.production!,
+      t = p.tracks[2];
+    r.pins[t.studioIdKey!] = 1;
+    p.tracks.reverse();
+    expect(schedule(s).warnings.join()).toContain("writing");
+    runStudio(s, {});
+    expect(t.development!.writing.work).toBe(1);
+    expect(p.tracks[1].development!.stage).toBe("recording");
+    expect(r.locked).toBe(true);
+    expect(p.tracks[0].development!.stage).toBe("writing");
+  });
+  it("agrees with actual expenses, even on split sessions", () => {
+    const s = project(1),
+      p = s.project!;
+    p.studioId = "garage";
+    p.tracks[0].development!.writing.investment = "focused";
+    const f = schedule(s);
+    expect(f.cash).toBe(125);
+    const next = advanceWithSimulation(s);
+    expect(next.project!.production!.recap!.cash).toBe(f.cash);
+    expect(schedule(next).cash).toBe(75);
+    expect(next.weeklyLedger[0].costByCategory?.["Session costs"]).toBe(50);
+  });
+  it("pays from label first, charges reserved rent on a break, and releases the remaining booking once", () => {
+    const s = project(),
+      p = s.project!,
+      r = p.production!;
+    r.reserved = 3;
+    r.rate = 100;
+    p.labelFunding = true;
+    s.currentLabel = { recordingFund: 70, recordingFundUsed: 0 } as any;
+    p.studioBreakThisWeek = true;
+    s.burnout = 20;
+    expect(schedule(s)).toMatchObject({ used: 0, fromFund: 70, cash: 30 });
+    runStudio(s, {});
+    expect(s.burnout).toBe(12);
+    cancelBooking(s, p);
+    cancelBooking(s, p);
+    expect(s.money).toBe(4870);
+    expect(r.spent).toBe(200);
+  });
+  it("refuses work below minimum and skips unaffordable paid slots", () => {
+    const s = project(),
+      p = s.project!;
+    p.tracks.pop();
+    expect(schedule(s).used).toBe(0);
+    p.minTracks = 2;
+    s.money = 0;
+    p.tracks[0].development!.writing.investment = "focused";
+    const plan = schedule(s);
+    expect(plan.used).toBe(2);
+    expect(plan.cash).toBe(0);
+    expect(plan.warnings.join()).toContain("Short");
+  });
+  it("pushes only the selected tracks and can reopen finished work", () => {
+    const s = project(),
+      p = s.project!;
+    s.energy = 0;
+    p.pushThroughThisWeek = true;
+    runStudio(s, {});
+    expect(p.tracks[0].studioPenalty).toBe(0.2);
+    expect(p.tracks[2].studioPenalty).toBeUndefined();
+    const t = p.tracks[0];
+    t.development!.stage = "complete";
+    t.development!.mixing.completed = true;
+    reopen(t, "mixing");
+    expect(t.development!.stage).toBe("mixing");
+    expect(t.development!.mixing.revisions).toBe(1);
+  });
+  it("finishes 1000 seeded projects across formats, strategies, budgets and production speeds", () => {
+    const ranges: Record<string, number[]> = {};
+    for (let i = 0; i < 1000; i++) {
+      const count = [1, 3 + ((i % 5) % 4), 8 + (i % 9), 4 + (i % 5)][i % 4];
+      const s = project(count),
+        p = s.project!,
+        r = p.production!;
+      p.type = (["Single", "EP", "Album", "Live Album"] as const)[i % 4];
+      p.mode = (["standard", "deliberate", "rush"] as const)[i % 3];
+      r.strategy = (
+        ["Balanced", "Deadline first", "Quality first", "Budget first"] as const
+      )[Math.floor(i / 4) % 4];
+      s.money = [0, 8000, 100000][Math.floor(i / 7) % 3];
+      s.simulation = createSimulation(i + 1);
+      if (s.money >= 8000) {
+        p.studioId = "garage";
+        p.tracks[0].development!.writing.investment = "focused";
+      }
+      let weeks = 0;
+      while (estimate(s, p).units && weeks < 70) {
+        s.week++;
+        weeks++;
+        withSimulationRandom(s, () => runStudio(s, {}));
+        s.energy = Math.min(100, s.energy + 20);
+        s.burnout = Math.max(0, s.burnout - 2);
+      }
+      if (p.pipelineStage !== "complete" || p.weeksLeft !== 0)
+        throw Error("stalled project " + i);
+      (ranges[p.type] ??= []).push(weeks);
+    }
+    console.log(
+      Object.entries(ranges).map(([k, v]) => [
+        k,
+        Math.min(...v),
+        Math.max(...v),
+      ]),
+    );
+    expect(Object.keys(ranges)).toHaveLength(4);
+  }, 30000);
+});

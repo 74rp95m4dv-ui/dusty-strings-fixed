@@ -11,6 +11,7 @@ import {
   SONG_STAGES,
   createTrackDevelopment,
   fmtMoney as money,
+  genAlbumName,
   genThemedTrackName,
   getFeatureEffectiveCost,
   getFocusedSessionCost,
@@ -112,15 +113,29 @@ export default function StudioDrawer(g: Props) {
                 <h1>
                   New <i>record</i>
                 </h1>
-                <label>
-                  Working title
-                  <input
-                    placeholder="Generate a title"
-                    value={title}
-                    maxLength={56}
-                    onChange={(e) => setTitle(e.target.value)}
-                  />
-                </label>
+                <div className="title-actions">
+                  <label htmlFor="working-title">Working title</label>
+                  <button
+                    type="button"
+                    aria-label="Generate random working title"
+                    onClick={() => {
+                      let next = genAlbumName(g.state.artistName);
+                      while (next === title.trim() || next.length > 56) {
+                        next = genAlbumName();
+                      }
+                      setTitle(next);
+                    }}
+                  >
+                    Random
+                  </button>
+                </div>
+                <input
+                  id="working-title"
+                  placeholder="Enter a title"
+                  value={title}
+                  maxLength={56}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
                 <div className="choices">
                   {(["Single", "EP", "Album", "Live Album"] as const).map(
                     (x, i) => (

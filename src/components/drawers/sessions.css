@@ -76,6 +76,20 @@ body .drawer.sessionHouse {
   font: 14px/1.35 "IBM Plex Sans";
   margin: 16px 0 8px;
 }
+.dsx .title-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.dsx .title-actions label {
+  margin: 0;
+}
+.dsx .title-actions button {
+  color: var(--tint);
+  font: 600 14px "IBM Plex Sans";
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .dsx :is(input, select):not(.soundroom *) {
   display: block;
   width: 100%;

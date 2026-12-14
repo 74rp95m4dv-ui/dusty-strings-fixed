@@ -1,5 +1,6 @@
 import RoomView from "./scene/RoomView";
 import { useState } from "react";
+import {CalendarSummary} from "./CareerCalendar";
 import {hasStreaming} from "../gameLogic";
 import {Transport,isRecording} from "./scene/Transport";
 import {Sleeve,Trend,venuePhoto} from "./Records";
@@ -55,6 +56,7 @@ export default function DashboardTab(props: DashboardProps) {
     (s.pendingPublishingOffers?.length || 0) +
     (s.pendingSyncOffers?.length || 0);
   const p=s.project;
+  const upcoming=s.calendar?.launches.find(l=>l.id===s.unreleased[0]?.id);
   const stop=s.tourActive?.shows[s.tourActive.progress];
   const stage=p?getProjectPipelineStage(p):null;
   const latest=[...s.discography,...s.catalog].sort((a,b)=>b.releasedWeek-a.releasedWeek)[0];
@@ -68,6 +70,7 @@ export default function DashboardTab(props: DashboardProps) {
     [p.type,p.tracks.length+" "+(p.tracks.length===1?"track":"tracks"),getStudio(p.studioId)?.name].join("  ·  "),"Continue recording"] :
     stop?["On tour",stop.cityName,stop.venueName,"View next show"]:
     street?["Street circuit",s.city,street.pendingPerformance?.name??"Build a following, one set at a time.","View street circuit"]:
+    upcoming?["Release scheduled",s.unreleased[0].title,"Launch · Week "+upcoming.week,"View release plan"]:
     s.unreleased.length?["Ready to release",s.unreleased[0].title,"Choose a lead track and plan your launch.","Plan release"]:
     [latest?"Back in the studio":"First session",latest?"Your next record":"Cut your first record",s.city+"  ·  "+s.genre,"Start a session"];
   const openLead=()=>p?studio():stop?props.onSwitchTab("live"):street?focusStreetHustle():s.unreleased.length?props.onOpenDrawer("unreleased"):studio();
@@ -92,6 +95,7 @@ export default function DashboardTab(props: DashboardProps) {
         {[["Energy",s.energy],["Burnout",s.burnout??0]].map(([key,value])=><span key={key}>{key}<i><em style={{width:value+"%"}}/></i><b>{Math.round(+value)}%</b></span>)}
       </div>
       <div className="desk-body">
+      <CalendarSummary s={s}/>
       {s.money < 0 && (
         <div className="ds-alert" role="alert">
           <div>
@@ -109,9 +113,9 @@ export default function DashboardTab(props: DashboardProps) {
         {festival&&<button onClick={()=>props.onSwitchTab("live","festivals")}><b>Show</b><span>{festival.festivalName}</span>Week {festival.performanceWeek}</button>}
         {stop&&<button onClick={()=>props.onSwitchTab("live")}><b>Tour</b><span>{stop.venueName}</span>Itinerary →</button>}
         {p&&<button onClick={studio}><b>Studio</b><span>{p.title}</span>{p.weeksLeft} wk left</button>}
-        {!!s.unreleased.length&&<button onClick={()=>props.onOpenDrawer("unreleased")}><b>Master</b><span>{s.unreleased[0].title}</span>Release →</button>}
+        {!!s.unreleased.length&&<button onClick={()=>props.onOpenDrawer("unreleased")}><b>Master</b><span>{s.unreleased[0].title}</span>{upcoming?"Week "+upcoming.week:"Release →"}</button>}
         {latest&&<button onClick={()=>props.onOpenDrawer("promote")}><b>Release</b><span>{s.activePromotion?.releaseTitle??latest.title}</span>Promote →</button>}
-        {!p&&!stop&&!latest&&<button onClick={openLead}><b>{street?"Street":"Studio"}</b><span>{street?"Choose a set":"Write your first song"}</span>Open →</button>}
+        {!p&&!stop&&!latest&&!s.unreleased.length&&<button onClick={openLead}><b>{street?"Street":"Studio"}</b><span>{street?"Choose a set":"Write your first song"}</span>Open →</button>}
         {!stop&&!festival&&<button onClick={()=>props.onOpenDrawer("tour")}><b>Live</b><span>Build a route</span>Plan →</button>}
         {!latest&&<button onClick={()=>props.onSwitchTab("office","finances")}><b>Office</b><span>Weekly expenses</span>{fmtMoney(s.weeklyExpenses)}</button>}
       <div className="week-actions">

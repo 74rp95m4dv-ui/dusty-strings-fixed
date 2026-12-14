@@ -1,3 +1,4 @@
+import {RouteCalendar} from "../CareerCalendar";
 import { RouteBudget } from "../Accounts";
 import { useState } from "react";
 import { CITIES, VENUES, TOUR_PACES, fmt, fmtMoney } from "../../gameLogic";
@@ -10,7 +11,7 @@ const bandClass = (lowPct: number, highPct: number) => {
   return mid >= 80 ? "hot" : mid < 35 ? "cold" : "";
 };
 
-export default function TourPlannerDrawer({ state, doToggleTourCity, doSetVenueTier, doSetTicketMult, doSetTourPace, doStartTour, doFinancialChoice, onClose, onSwitchTab }: any) {
+export default function TourPlannerDrawer({ state, doToggleTourCity, doSetVenueTier, doSetTicketMult, doSetTourPace, doStartTour, doEditRoute, doFinancialChoice, onClose, onSwitchTab }: any) {
   const [confirmLaunch, setConfirmLaunch] = useState(false);
   const inQueue = new Set(state.tourQueue.map((q: any) => q.cityName));
   const route = getTourRouteSnapshot(state);
@@ -89,6 +90,7 @@ export default function TourPlannerDrawer({ state, doToggleTourCity, doSetVenueT
           })}
         </div>
 
+        <RouteCalendar s={state} edit={doEditRoute}/>
         <RouteBudget state={state} choose={doFinancialChoice}/>
         <div className="tip-text" style={{ marginBottom: 8 }}>Launch cost: {fmtMoney(upfront)} now. Up to {state.tourPace} stops resolve each week — each one adds fatigue. ≈{route.weeks} week{route.weeks === 1 ? "" : "s"} for this route.</div>
         <button className="btn btn-lime btn-block" disabled={state.tourQueue.length === 0} onClick={() => setConfirmLaunch(true)}>

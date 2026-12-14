@@ -1,3 +1,4 @@
+import {outlook} from "../calendar";
 import {Analytics,Sleeve} from "./Records";
 import StudioRoom from "./scene/StudioRoom";
 import Dial from "./ui/Dial";
@@ -12,7 +13,7 @@ type MusicTabProps = Pick<GameController,
   "state" | "doStudioGear" | "doReleaseProject" |
   "doSubmitLabelRelease" | "doReviseLabelSubmission" | "doDeleteUnreleased" |
   "doReissueRelease" | "doFocusPromotion"
-> & { initialView?:"workspace"|"songbook"|"insights"; selectedId?:string; showRelease?:(id:string)=>void; navigate?:(tab:"music"|"streaming",sub?:"songbook")=>void; studioOpen?: boolean; onOpenDrawer: (drawer: "promote"|"studio") => void };
+> & Partial<Pick<GameController,"prepareSingle"|"cancelLaunch">> & { initialView?:"workspace"|"songbook"|"insights"; selectedId?:string; showRelease?:(id:string)=>void; navigate?:(tab:"music"|"streaming",sub?:"songbook")=>void; studioOpen?: boolean; onOpenDrawer: (drawer: "promote"|"studio") => void };
 
 type MusicSelection = { kind: "unreleased"; id: string } | { kind: "release"; id: string };
 
@@ -29,8 +30,8 @@ export default function MusicTab(game: MusicTabProps) {
   const era = getMarketEra(state.currentYear);
   const streaming = era.formats.includes("streaming");
   const identity = state.currentCareerIdentity ? CAREER_IDENTITIES[state.currentCareerIdentity as keyof typeof CAREER_IDENTITIES] : null;
-  const launch = (projectId: string, leadIndex: number, allocation?: CampaignAllocation, override = false, format?: ReleaseFormat) => {
-    doReleaseProject(projectId, leadIndex, allocation, override, format);
+  const launch = (projectId: string, leadIndex: number, allocation?: CampaignAllocation, override = false, format?: ReleaseFormat, week?:number) => {
+    doReleaseProject(projectId, leadIndex, allocation, override, format,week);
     setReleaseTarget(null);
   };
 
@@ -48,6 +49,7 @@ export default function MusicTab(game: MusicTabProps) {
   const canReissue = activeCatalog ? !activeCatalog.reissuedEraIds?.includes(era.id) && !state.pendingReissue : false;
   const sales = activeCatalog?.weeklyRevenueBreakdown || { physical: 0, download: 0, streaming: 0 };
   const lead = activeCatalog && activeCatalog.leadTrackIndex !== undefined ? activeCatalog.tracks?.[activeCatalog.leadTrackIndex] : null;
+  const booked=state.calendar?.launches.find(l=>l.id===activeProject?.id);
   const historyRevenue = activeRelease && "revenue" in activeRelease ? activeRelease.revenue : 0;
 
   return <div className="animate-fadeIn music-workspace">
@@ -99,11 +101,16 @@ export default function MusicTab(game: MusicTabProps) {
             {activeSubmission.status === "under_review" ? `A&R review returns week ${activeSubmission.reviewWeek}.` : activeSubmission.status === "approved" ? "A&R approved — ready to launch." : activeSubmission.status === "revision_requested" ? "A&R requested one revision." : "A&R has put this release on hold."}
           </div>}
           <details className="music-nested-detail"><summary>Songs and origins</summary><div className="music-origin-list">{activeProject.tracks.map(track => <div key={track.name}><b>{track.name}</b><small>{track.origin?.label ?? "No story yet"}</small></div>)}</div></details>
+          {activeProject.type==="Album" && <details className="music-nested-detail"><summary>Advance singles</summary>
+          {activeProject.tracks.map((t,i)=>{
+            const linked=[...state.catalog,...state.unreleased].find(r=>r.type==="Single" && t.recordingId && r.tracks[0]?.recordingId===t.recordingId);
+            return <button className="btn btn-block" key={i} disabled={!!linked} onClick={()=>game.prepareSingle?.(i,activeProject.id)}>{t.name} · {linked?"Single prepared":"Prepare single"}</button>;
+          })}</details>}
           <div className="music-detail-actions">
-            {activeSubmission?.status === "approved" ? <button className="btn btn-sm btn-lime" onClick={() => launch(activeProject.id, activeSubmission.leadTrackIndex, activeSubmission.allocation, false, activeSubmission.releaseFormat)}>Launch approved release</button>
+            {booked ? <button className="btn" onClick={()=>game.cancelLaunch?.(activeProject.id)}>Week {booked.week} · Cancel date</button> : activeSubmission?.status === "approved" ? <button className="btn btn-sm btn-lime" onClick={() => setReleaseTarget(activeProject)}>Plan approved release</button>
               : activeSubmission?.status === "held" ? <><button className="btn btn-sm btn-danger" onClick={() => launch(activeProject.id, activeSubmission.leadTrackIndex, activeSubmission.allocation, true, activeSubmission.releaseFormat)}>Override & release</button><button className="btn btn-sm" onClick={() => setReleaseTarget(activeProject)}>View campaign</button></>
                 : <button className="btn btn-sm btn-lime" disabled={activeLocked} onClick={() => setReleaseTarget(activeProject)}>{activeSubmission?.status === "revision_requested" ? "Revise campaign" : activeLocked ? "Under review" : label ? "Release campaign" : "Choose lead"}</button>}
-            <button className="btn btn-sm btn-danger" disabled={!!activeSubmission} onClick={() => doDeleteUnreleased(activeProject.id)}>Delete</button>
+            <button className="btn btn-sm btn-danger" disabled={!!activeSubmission || !!booked} onClick={() => doDeleteUnreleased(activeProject.id)}>Delete</button>
           </div>
           <p className="tip-text">The campaign builder chooses the lead single, format, and label allocation.</p>
         </> : activeCatalog ? <>
@@ -133,8 +140,8 @@ export default function MusicTab(game: MusicTabProps) {
           {activeCatalog.campaign && <div className="text-muted">Campaign: {activeCatalog.campaign.allocation.streaming}% {streaming ? 'streaming' : 'retail'} · {activeCatalog.campaign.allocation.radio}% radio · {activeCatalog.campaign.allocation.press}% press · {activeCatalog.campaign.allocation.live}% live {activeCatalog.campaign.approvalOverride ? "· overridden label notes" : ""}</div>}
           {streaming && (activeCatalog.streamStats?.totalStreams ?? 0) < SPOTIFY_MIN_STREAMS && <div className="text-rust">{fmt(SPOTIFY_MIN_STREAMS - (activeCatalog.streamStats?.totalStreams ?? 0))} to streaming threshold</div>}
           <div className="music-detail-actions">
-            <button className="btn btn-sm btn-lime" onClick={() => { doFocusPromotion(activeCatalog.id); onOpenDrawer("promote"); }}>Push this release</button>
-            {canReissue && <button className="btn btn-sm btn-lime" disabled={state.money < RELEASE_FORMATS[era.formats[0]].reissueCost} onClick={() => doReissueRelease(activeCatalog.id, era.formats.includes("streaming") ? "streaming" : era.formats.includes("cd") ? "cd" : era.formats[0])}>Reissue for {era.name}</button>}
+            <button disabled={!!activeCatalog.foldedInto} className="btn btn-sm btn-lime" onClick={() => { doFocusPromotion(activeCatalog.id); onOpenDrawer("promote"); }}>{activeCatalog.foldedInto?"Included on album":"Push this release"}</button>
+            {!activeCatalog.foldedInto && canReissue && <button className="btn btn-sm btn-lime" disabled={state.money < RELEASE_FORMATS[era.formats[0]].reissueCost} onClick={() => doReissueRelease(activeCatalog.id, era.formats.includes("streaming") ? "streaming" : era.formats.includes("cd") ? "cd" : era.formats[0])}>Reissue for {era.name}</button>}
           </div>
           {streaming && <details className="music-nested-detail"><summary>Platform and audience breakdown</summary><div className="music-detail-metrics">{STREAMING_PLATFORMS.map(platform => <span key={platform.id}>{platform.name}: {Math.round((activeCatalog.platformMix?.[platform.id] || 0) * 100)}%</span>)}</div></details>}
         </> : activeRelease ? <>
@@ -150,7 +157,7 @@ export default function MusicTab(game: MusicTabProps) {
       <details className="music-insight-panel"><summary><span>Charts</span><small>{mySongs.length ? `${mySongs.length} of your songs charting` : "No songs charting"}</small></summary><div className="music-insight-body">{mySongs.map(item => <div key={item.id} className="chart-row me"><div className="chart-pos">#{item.pos}</div><div style={{ flex: 1 }}>{item.title}</div><div>{fmt(item.streams)}</div></div>)}<details className="music-nested-detail"><summary>Top 20 chart</summary>{chart.slice(0, 20).map(item => <div className={`chart-row ${item.isMe ? "me" : ""}`} key={`${item.pos}-${item.title}`}><div className="chart-pos">#{item.pos}</div><div style={{ flex: 1 }}>{item.title}</div><div className="text-muted">{item.artist}</div></div>)}</details></div></details>
     </div>}
     {view === "songbook" && <SongbookView state={state} />}
-    {releaseTarget && <ReleaseCampaignBuilder project={releaseTarget} state={state} onClose={() => setReleaseTarget(null)} onLaunch={(index: number, allocation?: CampaignAllocation, override?: boolean, format?: ReleaseFormat) => launch(releaseTarget.id, index, allocation, override, format)} onSubmit={(index: number, allocation: CampaignAllocation, format: ReleaseFormat) => { doSubmitLabelRelease(releaseTarget.id, index, allocation, format); setReleaseTarget(null); }} onRevise={(index: number, allocation: CampaignAllocation, format: ReleaseFormat) => { doReviseLabelSubmission(releaseTarget.id, index, allocation, format); setReleaseTarget(null); }} />}
+    {releaseTarget && <ReleaseCampaignBuilder project={releaseTarget} state={state} onClose={() => setReleaseTarget(null)} onLaunch={(index: number, allocation?: CampaignAllocation, override?: boolean, format?: ReleaseFormat,week?:number) => launch(releaseTarget.id, index, allocation, override, format,week)} onSubmit={(index: number, allocation: CampaignAllocation, format: ReleaseFormat) => { doSubmitLabelRelease(releaseTarget.id, index, allocation, format); setReleaseTarget(null); }} onRevise={(index: number, allocation: CampaignAllocation, format: ReleaseFormat) => { doReviseLabelSubmission(releaseTarget.id, index, allocation, format); setReleaseTarget(null); }} />}
   </div>;
 }
 
@@ -160,7 +167,7 @@ function SongbookView({ state }: { state: GameState }) {
   const [filter, setFilter] = useState<SongbookFilter>("all");
   const signature = getSignatureSongView(state);
   const signatureKey = signature ? `${signature.release.id}:${signature.trackIndex}` : null;
-  const catalogGroups = [...state.catalog]
+  const catalogGroups = state.catalog.filter(r=>!r.foldedInto)
     .sort((a, b) => (b.releasedWeek ?? 0) - (a.releasedWeek ?? 0))
     .map(release => ({
       id: release.id,
@@ -234,7 +241,7 @@ interface ReleaseCampaignBuilderProps {
   project: UnreleasedProject;
   state: GameState;
   onClose: () => void;
-  onLaunch: (index: number, allocation?: CampaignAllocation, override?: boolean, format?: ReleaseFormat) => void;
+  onLaunch: (index: number, allocation?: CampaignAllocation, override?: boolean, format?: ReleaseFormat,week?:number) => void;
   onSubmit: (index: number, allocation: CampaignAllocation, format: ReleaseFormat) => void;
   onRevise: (index: number, allocation: CampaignAllocation, format: ReleaseFormat) => void;
 }
@@ -248,19 +255,23 @@ export function ReleaseCampaignBuilder({ project, state, onClose, onLaunch, onSu
   const era = getMarketEra(state.currentYear);
   const streaming = era.formats.includes("streaming");
   const [format, setFormat] = useState<ReleaseFormat>(submission?.releaseFormat ?? project.releaseFormat ?? (era.formats.includes("cd") ? "cd" : era.formats[0]));
+  const [date,setDate]=useState(String(state.week));
+  const week=Number(date);
+  const forecast=outlook(state,project.type,week,project.id);
+  const review=needsApproval && (!submission || submission.status==="revision_requested" || submission.status==="under_review");
   const [confirmLaunch, setConfirmLaunch] = useState(false);
   const total = Object.values(allocation).reduce((sum, value) => sum + value, 0);
-  const perAlbum = label ? Math.floor(label.marketingCommitment / Math.max(1, label.albumsCommitted)) : 0;
+  const perAlbum = label ? Math.floor(label.marketingCommitment / Math.max(1, label.albumsCommitted) * (project.type==='Single' ? .1 : project.type==='EP' ? .4 : 1)) : 0;
   const setShare = (channel: keyof CampaignAllocation, value: string) => setAllocation(current => ({ ...current, [channel]: Math.max(0, Math.min(100, Number(value) || 0)) }));
   const canSubmit = total === 100 && !submission?.status?.includes("under_review");
 
   const action = () => {
-    if (!label) return onLaunch(leadIndex, undefined, false, format);
+    if (!label) return onLaunch(leadIndex, undefined, false, format,week);
     if (submission?.status === "revision_requested") return onRevise(leadIndex, allocation, format);
-    if (submission?.status === "held") return onLaunch(leadIndex, submission.allocation, true, submission.releaseFormat ?? format);
-    if (submission?.status === "approved") return onLaunch(submission.leadTrackIndex, submission.allocation, false, submission.releaseFormat ?? format);
+    if (submission?.status === "held") return onLaunch(leadIndex, submission.allocation, true, submission.releaseFormat ?? format,week);
+    if (submission?.status === "approved") return onLaunch(submission.leadTrackIndex, submission.allocation, false, submission.releaseFormat ?? format,week);
     if (needsApproval) return onSubmit(leadIndex, allocation, format);
-    return onLaunch(leadIndex, allocation, false, format);
+    return onLaunch(leadIndex, allocation, false, format,week);
   };
   const actionLabel = !label ? "Release now" : submission?.status === "revision_requested" ? "Resubmit for final review" : submission?.status === "held" ? "Override & release (55% support)" : submission?.status === "approved" ? "Launch approved release" : needsApproval ? "Submit to A&R" : "Launch campaign";
 
@@ -268,8 +279,16 @@ export function ReleaseCampaignBuilder({ project, state, onClose, onLaunch, onSu
     {label && <div style={{ margin: "14px 0" }}><div className="contract-section-title">Campaign allocation <span className={total === 100 ? "text-sage" : "text-rust"}>({total}/100%)</span></div>{(["streaming", "radio", "press", "live"] as Array<keyof CampaignAllocation>).map(channel => <label key={channel} style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6, textTransform: "capitalize" }}><span style={{ width: 84 }}>{channel === 'streaming' && !streaming ? 'Retail' : channel}</span><input type="number" min="0" max="100" value={allocation[channel]} onChange={event => setShare(channel, event.target.value)} disabled={submission?.status === "approved" || submission?.status === "held"} style={{ width: 72 }} /><small>% {channel === "streaming" ? (streaming ? "launch streams" : "retail displays") : channel === "radio" ? "fame + radio pitch" : channel === "press" ? "critic reputation" : "fan conversion + tour demand"}</small></label>)}</div>}
     {label?.campaignFrozen && <div className="text-rust">Campaign support is frozen until the next accepted album delivery.</div>}
     {submission?.status === "held" && <div className="text-rust" style={{ marginBottom: 8 }}>Override: release now with 55% campaign support, -2 rep, and one approval strike.</div>}
-    <section className="action-impact" aria-label="Release impact"><strong>Next week</strong><span>{needsApproval && !submission ? "A&R reviews the campaign; release waits for approval." : `The release launches as ${getReleaseFormat(format).label}; quality, appeal, and campaign choices set its first-week result.`}</span></section>
-    <button className="btn btn-lime btn-block" disabled={!canSubmit} onClick={() => setConfirmLaunch(true)}>{actionLabel}</button><button className="btn btn-ghost btn-block" onClick={onClose}>Back</button>
-    {confirmLaunch && <div className="modal-overlay"><section className="modal-box" role="dialog" aria-modal="true" aria-labelledby="release-confirm-title"><div className="modal-title" id="release-confirm-title">Confirm release plan</div><p className="tip-text">Lead: <b>{project.tracks[leadIndex]?.name}</b> · Format: {getReleaseFormat(format).label}{label ? ` · Campaign: ${total}% allocated` : ""}. {needsApproval && !submission ? "This submits the plan to A&R for review." : "This commits the release and removes it from your unreleased vault."}</p><div className="modal-footer"><button className="btn btn-lime" onClick={() => { action(); setConfirmLaunch(false); }}>Confirm</button><button className="btn btn-ghost" onClick={() => setConfirmLaunch(false)}>Keep editing</button></div></section></div>}
+    {!review && <section className="action-impact" aria-label="Release calendar">
+      <label>Release week <input style={{width:100,fontSize:16}} type="number" min={state.week} value={date} onChange={e=>setDate(e.target.value)}/></label>
+      <button className="btn btn-sm" onClick={()=>setDate(String(forecast.recommended))}>Use recommended week {forecast.recommended}</button>
+      <span>{label?label.name+" · Earliest week "+forecast.earliest:"Independent · You choose the date"}</span>
+      <strong>{forecast.reason || (forecast.percent>0?"+":"")+forecast.percent+"% projected launch impact"}</strong>
+      <small>Audience fatigue {Math.round(state.marketSaturation??0)}/100 · {forecast.percent>0?'Anticipation building':forecast.percent<0?'Overexposure risk':'Clear window'}</small>
+      {project.type==="Album"&&<small>Release advance singles first. Unused single drafts from this album will close on launch.</small>}
+    </section>}
+    <section className="action-impact" aria-label="Release impact"><strong>{review?"Next week":"Week "+date}</strong><span>{needsApproval && !submission ? "A&R reviews the campaign; release waits for approval." : `The release launches as ${getReleaseFormat(format).label}; quality, appeal, and campaign choices set its first-week result.`}</span></section>
+    <button className="btn btn-lime btn-block" disabled={!canSubmit||(!review&&(!!forecast.reason||!Number.isInteger(week)||week<state.week))} onClick={() => setConfirmLaunch(true)}>{!review&&week>state.week?"Announce for week "+week:actionLabel}</button><button className="btn btn-ghost btn-block" onClick={onClose}>Back</button>
+    {confirmLaunch && <div className="modal-overlay"><section className="modal-box" role="dialog" aria-modal="true" aria-labelledby="release-confirm-title"><div className="modal-title" id="release-confirm-title">Confirm release plan</div><p className="tip-text">Lead: <b>{project.tracks[leadIndex]?.name}</b> · Format: {getReleaseFormat(format).label}{label ? ` · Campaign: ${total}% allocated` : ""}. {needsApproval && !submission ? "This submits the plan to A&R for review." : week>state.week?"Announce for week "+week+". Cancel from the vault before launch.":"This commits the release and removes it from your unreleased vault."}</p><div className="modal-footer"><button className="btn btn-lime" onClick={() => { action(); setConfirmLaunch(false); }}>Confirm</button><button className="btn btn-ghost" onClick={() => setConfirmLaunch(false)}>Keep editing</button></div></section></div>}
     </div></div>;
 }

@@ -1,0 +1,13 @@
+.booking-sheet{min-width:0;margin:14px 0;border-block:1px solid var(--border2,#59615f);padding:10px 0;overflow-wrap:anywhere;font:15px/1.45 "IBM Plex Sans",sans-serif}
+.booking-sheet header,.night-row>div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.booking-sheet header{justify-content:space-between}
+.booking-sheet header strong{font:22px/1.2 Georgia,serif}
+.booking-sheet p,.booking-sheet small{display:block;margin:5px 0;font-size:13px;color:inherit;opacity:.84}
+.booking-sheet details,.night-row{border-top:1px solid var(--border,#495454);padding:8px 0}
+.booking-sheet summary{cursor:pointer;min-height:44px;padding:4px 0;font-weight:600}
+.booking-sheet button{min-width:44px;min-height:44px;padding:5px 10px;background:transparent;border:1px solid var(--border2,#59615f);color:inherit;font:500 14px "IBM Plex Sans",sans-serif;cursor:pointer}
+.booking-sheet button:hover{border-color:currentColor}
+.booking-sheet button:disabled{opacity:.36}
+.booking-sheet .booking-sheet{margin:8px 0 0;border-bottom:none}
+.booking-sheet .night-row b{font-weight:500}
+.booking-sheet .night-row>div{margin-top:9px}

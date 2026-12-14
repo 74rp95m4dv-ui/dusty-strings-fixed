@@ -33,6 +33,8 @@ function uniqueByKey<T>(items: T[] | undefined, keyFor: (item: T) => string | un
  * Repairs values that can be made invalid by an older save, interrupted write, or
  * stale UI callback. It intentionally does not rebalance the game's economy.
  */
+import {normalizeCalendar} from "./calendar";
+
 export function normalizeGameState(state: GameState): GameState {
   state.simulation = normalizeSimulation(state.simulation);
   // Careers created before the progression rebalance keep their established tuning.
@@ -77,7 +79,7 @@ export function normalizeGameState(state: GameState): GameState {
   state.tourTicketMult = bounded(state.tourTicketMult, 0.5, 2.5);
   // New careers default to a working pace (three nights a week); old saves that
   // never chose a pace pick it up on their next launch.
-  state.tourPace = Math.max(1, Math.min(4, Math.round(finite(state.tourPace, 3))));
+  state.tourPace = Math.max(1, Math.min(5, Math.round(finite(state.tourPace, 3))));
   state.vacationCooldown = wholeAtLeast(state.vacationCooldown, 0);
   state.lastBusBreakdownWeek = wholeAtLeast(state.lastBusBreakdownWeek, 0);
   state.cooldowns = Object.fromEntries(Object.entries(state.cooldowns ?? {}).map(([id, value]) => [id, wholeAtLeast(value, 0)]));
@@ -169,9 +171,9 @@ export function normalizeGameState(state: GameState): GameState {
   }
 
   const cityNames = new Set(CITIES.map(city => city.name));
-  const queueNames = new Set<string>();
+  const queueNames=new Set<string>();
   state.tourQueue = (Array.isArray(state.tourQueue) ? state.tourQueue : []).filter(stop => {
-    if (!stop || !cityNames.has(stop.cityName) || queueNames.has(stop.cityName)) return false;
+    if (!stop || !cityNames.has(stop.cityName)||(!stop.repeatNight && queueNames.has(stop.cityName))) return false;
     queueNames.add(stop.cityName);
     return true;
   });
@@ -187,12 +189,12 @@ export function normalizeGameState(state: GameState): GameState {
       // one-show-a-week rhythm. New launches stamp the player's chosen pace.
       state.tourActive.showsPerWeek = state.tourActive.showsPerWeek === undefined
         ? 1
-        : Math.max(1, Math.min(4, Math.round(finite(state.tourActive.showsPerWeek, 1))));
+        : Math.max(1, Math.min(5, Math.round(finite(state.tourActive.showsPerWeek, 1))));
     }
   }
   if (!state.tourActive || !state.pendingTourAftercare || !cityNames.has(state.pendingTourAftercare.cityName)) state.pendingTourAftercare = null;
   else if (state.pendingTourAftercare.showsPlayed !== undefined) {
-    state.pendingTourAftercare.showsPlayed = Math.max(1, Math.min(4, Math.round(finite(state.pendingTourAftercare.showsPlayed, 1))));
+    state.pendingTourAftercare.showsPlayed = Math.max(1, Math.min(5, Math.round(finite(state.pendingTourAftercare.showsPlayed, 1))));
   }
 
   if (state.pendingReissue && !state.catalog.some(release => release.id === state.pendingReissue?.releaseId)) state.pendingReissue = null;
@@ -202,6 +204,7 @@ export function normalizeGameState(state: GameState): GameState {
   ensureSongbookState(state);
   // Seed or repair the living scene last: it is read-only to every other system.
   ensureLivingScene(state);
+  normalizeCalendar(state);
   return state;
 }
 

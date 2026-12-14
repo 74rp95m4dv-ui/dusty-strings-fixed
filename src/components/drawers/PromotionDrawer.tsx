@@ -8,6 +8,7 @@ import {
   type GameState,
   type PromotionAction,
 } from "../../gameLogic";
+import {usedSingle,outlook} from "../../calendar";
 import { getListenerFavorites, promotionActionUnavailable, promotionMoveTitle } from "../../gameSystems/promotion";
 
 const PHASE_LABEL = {
@@ -56,7 +57,7 @@ export default function PromotionDrawer({ state, doPromotionAction, doFocusPromo
 
         {state.catalog.length === 0 ? <div className="empty-state">Release something before you promote it.</div> : <>
           <div className="promotion-release-strip">
-            {state.catalog.map(item => {
+            {state.catalog.filter(item=>!item.foldedInto).map(item => {
               const itemPhase = getPromotionPhaseFor(item, state.week);
               const itemMomentum = getReleasePromotionMomentum(state.week, item);
               const focused = item.id === release?.id;
@@ -103,10 +104,12 @@ export default function PromotionDrawer({ state, doPromotionAction, doFocusPromo
             {choosing && !promotion?.pendingAction && <section className="campaign-picker" aria-label="Release push moves">
               {release.type === "Album" && <div className="campaign-picker__follow-up">
                 <label htmlFor="promotion-follow-up">Follow-up single</label>
+                {release.singleHistory?.map(h=><small key={h.index}>Week {h.week} · {release.tracks[h.index]?.name}</small>)}
+                <p className="tip-text">{promotionActionUnavailable(state,"follow_up_single") || "Recommended week "+outlook(state,"Single",state.week+1,"",true).recommended}</p>
                 <div>
                   <select id="promotion-follow-up" value={followUpIndex} onChange={event => setFollowUpIndex(Number(event.target.value))} disabled={!!promotionActionUnavailable(state, "follow_up_single")}>
                     <option value={-1}>Choose an album track</option>
-                    {release.tracks.map((track, index) => index !== release.leadTrackIndex && <option key={index} value={index}>{track.name}</option>)}
+                    {release.tracks.map((track, index) => !usedSingle(release,index) && <option key={index} value={index}>{track.name}</option>)}
                   </select>
                   <button className="btn btn-sm btn-lime" disabled={!!promotionActionUnavailable(state, "follow_up_single") || followUpIndex < 0} onClick={lockFollowUp}>Lock follow-up</button>
                 </div>

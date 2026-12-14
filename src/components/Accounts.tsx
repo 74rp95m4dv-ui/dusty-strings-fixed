@@ -50,7 +50,7 @@ export function RouteBudget({state:s,choose}:{state:GameState;choose:Choice}) {
   const projections=forecastRoute(s).stops;
   const upfront=quotes.reduce((a,b)=>a+b.prepaid,0);
   const stops=quotes.map((b,i)=>{
-    const q=s.tourQueue[i], forecast=projections.find(p=>p.cityName===q.cityName);
+    const q=s.tourQueue[i], forecast=projections[i];
     if(!forecast)return null;
     const calc=(seats:number)=>settle(s,q,b,seats,forecast.ticket,q.venueTier<3?235:q.venueTier===3?400:-180*q.venueTier);
     const expected=calc(forecast.seats);

@@ -21,6 +21,7 @@ function activeRelease(state: GameState) {
   return state.catalog.find(item => item.id === state.activePromotion?.releaseId) ?? null;
 }
 
+import {outlook,usedSingle} from "../calendar";
 export function getPromotionPhase(state: GameState): PromotionPhase {
   const release = activeRelease(state);
   return release ? getPromotionPhaseFor(release, state.week) : "discovery";
@@ -45,7 +46,7 @@ export function promotionMoveTitle(action: PromotionAction | null, year: number)
 /** Focus a release without spending the weekly slot. */
 export function focusPromotion(state: GameState, releaseId: string): boolean {
   const release = state.catalog.find(item => item.id === releaseId);
-  if (!release) return false;
+  if (!release || release.foldedInto) return false;
   if (state.activePromotion?.pendingAction) {
     state.pendingEvent = { msg: "End the week to resolve this week's push before switching focus.", type: "bad" };
     return false;
@@ -70,7 +71,7 @@ export function promotionActionUnavailable(state: GameState, action: PromotionAc
   const promotion = state.activePromotion;
   if (!promotion) return "Focus a release to push.";
   const release = activeRelease(state);
-  if (!release) return "The focused release is unavailable.";
+  if (!release || release.foldedInto) return "Promote the album instead.";
   if (promotion.pendingAction) return "This week's push is already planned.";
   if (state.week < release.releasedWeek) return "That release has not come out yet.";
 
@@ -82,7 +83,7 @@ export function promotionActionUnavailable(state: GameState, action: PromotionAc
   const last = [...promotion.actionHistory].reverse().find(entry => entry.action === action);
   const usedOnce = promotion.actionsUsed.includes(action);
   const isAlbum = release.type === "Album";
-  const followUpReady = !isAlbum || promotion.followUpTrackIndex !== null;
+  const followUpReady = !isAlbum || !!release.tracks[release.leadTrackIndex??0];
 
   switch (action) {
     case "playlist_pitch":
@@ -114,8 +115,8 @@ export function promotionActionUnavailable(state: GameState, action: PromotionAc
     case "follow_up_single":
       if (!isAlbum) return "Only albums have a follow-up single.";
       if (release.tracks.length < 2) return "This album has no other track to promote.";
-      if (promotion.followUpTrackIndex !== null || usedOnce) return "The follow-up single is already chosen.";
-      return null;
+      if(release.tracks.every((_,i)=>usedSingle(release,i)))return "All tracks have been singles.";
+      return outlook(state,"Single",state.week+1,"",true).reason || null;
     case "catalog_revival": {
       const lastRevival = release.promotion?.lastRevivalWeek;
       if (lastRevival !== undefined && state.week - lastRevival < 8) return "Wait eight weeks before reviving this release again.";
@@ -137,7 +138,7 @@ export function queuePromotionAction(state: GameState, action: PromotionAction, 
   }
   const release = activeRelease(state);
   if (action === "follow_up_single") {
-    if (!release || trackIndex === undefined || trackIndex === release.leadTrackIndex || !release.tracks[trackIndex]) {
+    if (!release || trackIndex === undefined || usedSingle(release,trackIndex) || !release.tracks[trackIndex]) {
       state.pendingEvent = { msg: "Choose a non-lead album track as the follow-up single.", type: "bad" };
       return "rejected";
     }
@@ -173,11 +174,13 @@ export function resolvePromotionWeek(state: GameState, random: () => number, awa
 
   const followUp = promotion.followUpTrackIndex === null ? null : release.tracks[promotion.followUpTrackIndex];
   const lead = release.tracks[release.leadTrackIndex ?? 0] ?? release.tracks[0];
-  const focusTrack = release.type === "Album" ? followUp : lead;
+  const focusTrack = followUp ?? lead;
   const appealOf = (track: typeof lead | null) => track ? (getTrackDevelopment(track).appealRating ?? release.appeal ?? 5) : (release.appeal ?? 5);
   const appeal = appealOf(focusTrack);
   const boostStreams = (mult: number, flat: number) => {
-    release.weeklyStreams = Math.floor(release.weeklyStreams * mult * streamMult + flat);
+    const next = Math.floor(release.weeklyStreams * mult * streamMult + flat);
+    // A year-long album campaign must not compound a boost without limit.
+    release.weeklyStreams = Math.min(next,Math.max(release.weeklyStreams,release.peakStreams*4,5000));
   };
 
   let applied = false;
@@ -209,7 +212,7 @@ export function resolvePromotionWeek(state: GameState, random: () => number, awa
       break;
     }
     case "radio_push": {
-      if (release.type === "Album" && !followUp) { outcome = "Radio needed a follow-up single; the team held steady."; logType = "bad"; break; }
+      if (release.type === "Album" && !focusTrack) { outcome = "Radio needed a follow-up single; the team held steady."; logType = "bad"; break; }
       if (state.money < 1_000) { outcome = "Radio push could not be funded; the team held steady."; logType = "bad"; break; }
       state.money -= 1_000;
       applied = true;
@@ -232,7 +235,7 @@ export function resolvePromotionWeek(state: GameState, random: () => number, awa
     }
     case "music_video": {
       if (release.hasMusicVideo) { outcome = "This release already has a music video."; logType = "bad"; break; }
-      if (release.type === "Album" && !followUp) { outcome = "A video needed a follow-up single; the team held steady."; logType = "bad"; break; }
+      if (release.type === "Album" && !focusTrack) { outcome = "A video needed a follow-up single; the team held steady."; logType = "bad"; break; }
       if (state.money < 1_200) { outcome = "Video could not be funded; the team held steady."; logType = "bad"; break; }
       state.money -= 1_200;
       applied = true;
@@ -299,10 +302,13 @@ export function resolvePromotionWeek(state: GameState, random: () => number, awa
     case "follow_up_single": {
       if (!followUp) { outcome = "No follow-up single was chosen; the team held steady."; logType = "bad"; break; }
       applied = true;
-      const followAppeal = appealOf(followUp);
+      const timing=outlook(state,"Single",state.week,"",true);
+      if(timing.reason){outcome=timing.reason;applied=false;break}
+      (release.singleHistory??=[]).push({index:promotion.followUpTrackIndex!,week:state.week});
+      const followAppeal = appealOf(followUp)*timing.factor;
       boostStreams(1.12 + followAppeal * 0.055, followAppeal * 90);
       const favoriteBonus = getListenerFavorites(state)[0]?.index === promotion.followUpTrackIndex ? 1.15 : 1;
-      const fans = Math.floor((180 + followAppeal * 95) * favoriteBonus);
+      const fans = Math.floor((180 + followAppeal * 95) * favoriteBonus * timing.factor);
       state.fans += fans;
       outcome = `"${followUp.name}" became the follow-up single (+${fmt(fans)} fans).`;
       awardIdentity(state, "radio_favorite", followAppeal >= 7 ? 2 : 1);
@@ -316,7 +322,7 @@ export function resolvePromotionWeek(state: GameState, random: () => number, awa
       const pct = ({ Normal: 0.50, Hit: 0.65, Evergreen: 0.80 } as Record<string, number>)[release.lifecycle] ?? 0.50;
       release.weeklyStreams = Math.max(release.weeklyStreams, Math.floor(release.peakStreams * pct * streamMult));
       release.promoted = true;
-      if (release.platformMix) {
+      if (hasStreaming(state.currentYear) && release.platformMix) {
         release.platformMix.spotify = Math.min(0.65, (release.platformMix.spotify ?? 0.5) + 0.08);
         release.platformMix.youtube = Math.min(0.15, (release.platformMix.youtube ?? 0.08) + 0.04);
         const sum = Object.values(release.platformMix).reduce((a, b) => a + b, 0);

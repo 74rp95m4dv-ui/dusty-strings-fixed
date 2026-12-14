@@ -304,6 +304,7 @@ export interface RouteForecast {
  * previous stop would produce, so a long tour reads hotter at the end than the
  * start. Burnout is projected at +4 per show, matching the resolver.
  */
+import {itinerary} from "../calendar";
 export function forecastRoute(state: GameState): RouteForecast {
   const active = state.tourActive;
   const stops = active
@@ -317,9 +318,10 @@ export function forecastRoute(state: GameState): RouteForecast {
   let week = (state.week ?? 1) + 1;
   // Stops pack into weeks at the route's pace; the projected week should only
   // advance once the week's dates are used up.
-  const showsPerWeek = Math.max(1, Math.min(4, Math.round(active?.showsPerWeek ?? state.tourPace ?? 1)));
+  const dates = itinerary(state).flatMap(w=>w.dates.map(d=>({...d,week:w.week})));
 
-  for (const stop of stops) {
+  for (const [i,stop] of stops.entries()) {
+    week=dates[i]?.week??week;
     const forecast = forecastStopInternal(state, stop, { fans, rep, burnout, decayIndex, week });
     if (!forecast) continue;
     result.push(forecast);
@@ -327,7 +329,7 @@ export function forecastRoute(state: GameState): RouteForecast {
     rep = clamp(rep + (forecast.fillPct >= 70 ? 3 : forecast.fillPct >= 40 ? 1 : -2) + (forecast.venueStatus === "thriving" ? 1 : 0), 0, 100);
     burnout = clamp(burnout + 4, 0, 100);
     decayIndex += 1;
-    if (result.length % showsPerWeek === 0) week += 1;
+    if(dates[i]?.run>=3) burnout=clamp(burnout+2,0,100);
   }
 
   const seats = result.reduce((sum, stop) => sum + stop.seats, 0);

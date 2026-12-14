@@ -256,6 +256,7 @@ function Session(g: Props) {
   const track = p.tracks[idx] || p.tracks[0],
     d = track && getTrackDevelopment(track),
     k = d?.stage;
+  const prepared=!!track?.recordingId && [...s.catalog,...s.unreleased].some(r=>r.type==="Single" && r.tracks[0]?.recordingId===track.recordingId);
   const key = track?.studioIdKey!,
     row = f.rows.find((a) => a.key === key);
   const delivery =
@@ -751,6 +752,7 @@ function Session(g: Props) {
                 </span>
               ))}
             </div>
+            {p.type==="Album" && k==="complete" && <button className="choice" disabled={prepared} onClick={()=>g.prepareSingle(idx)}>{prepared?"Single ready in Studio":"Prepare advance single"}</button>}
             <Creative {...g} index={idx} track={track} />
             {assignment}
             <div className="choices">
@@ -783,7 +785,7 @@ function Session(g: Props) {
               </div>
               {SONG_STAGES.map(
                 (v) =>
-                  d[v].completed && (
+                  !prepared && d[v].completed && (
                     <button
                       key={v}
                       className="choice"
@@ -812,7 +814,7 @@ function Session(g: Props) {
                     </button>
                   ),
               )}
-              <button onClick={() => cut(idx)}>Move to vault</button>
+              <button disabled={prepared} onClick={() => cut(idx)}>Move to vault</button>
             </details>
           </section>
         </div>

@@ -1,8 +1,9 @@
+import {RouteCalendar,WeekReport} from "./CareerCalendar";
 import {venuePhoto} from "./Records";
 import { RouteBudget, ShowSlip } from "./Accounts";
 import { useMemo, useState } from "react";
 import {
-  CITIES, VENUES, fmtMoney, fmt, SHOW_ENERGY,
+  CITIES, VENUES, fmtMoney, fmt,
   calculateSetlistSatisfaction,
   getVenuePerkDisplay,
   FESTIVALS,
@@ -24,13 +25,13 @@ const bandClass = (lowPct: number, highPct: number) => {
 
 type LiveTabProps = {initialView?:"tour"|"offers"|"festivals"} & Pick<GameController,
   "state" | "doToggleTourCity" | "doSetVenueTier" | "doSetTicketMult" | "doSetTourPace" |
-  "doFinancialChoice" | "doStartTour" | "doSetSetlist" | "doAcceptOpeningAct" |
+  "doFinancialChoice" | "doEditRoute" | "doStartTour" | "doSetSetlist" | "doAcceptOpeningAct" |
   "doDismissOpeningActOffers" | "doAcceptFestival" | "doDismissFestivalOffers"
 >;
 
 export default function LiveTab(game: LiveTabProps) {
   const {
-    state, doToggleTourCity, doSetVenueTier, doSetTicketMult, doSetTourPace, doStartTour,
+    state, doToggleTourCity, doSetVenueTier, doSetTicketMult, doSetTourPace, doStartTour, doEditRoute,
     doSetSetlist, doAcceptOpeningAct, doDismissOpeningActOffers,
     doAcceptFestival, doDismissFestivalOffers,
   } = game;
@@ -78,7 +79,7 @@ export default function LiveTab(game: LiveTabProps) {
     <div className="animate-fadeIn">
       <header className="road-header" style={{backgroundImage:"url("+venuePhoto(activeStop?.venueTier??state.tourVenue)+")"}}>
         <div><small>{activeStop?"On tour":"Live · Tour planner"}</small><h1>{activeStop?.venueName??VENUES.find(v=>v.tier===state.tourVenue)?.name}</h1>
-          <p>{activeStop?activeStop.cityName:state.tourQueue.length+" stops selected"} · {fmtMoney(state.money)} available · {SHOW_ENERGY} energy per show</p></div>
+          <p>{activeStop?activeStop.cityName:state.tourQueue.length+" stops selected"} · {fmtMoney(state.money)} available · Energy {state.energy}</p></div>
       </header>
       {(state.tourActive?.shows??state.tourQueue).length>0&&<ol className="route-line">{(state.tourActive?.shows??state.tourQueue).map((stop,i)=><li key={i} aria-current={state.tourActive?.progress===i?"step":undefined}>{stop.cityName}</li>)}</ol>}
       <div className="subtabs">
@@ -92,6 +93,7 @@ export default function LiveTab(game: LiveTabProps) {
       {/* TOUR */}
       {sub === "tour" && (
         <div className="stagger-1">
+          <WeekReport s={state}/>
           {state.tourActive ? (
             <div className="card card-active">
               <div className="card-title">On the road</div>
@@ -116,6 +118,7 @@ export default function LiveTab(game: LiveTabProps) {
                   </button>
                 ))}
               </div>
+              <RouteCalendar s={state} edit={doEditRoute}/>
               {activeForecast && (
                 <div className="scene-forecast">
                   <span className={`scene-fill ${bandClass(activeForecast.lowPct, activeForecast.highPct)}`}>
@@ -213,9 +216,7 @@ export default function LiveTab(game: LiveTabProps) {
               </div>
               <div className="card-sm" style={{ marginBottom: 8 }}>
                 {state.tourQueue.length > 0 && (
-                  <ol className="route-strip" aria-label="Tour itinerary">
-                    {state.tourQueue.map((stop, i) => <li key={i}><b>{i+1}</b>{stop.cityName}</li>)}
-                  </ol>
+                  <RouteCalendar s={state} edit={doEditRoute}/>
                 )}
                 <div className="tip-text">{route.stops} stops · {fmt(route.seats)} seats · base door {fmtMoney(route.soldOutDoor)}</div>
                 <div className="tip-text">Launch {fmtMoney(route.launchCost)} · projected fatigue +{route.fatigue} · ≈{route.weeks} week{route.weeks === 1 ? "" : "s"} at this pace</div>

@@ -52,8 +52,8 @@ describe("tour pacing", () => {
     expect(next.tourHistory.every(show => show.week === 2)).toBe(true);
     expect(next.pendingTourAftercare?.cityName).toBe(shows[2].cityName);
     expect(next.pendingTourAftercare?.showsPlayed).toBe(3);
-    // Four burnout per show, and no recovery while the tour is running.
-    expect(next.burnout).toBeCloseTo(12);
+    // Three consecutive nights include the extra two-point strain cost.
+    expect(next.burnout).toBeCloseTo(14);
   });
 
   it("keeps legacy tours on the old one-show-a-week rhythm", () => {

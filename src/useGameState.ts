@@ -1,3 +1,4 @@
+import {calendar, commitments, itinerary, editRoute, outlook, performanceCost, type RouteEdit, type Launch} from "./calendar";
 import {cancelBooking,cohesion,runStudio,syncStudio,note,refundProducer} from "./production";
 import { chooseGear, micQuote, type StudioAction } from "./gameSystems/studioGear";
 import { quote, routeBookings, settle } from "./gameSystems/road";
@@ -63,7 +64,7 @@ import {
   type CareerIdentity,
   type PromotionAction,
   CAREER_IDENTITIES,
-  MARKET_ERAS, REST_ENERGY, SHOW_ENERGY, getMarketEra, hasStreaming, getReleaseFormat,
+  MARKET_ERAS, REST_ENERGY, getMarketEra, hasStreaming, getReleaseFormat,
   type ReleaseFormat,
   BUS_BREAKDOWN_EVENTS,
   VENUE_PERKS,
@@ -555,7 +556,7 @@ function tickRivals(s: GameState): void {
     // Hostile beefHeat decays slowly.
     if (r.beefHeat > 0) r.beefHeat = Math.max(0, r.beefHeat - 0.5);
     // Releases on a 9-15 week cadence depending on personality.
-    const cadence = def.personality === "competitive" ? 9
+    const cadence = def.personality === "competitive" ? (s.currentYear>=2012?8:11)
                   : def.personality === "friendly"    ? 14
                   :                                     12;
     if (r.weeksSinceRelease >= cadence + Math.floor(Math.random() * 4)) {
@@ -739,7 +740,7 @@ function resolveTourShow(
   if (!activeTour) return empty;
 
   // ── #3 Burnout: high tiers can force cancellations on the road ──
-  const cancelChance = burnoutCancelChance(s.burnout ?? 0);
+  const cancelChance = Math.min(.9,burnoutCancelChance(s.burnout ?? 0) + (s.energy < 5 ? .18 : 0) + (s.calendar?.strain ? .05 : 0));
   if (cancelChance > 0 && Math.random() < cancelChance) {
     // Lost gig: cover travel/crew, ding rep, lose a few casual fans.
     const lost=forfeit(s,1,false);
@@ -772,7 +773,7 @@ function resolveTourShow(
   const liveVenueCostMod = sceneCtx.costMod;
 
   const regionalDemand = getRegionalDemand(s, show.cityName);
-  const burnoutMult = burnoutShowMult(s.burnout ?? 0);
+  const burnoutMult = burnoutShowMult(s.burnout ?? 0) * (s.energy<10?.82:1) * (s.calendar?.strain? .9:1);
 
   // ── Venue Reputation Bonus ──
   const venueRep = getVenueReputation(show.venueName, s.venueReputations);
@@ -857,7 +858,7 @@ function resolveTourShow(
   const casualsAvail = Math.max(0, s.fans - (s.superfans ?? 0));
   const sfG = Math.min(casualsAvail, Math.floor(seats * 0.08 * Math.max(0.4, fill)));
   s.superfans = (s.superfans ?? 0) + sfG;
-  s.energy = Math.max(0, s.energy - SHOW_ENERGY);
+  s.energy = Math.max(0, s.energy - performanceCost(show.venueTier));
   s.totalShows++; s.tourFatigue=Math.min(100,s.tourFatigue+(s.currentCareerIdentity === "independent_spirit" ? 8 : 10));
   addIdentityScore(s, "road_warrior", fill >= 0.7 ? 2 : 1);
   activeTour.demandDecayIndex++;
@@ -974,7 +975,8 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     tour.results.reverse();
   }
   // Settle exactly the session reviewed before weekly invoices and promotions.
-  const studioSlots = s.project?.production ? runStudio(s, accounting) : 0;
+  const road = prev.tourActive ? itinerary(prev)[0] : undefined;
+  const studioSlots = s.project?.production ? runStudio(s, accounting,prev) : 0;
   payInvoices(s);
   // Street Circuit shows are chosen during the week and settle alongside the
   // rest of the week's income, so the ledger stays fully reconciled.
@@ -1022,7 +1024,10 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   }
   const promotionCashBefore = s.money;
   const fameBeforePromotion = s.fame;
+  const push=s.activePromotion?.pendingAction;
   resolvePromotionWeekSystem(s, Math.random, addIdentityScore);
+  if((push&&push!=="hold_steady")||s.chartPosition && s.chartPosition<=20)calendar(s).visibleWeek=s.week;
+  const quietWeeks=Math.min(s.weeksSinceRelease,s.week-(s.calendar?.visibleWeek??-1000));
   addFame("Promotion", s.fame - fameBeforePromotion);
   const promotionSpend = promotionCashBefore - s.money;
   if (promotionSpend > 0) accounting.promotionCost = (accounting.promotionCost ?? 0) + promotionSpend;
@@ -1033,7 +1038,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   if ((s.vacationCooldown ?? 0) > 0) s.vacationCooldown--;
   s.marketSaturation = Math.max(0, (s.marketSaturation??0) - 5);
   s.hype   = Math.max(0,   s.hype-5);
-  if (s.weeksSinceRelease > (s.balanceProfile === "progression_v2" ? 8 : 6)) {
+  if (quietWeeks > 16 && !s.tourActive) {
     const fameBeforeDecay = s.fame;
     const decayed = computeFameDecay(s.fame, s.rep, s.balanceProfile);
     s.fame = decayed.fame;
@@ -1097,7 +1102,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   }
   // Immediate actions debit energy before the tick. Studio and promotion settle above.
   // Rest still offsets lodging costs, so a broke artist can recover on the couch.
-  if (!studioSlots && !prev.spentEnergyThisWeek && s.energy >= prev.energy && !s.tourActive && !s.finance?.dayJob) {
+  if (!studioSlots && !commitments(prev,s.week) && !prev.spentEnergyThisWeek && s.energy >= prev.energy && !s.tourActive && !s.finance?.dayJob) {
     s.energy = Math.min(100, s.energy + REST_ENERGY);
     if (s.project?.production) syncStudio(s);
   }
@@ -1109,6 +1114,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   const CRESTORE = {Normal:[0.25,0.45],Hit:[0.40,0.70],Evergreen:[0.60,0.90]};
   const signatureReleaseId = s.signatureSong?.releaseId;
   for (const t of s.catalog) {
+    if(t.foldedInto){t.weeklyStreams=0;continue}
     t.weeksActive=(t.weeksActive||0)+1;
     if (t.comebackCooldown>0) t.comebackCooldown--;
     if (t.weeksActive>=8 && t.comebackCooldown===0) {
@@ -1335,7 +1341,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   let notifMsg:string|null=null, notifType="norm";
 
   // ── Bus Breakdown Check ──
-  if (s.tourActive && s.tourActive.progress < s.tourActive.shows.length && s.week > s.lastBusBreakdownWeek + 2) {
+  if (road?.dates.length && s.tourActive && s.tourActive.progress < s.tourActive.shows.length && s.week > s.lastBusBreakdownWeek + 2) {
     const breakdown = rollBusBreakdown(s.tourActive.progress, s.tourActive.shows.length);
     if (breakdown) {
       s.lastBusBreakdownWeek = s.week;
@@ -1343,7 +1349,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
 
       // Apply breakdown effects
       if (eff.showsCancelled && eff.showsCancelled > 0) {
-        forfeit(s,eff.showsCancelled,false);
+        forfeit(s,Math.min(road.dates.length,eff.showsCancelled),false);
         s.log.unshift({ week: s.week, msg: `${breakdown.emoji} ${breakdown.title}: ${eff.showsCancelled} show(s) cancelled.`, type: "bad" });
       }
       if (eff.moneyCost) {
@@ -1378,10 +1384,10 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     setlistSatisfaction = calculateSetlistSatisfaction(getSavedSetlist(s), s.catalog, getSetlistSlots(s));
   }
 
-  if (s.tourActive && s.tourActive.progress<s.tourActive.shows.length) {
+  if (road && !road.rest && s.tourActive && s.tourActive.progress<s.tourActive.shows.length) {
     // The route pace decides how many dates this week can hold. A long week
     // still settles each show with the same resolver as a single-show week.
-    const pace = Math.max(1, Math.min(4, Math.round(s.tourActive.showsPerWeek ?? 1)));
+    const pace = road.dates.length-(s.tourActive.progress-road.index);
     const weekTotals = { net: 0, seats: 0, fans: 0 };
     let playedThisWeek = 0;
     let cancelledThisWeek = 0;
@@ -1391,6 +1397,8 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     for (let date = 0; date < pace; date++) {
       if (!s.tourActive || s.tourActive.progress >= s.tourActive.shows.length) break;
       const show = s.tourActive.shows[s.tourActive.progress];
+      const night=road.dates[s.tourActive.progress-road.index];
+      s.energy=Math.max(0,s.energy-(night.energy-performanceCost(show.venueTier)));
       const result = resolveTourShow(s, show, setlistSatisfaction, accounting);
       if (result.cancelled) {
         cancelledThisWeek++;
@@ -1400,6 +1408,11 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
         break;
       }
       if (!result.played) break;
+      if(night.run>=3) s.burnout=clamp(s.burnout+2,0,100);
+      if(night.run>=4) {
+        calendar(s).strain=2;
+        s.log.unshift({week:s.week,msg:"Vocal strain after "+night.run+" nights. Rest to protect your voice.",type:"bad"});
+      }
       playedThisWeek++;
       weekTotals.net += result.net;
       weekTotals.seats += result.seats;
@@ -1409,6 +1422,14 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     }
 
     if (s.tourActive) finalizeTourIfComplete(s);
+    const played=s.tourHistory.filter(h=>h.week===s.week).reverse();
+    const attempted=(s.tourActive?.progress??prev.tourActive!.shows.length)-road.index;
+    const recovery=Math.min(100-s.energy,4*Math.max(0,road.free-studioSlots-(prev.spentEnergyThisWeek?1:0)));
+    s.energy+=recovery;
+    const missed=road.dates.slice(0,attempted).map(n=>n.city);
+    for(const h of played) missed.splice(missed.indexOf(h.cityName),1);
+    calendar(s).report={week:s.week,cities:played.map(h=>h.cityName),missed,net:roundCash(weekTotals.net),fans:weekTotals.fans,energy:s.energy,recovery};
+    if(playedThisWeek) calendar(s).visibleWeek=s.week;
 
     // One night-in-the-city choice per week, after the last show of the run.
     if (playedThisWeek > 0 && s.tourActive && lastShow) {
@@ -1436,6 +1457,17 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     }
   }
 
+  if(road?.rest && s.tourActive){
+    delete s.tourActive.shows[road.index].restBefore;
+    const recovery=road.commitments||prev.spentEnergyThisWeek||s.energy<prev.energy||s.finance?.dayJob?0:Math.min(30,100-s.energy);
+    s.energy+=recovery;
+    s.burnout=Math.max(0,s.burnout-12);
+    s.tourFatigue=Math.max(0,s.tourFatigue-20);
+    calendar(s).report={week:s.week,cities:[],missed:[],fans:0,net:0,energy:s.energy,recovery};
+    s.log.unshift({week:s.week,msg:"Tour break · +"+recovery+" energy",type:"good"});
+  }
+  if(!road || road.rest || road.dates.length<4) calendar(s).strain=Math.max(0,(s.calendar?.strain??0)-1);
+
   // ── Opening Act Progress ──
   if (s.activeOpeningAct) {
     // expiresWeek is the deadline to accept, not the final performance date.
@@ -1446,6 +1478,8 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
       s.money += net;
       s.totalEarned += net;
       s.openingActProgress++;
+      s.energy=Math.max(0,s.energy-8);
+      calendar(s).visibleWeek=s.week;
       s.log.unshift({week:s.week, msg:"Opened for "+slot.headlinerName+" ("+s.openingActProgress+"/"+slot.showsCount+") · "+fmtMoney(net), type:"good"});
     }
     if (s.openingActProgress >= slot.showsCount) {
@@ -1463,6 +1497,8 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
         if (fest) {
           const festivalNet=commission(s,booking.pay,true);
           booking.artistPay=festivalNet;
+          s.energy=Math.max(0,s.energy-12);
+          calendar(s).visibleWeek=s.week;
           s.money += festivalNet;
           s.totalEarned += festivalNet;
           const fanGain = Math.floor(booking.fanExposure * (1 + s.fame / 100));
@@ -1630,7 +1666,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
 
   // Casual fans drift away when there's nothing new to keep them engaged.
   // Superfans don't churn from inactivity — that's what makes them super.
-  if (s.weeksSinceRelease > 8 && !s.tourActive) {
+  if (quietWeeks > 16 && !s.tourActive) {
     const sf = s.superfans ?? 0;
     const casuals = Math.max(0, s.fans - sf);
     const churn = Math.floor(casuals * 0.005);
@@ -1782,6 +1818,16 @@ export function advanceWithSimulation(prev: GameState): GameState {
   });
   bookWeek(s,entry,before.activeLoan);
   s.weeklyLedger = [entry, ...(s.weeklyLedger ?? [])].slice(0, 52);
+  const c=calendar(s);
+  const due=c.launches.find(l=>l.week===s.week);
+  if(due){
+    c.launches=c.launches.filter(l=>l!==due);
+    const snapshot=structuredClone(s);
+    withSimulationRandom(s,()=>requestLaunch(s,due));
+    if(s.catalog.length===snapshot.catalog.length){
+      s.log.unshift({week:s.week,msg:"Release postponed. "+(s.pendingEvent?.msg??"Review the campaign."),type:"bad"});
+    }else actionEntry(snapshot,s);
+  }
   return s;
 }
 
@@ -2520,304 +2566,35 @@ export function useGameState() {
     return s;
   }),[upd]);
 
-  const doReleaseProject = useCallback((id:string, leadTrackIndex?:number, campaign?:CampaignAllocation, approvalOverride=false, releaseFormat?:ReleaseFormat)=>upd(s=>{
-    const idx=s.unreleased.findIndex(p=>p.id===id); if(idx<0) return s;
-    const p=s.unreleased[idx];
-    if (s.activePromotion?.pendingAction) {
-      s.pendingEvent = { msg:`Resolve this week's push for "${s.activePromotion.releaseTitle}" before launching a new release.`, type:"bad" };
-      return s;
-    }
-    if (leadTrackIndex === undefined || !p.tracks[leadTrackIndex]) {
-      s.pendingEvent = { msg: "Choose a lead single before releasing.", type: "bad" };
-      return s;
-    }
-    const label = s.currentLabel;
-    const submission = s.pendingLabelSubmission;
-    const era = getMarketEra(s.currentYear);
-    const format = releaseFormat ?? submission?.releaseFormat ?? (era.formats.includes("streaming") ? "streaming" : era.formats.includes("cd") ? "cd" : era.formats[0]);
-    if (!era.formats.includes(format)) {
-      s.pendingEvent = { msg:`${getReleaseFormat(format).label} is not available in the ${era.name} market.`, type:"bad" };
-      return s;
-    }
-    const allocation = campaign ?? EMPTY_CAMPAIGN;
-    if (label && !isValidCampaign(allocation)) {
-      s.pendingEvent = { msg:"Campaign allocation must total 100%.", type:"bad" };
-      return s;
-    }
-    const isThisSubmission = submission?.projectId === id;
-    if (label && labelRequiresReleaseApproval(label)) {
-      const approved = isThisSubmission && submission?.status === "approved";
-      const canOverride = isThisSubmission && (submission?.status === "revision_requested" || submission?.status === "held");
-      if (!approved && !(approvalOverride && canOverride)) {
-        s.pendingEvent = { msg:"Submit this release to A&R before launching.", type:"bad" };
-        return s;
-      }
-      const campaignChanged = !!campaign && Object.keys(campaign).some(key => campaign[key as keyof CampaignAllocation] !== submission!.allocation[key as keyof CampaignAllocation]);
-      if (approved && (submission!.leadTrackIndex !== leadTrackIndex || campaignChanged)) {
-        s.pendingEvent = { msg:"Approved campaigns cannot be changed. Submit a new campaign for review.", type:"bad" };
-        return s;
-      }
-    }
-    p.leadTrackIndex = leadTrackIndex;
+  const doReleaseProject = useCallback((id:string,lead=0,allocation?:CampaignAllocation,override=false,format?:ReleaseFormat,week?:number)=>upd(s=>{
+    const plan={id,lead,allocation,override,format,week:week??s.week};
+    return requestLaunch(s,plan);
+  }),[upd]);
 
-    const campaignAllocation = label && isThisSubmission ? submission!.allocation : allocation;
-    const campaignBase = label ? Math.floor(label.marketingCommitment / Math.max(1, label.albumsCommitted)) : 0;
-    const plannedDeploymentPct = label && !label.campaignFrozen ? (approvalOverride ? 0.55 : 1) : 0;
-    const campaignAvailable = label ? Math.max(0, label.marketingCommitment - label.marketingSpendYTD) : 0;
-    const deployedCampaign = Math.min(Math.floor(campaignBase * plannedDeploymentPct), campaignAvailable);
-    const deploymentPct = campaignBase > 0 ? deployedCampaign / campaignBase : 0;
-    const readiness = getCareerReadiness(s);
-    const relationshipSupport = label
-      ? ((label.aRTrust ?? 55) >= 70 ? 0.10 : (label.aRTrust ?? 55) < 40 ? -0.08 : 0) + (label.releaseSupportBoost ?? 0)
-      : 0;
-    const labelMktBoost = label
-      ? 1 + (label.marketingBoost - 1 + relationshipSupport) * deploymentPct
-      : (s.labelSigned ? 1.3 : 1);
-    const launchPush = 1 + (campaignAllocation.streaming / 100) * 0.30 * deploymentPct;
-    const pressBonus = (campaignAllocation.press / 100) * 8 * deploymentPct;
-    const radioFameBonus = Math.floor((campaignAllocation.radio / 25) * deploymentPct);
-    const liveConversionBonus = (campaignAllocation.live / 100) * 0.012 * deploymentPct;
-    if (label) label.releaseSupportBoost = 0;
-
-    // ── Market Saturation gate ──
-    const sat = s.marketSaturation ?? 0;
-    if (sat >= 90) {
-      s.pendingEvent = { msg: "The market is burned out on you. Lay low for a few weeks before releasing.", type:"bad" };
-      return s;
-    }
-
-    if (p.marketingBudget>0){if(s.money<p.marketingBudget){s.pendingEvent={msg:"Not enough for marketing.",type:"bad"};return s;}s.money-=p.marketingBudget;}
-    const trend=s.trends[p.genre]??1; const q=p.avgQuality; const hype=p.hypeSnapshot;
-    const lead = p.tracks[leadTrackIndex];
-    const leadAppeal = getTrackDevelopment(lead).appealRating ?? (p.avgAppeal ?? 5);
-    const avgAppeal = p.avgAppeal ?? 5;
-    const leadWeight = p.type === "Single" ? 0.80 : p.type === "EP" ? 0.60 : p.type === "Live Album" ? 0.50 : 0.45;
-    const launchAppeal = leadAppeal * leadWeight + avgAppeal * (1 - leadWeight);
-    let score=p.type==="Single"?(q*0.32)+(launchAppeal*4.5)+(hype*0.4)+(trend*25):p.type==="EP"?(q*0.46)+(launchAppeal*3.8)+(hype*0.3)+(trend*20):p.type==="Live Album"?(q*0.42)+(launchAppeal*3.5)+(hype*0.2)+(s.rep*0.6)+(trend*15):(q*0.58)+(launchAppeal*3.2)+(hype*0.22)+(trend*16);
-    score *= (era.genreDemand[p.genre] ?? 1) * getReleaseFormat(format).launchMult;
-    // Market noise is intentionally small and separate from the stored song ratings.
-    score*=roll(0.94,1.06);
-
-    // ── ALBUM-THEME BONUSES ──
-    // (a) Signature theme: if the player has built up an identity in this theme,
-    //     fans and the press lean in. Bonus tier scales with how many releases.
-    // (b) Trend theme: Nashville's hot theme right now gives a small lift.
-    let themeFanMult = 1;
-    let themeNote = "";
-    const sig = getSignatureTheme(s.themeCounts);
-    if (p.themeId && sig && p.themeId === sig.themeId) {
-      score *= sig.scoreMult;
-      themeFanMult *= sig.fanMult;
-      themeNote = ` · ${sig.theme.icon} signature ${sig.theme.name.toLowerCase()}`;
-    }
-    if (p.themeId && s.currentTrendTheme && p.themeId === s.currentTrendTheme) {
-      score *= TREND_THEME_SCORE_MULT;
-      themeFanMult *= TREND_THEME_FAN_MULT;
-      themeNote += ` · 🔥 on-trend`;
-    }
-
-    // ── Saturation penalties ──
-    const satAdd = ({Single:20,EP:35,Album:55,"Live Album":28} as Record<string,number>)[p.type] ?? 25;
-    let scoreMult = 1, fanMult = 1, revMult2 = 1;
-    let satNote = "";
-    if (sat >= 75) {
-      scoreMult = 0.75; fanMult = 0.70; revMult2 = 0.70;
-      satNote = " (market overexposed — heavy penalty)";
-      s.qualityBase = Math.max(20, s.qualityBase - 2);
-    } else if (sat >= 60) {
-      scoreMult = 0.90; fanMult = 0.85; revMult2 = 0.85;
-      satNote = " (market saturated — reduced returns)";
-      s.qualityBase = Math.max(20, s.qualityBase - 1);
-    }
-    score *= scoreMult;
-    // cap Viral at overexposed tier
-    if (sat >= 75) score = Math.min(score, 73);
-
-    type O="Flop"|"Moderate"|"Hit"|"Viral";
-    let outcome:O=score<30?"Flop":score<52?"Moderate":score<74?"Hit":"Viral";
-    const outcomeRank: Record<O, number> = { Flop:0, Moderate:1, Hit:2, Viral:3 };
-    if (outcomeRank[outcome] > outcomeRank[readiness.outcomeCap]) outcome = readiness.outcomeCap;
-    const rm={Flop:0.1,Moderate:0.4,Hit:1,Viral:4};
-    const fm={Flop:0.2,Moderate:0.6,Hit:1,Viral:3.5};
-    const repD=(s.balanceProfile === "progression_v2"
-      ? {Flop:-2,Moderate:0,Hit:2,Viral:3}
-      : {Flop:-4,Moderate:1,Hit:4,Viral:3})[outcome];
-    const bRev={Single:450,EP:1200,Album:3500,"Live Album":800}[p.type]??450;
-    const bFan={Single:350,EP:1000,Album:4200,"Live Album":650}[p.type]??350;
-    // ── ALBUM WRITING MIX ──
-    // Aggregate the hook/lyric palette across tracks to flavor the release:
-    // party-heavy = more streams + fans, literary-heavy = critic rep but slower
-    // commercial pickup. Co-writers add a smaller-than-feature fan bump.
-    const writingMix = computeAlbumWritingMix(p.tracks);
-    let revenue=Math.floor(bRev*rm[outcome]*roll(0.7,1.4)*revMult2*readiness.releaseMultiplier);
-    let fansG=Math.floor(bFan*fm[outcome]*roll(0.7,1.4)*fanMult*themeFanMult*writingMix.fanMult*readiness.releaseMultiplier);
-    for(const t of p.tracks){
-      if(t.featId){
-        const f=FEATURES.find(x=>x.id===t.featId);
-        if(f)fansG+=Math.floor(f.fB*(outcome==="Viral"?1.8:outcome==="Hit"?1.2:0.6)*fanMult);
-      } else if(t.cowriterId){
-        // Co-writers get ~15% of a feature's fan boost. Free creative help —
-        // they bring a slice of their audience but they aren't ON the song.
-        // Tuned conservatively so co-writes don't dwarf paid features.
-        const f=FEATURES.find(x=>x.id===t.cowriterId);
-        if(f)fansG+=Math.floor(f.fB*0.15*(outcome==="Viral"?1.8:outcome==="Hit"?1.2:0.6)*fanMult);
-      }
-    }
-    if (s.currentCareerIdentity === "crossover_act" && (writingMix.streamMult > 1 || p.tracks.some(track => track.featId))) fansG = Math.floor(fansG * 1.10);
-    const radioMult=archHas(s.archetype,"radioBonus")?archVal(s.archetype):1;
-    const bStr={Single:500,EP:1500,Album:5000,"Live Album":1200}[p.type]??500;
-    const peakStr=Math.floor(
-      bStr*(score/50)*roll(0.8,1.3)*labelMktBoost*launchPush*radioMult*fanMult*writingMix.streamMult *
-      (s.balanceProfile === "progression_v2" ? computeReachMultiplier(s.fans, s.superfans ?? 0) : 1)
-    );
-    const famD=Number(computeReleaseFameGain(s, outcome, peakStr, fansG).toFixed(1));
-    const lifecycle=classifyLifecycle(q,outcome,p.marketingBudget,score,s.archetype);
-
-    // Increase saturation after release
-    s.marketSaturation = Math.min(100, sat + satAdd);
-    const LC={Normal:{decayRate:0.92,floorPct:0.00},Hit:{decayRate:0.96,floorPct:0.03},Evergreen:{decayRate:0.985,floorPct:0.12}};
-    const lcP=LC[lifecycle];
-    const criticBand=CRITIC_REVIEWS.find(b=>q>=b.min&&q<b.max)??CRITIC_REVIEWS[0];
-    // Literary lyrics earn extra critic respect; party-heavy albums lose a bit
-    // of it. The mix is averaged per-track so one cut won't tank the verdict.
-    // We do NOT floor at 0 — bad albums' negative crit rep punishment must
-    // still bite (final s.rep is clamped 0..100 downstream anyway).
-    const criticReadinessMult = readiness.phase === "foundation" ? 0.25 : readiness.phase === "building" ? 0.6 : 1;
-    const repFromCritic=(criticBand.rep + writingMix.critRepBonus + pressBonus) * (s.currentCareerIdentity === "critic_darling" ? 1.20 : 1) * criticReadinessMult;
-    const headline=rnd(criticBand.headlines);
-    const cid=createGameEntityId(s, "release");
-    s.catalog.push({
-    master:s.finance?masterTerms(s,p.tracks,!["self","none","home"].includes(p.producerId)):undefined,
-    id:cid,title:p.title,type:p.type,genre:p.genre,quality:q,appeal:avgAppeal,leadTrackIndex,outcome,lifecycle,
-    decayRate:lcP.decayRate,streamFloor:Math.floor(peakStr*lcP.floorPct),
-    weeklyStreams:peakStr,peakStreams:peakStr,totalStreams:0,
-    releasedWeek:s.week,weeksActive:0,comebackCooldown:0,
-    promotion:{startedWeek:s.week,lastPushWeek:0,streak:0,totalPushes:0,actions:[]},
-    tracks:p.tracks,hasMusicVideo:false,format,releasedEraId:era.id,reissuedEraIds:[],
-    weeklyRevenueBreakdown:{physical:0,download:0,streaming:0}, lifetimeRevenueBreakdown:{physical:0,download:0,streaming:0},
-    campaign: label ? {
-      allocation: {...campaignAllocation}, deploymentPct, deployedBudget:deployedCampaign, approvalOverride,
-    } : undefined,
-    // Realistic streaming tracking (v2.0)
-    streamStats: !hasStreaming(s.currentYear) ? undefined : {
-      totalStreams: 0,
-      weeklyStreams: peakStr,
-      peakStreams: peakStr,
-      totalRevenue: 0,
-      weeklyRevenue: 0,
-      platformBreakdown: {},
-      geoBreakdown: {},
-      effectiveRate: BASE_STREAMING_RATE,
-      premiumRatio: 0.45,
-      usShare: 0.62,
-      hitThreshold: false,
-      revenueHistory: [],
-    },
-    platformMix: {...s.platformMix},
-    geoDist: {...s.geoDist},
-    premiumRatio: 0.45,
-    effectiveRate: BASE_STREAMING_RATE,
-    lifetimeRevenue: 0,
-    weeklyRevenue: 0,
-    revenueHistory: [],
-  });
-    if(s.finance){
-      const release=s.catalog[s.catalog.length-1];
-      const launch={physical:0,download:0,streaming:0};
-      launch[format==="streaming"?"streaming":format==="download"?"download":"physical"]=revenue;
-      // First-week orders follow the same terms and payment calendar as catalog sales.
-      const statement=billMaster(s,release,launch);
-      release.lifetimeRevenueBreakdown={...launch};
-      release.lifetimeRevenue=statement.artist;
-      revenue=statement.artist;
-      release.master!.pendingWriting=statement.writing;
-    } else {s.money+=revenue; s.totalEarned+=revenue;}
-    s.fans+=fansG;
-    // Releases convert casuals → superfans based on outcome. A masterpiece
-    // (q >= 85) converts an extra slice on top of the outcome bonus.
-    const sfRate = outcome === "Viral" ? 0.030 : outcome === "Hit" ? 0.015 : outcome === "Moderate" ? 0.004 : 0;
-    const sfBonus = q >= 85 ? 0.010 : 0;
-    if (sfRate + sfBonus + liveConversionBonus > 0) {
-      const sfPrior = s.superfans ?? 0;
-      const casualsAvail = Math.max(0, s.fans - sfPrior);
-      const sfConv = Math.floor(casualsAvail * (sfRate + sfBonus + liveConversionBonus));
-      if (sfConv > 0) s.superfans = sfPrior + sfConv;
-    }
-    s.fame=clamp(s.fame+famD+radioFameBonus,0,100); s.rep=clamp(s.rep+repD+Math.floor(repFromCritic*0.7),0,100);
-    s.hype=Math.max(0,s.hype-15); s.weeksSinceRelease=0; s.totalReleases++;
-    if (p.diyDemo && s.streetHustle) {
-      s.streetHustle.diyReleased = true;
-      if (s.streetHustle.credibility >= 4 && !s.streetHustle.microRouteUsed) s.streetHustle.microRouteReady = true;
-    }
-    if (q >= 72 || writingMix.critRepBonus > 0) addIdentityScore(s, "critic_darling", q >= 82 ? 4 : 2);
-    if (avgAppeal >= 7 || writingMix.streamMult > 1) addIdentityScore(s, "radio_favorite", avgAppeal >= 8 ? 3 : 1);
-    if (p.tracks.some(track => track.featId)) addIdentityScore(s, "crossover_act", 2);
-    if (!label || p.producerId === "self") addIdentityScore(s, "independent_spirit", 2);
-    s.discography.push({id:cid,type:p.type,title:p.title,genre:p.genre,themeId:p.themeId,tracks:p.tracks,avgQuality:q,outcome,revenue,fansGained:fansG,fameDelta:famD,repDelta:repD+repFromCritic,releasedWeek:s.week,peakStreams:peakStr,criticHeadline:headline,lifecycle,hasMusicVideo:false,format,releasedEraId:era.id});
-    s.activePromotion = { releaseId:cid, releaseTitle:p.title, focusSinceWeek:s.week,
-      followUpTrackIndex:null, actionsUsed:[], actionHistory:[], pendingAction:null, actionTakenWeek:null };
-    s.log.unshift({ week:s.week, msg:`"${p.title}" is ready for a release push. Open Promote to plan the week.`, type:"good" });
-    if (p.type === "Album") queueLabelMoment(s, "campaign", p.title);
-    if (label) {
-      label.marketingSpendYTD += deployedCampaign;
-      if (campaignAllocation.radio > 0 && deploymentPct > 0) {
-        s.campaignRadioBoostWeeks = Math.max(s.campaignRadioBoostWeeks, 4);
-        s.campaignRadioBoost = Math.max(s.campaignRadioBoost, (campaignAllocation.radio / 100) * 0.20 * deploymentPct);
-      }
-      if (campaignAllocation.live > 0 && deploymentPct > 0) {
-        s.campaignLiveBoostWeeks = Math.max(s.campaignLiveBoostWeeks, 4);
-        s.campaignLiveBoost = Math.max(s.campaignLiveBoost, (campaignAllocation.live / 100) * 0.18 * deploymentPct);
-      }
-      if (approvalOverride) {
-        label.approvalStrikes = (label.approvalStrikes ?? 0) + 1;
-        s.rep = clamp(s.rep - 2, 0, 100);
-        if (label.approvalStrikes >= 2) label.campaignFrozen = true;
-        s.log.unshift({ week:s.week, msg:`You overrode ${label.name}'s A&R notes. Campaign support is reduced and the relationship is strained.`, type:"bad" });
-      }
-    }
-    if (label && p.type === "Album") {
-      label.albumsDelivered = Math.min(label.albumsCommitted, label.albumsDelivered + 1);
-      label.deliveryStatus = "good";
-      label.fundingFrozen = false;
-      label.approvalStrikes = 0;
-      label.campaignFrozen = false;
-      const albumsRemaining = Math.max(0, label.albumsCommitted - label.albumsDelivered);
-      if (albumsRemaining > 0) {
-        label.deliveryDeadlineWeek = s.week + Math.max(12, Math.floor(label.weeksLeft / albumsRemaining));
-      }
-      s.log.unshift({
-        week:s.week,
-        msg: `${label.name} accepted "${p.title}" as album ${label.albumsDelivered}/${label.albumsCommitted}. ${albumsRemaining ? `Next delivery due week ${label.deliveryDeadlineWeek}.` : "Your delivery commitment is fulfilled."}`,
-        type:"great",
-      });
-    }
-    // Record this release toward the player's theme identity.
-    if (p.themeId) {
-      if (!s.themeCounts) s.themeCounts = {};
-      s.themeCounts[p.themeId] = (s.themeCounts[p.themeId] ?? 0) + 1;
-    }
-    s.criticReviews.push({week:s.week,headline,title:p.title,score:Math.floor(q)});
-    s.unreleased.splice(idx,1);
-    if (s.pendingLabelSubmission?.projectId === id) s.pendingLabelSubmission = null;
-    const msg={Flop:`"${p.title}" flopped. Brutal.`,Moderate:`"${p.title}" did okay.`,Hit:`"${p.title}" is a HIT!`,Viral:`"${p.title}" went VIRAL!`}[outcome];
-    s.log.unshift({week:s.week,msg:`${msg} ${fmtMoney(revenue)} · +${fmt(fansG)} fans · ${lifecycle}${satNote}${themeNote}`,type:outcome==="Flop"?"bad":outcome==="Viral"?"great":"good"});
-    s.pendingEvent = null;
-    s.releasePresentation = {
-      title: p.title, type: p.type, outcome, quality: q, appeal: avgAppeal, leadTrackIndex, leadTrackName: lead.name, revenue,
-      fansGained: fansG, fameDelta: famD, repDelta: repD+repFromCritic,
-      peakStreams: peakStr, criticHeadline: headline, lifecycle,
-      week: s.week, genre: p.genre, tracks: p.tracks,
-      fanReviews: genFanReviews(outcome),
-    };
-    s.weeklyExpenses=calculateWeeklyOverhead(s);
+  const cancelLaunch = useCallback((id:string)=>upd(s=>{
+    calendar(s).launches=calendar(s).launches.filter(l=>l.id!==id);
     return s;
   }),[upd]);
 
-  const doDeleteUnreleased = useCallback((id:string)=>upd(s=>{s.unreleased=s.unreleased.filter(p=>p.id!==id);return s;}),[upd]);
+  const prepareSingle = useCallback((index:number,id?:string)=>upd(s=>{
+    const p=id?s.unreleased.find(p=>p.id===id):s.project;
+    const track=p?.tracks[index];
+    if(!p||p.type!=="Album"||!track||track.development?.stage!=="complete")return s;
+    const recordingId=track.recordingId??=createGameEntityId(s,"master");
+    if([...s.unreleased,...s.catalog].some(r=>r.type==="Single"&&r.tracks[0]?.recordingId===recordingId))return s;
+    s.unreleased.push({id:createGameEntityId(s,"single"),type:"Single",title:track.name,
+      genre:p.genre,producerId:p.producerId,studioId:p.studioId,themeId:p.themeId,
+      tracks:[structuredClone(track)],avgQuality:(track.development.qualityRating??5)*10,
+      avgAppeal:track.development.appealRating??5,hypeSnapshot:s.hype,marketingBudget:0,leadTrackIndex:0});
+    s.pendingEvent={msg:track.name+" is ready in Studio → Unreleased. Choose a release week there.",type:"good"};
+    return s;
+  }),[upd]);
+
+  const doDeleteUnreleased = useCallback((id:string)=>upd(s=>{s.unreleased=s.unreleased.filter(p=>p.id!==id);calendar(s).launches=calendar(s).launches.filter(l=>l.id!==id);return s;}),[upd]);
   const doReissueRelease = useCallback((id:string, format:ReleaseFormat)=>upd(s=>{
     const entry = s.catalog.find(item => item.id === id);
     const era = getMarketEra(s.currentYear);
-    if (!entry || !era.formats.includes(format)) return s;
+    if (!entry || entry.foldedInto || !era.formats.includes(format)) return s;
     if (s.pendingReissue) {
       s.pendingEvent = { msg:"A reissue is already in production. It will arrive next week.", type:"bad" };
       return s;
@@ -2946,10 +2723,15 @@ export function useGameState() {
 
   const doSetTicketMult = useCallback((mult:number)=>upd(s=>{if(Number.isFinite(mult)) s.tourTicketMult=clamp(mult,0.5,2.5);return s;}),[upd]);
 
-  /** Tour pace: 1–4 dates per week. Saved as a career preference and applied to a live route. */
+  const doEditRoute = useCallback((index:number,action:RouteEdit)=>upd(s=>{
+    editRoute(s,index,action);
+    return s;
+  }),[upd]);
+
+  /** Tour pace: 1–5 dates per week. Saved as a career preference and applied to a live route. */
   const doSetTourPace = useCallback((showsPerWeek:number)=>upd(s=>{
     if (!Number.isFinite(showsPerWeek)) return s;
-    const pace = Math.max(1, Math.min(4, Math.round(showsPerWeek)));
+    const pace = Math.max(1, Math.min(5, Math.round(showsPerWeek)));
     s.tourPace = pace;
     if (s.tourActive) s.tourActive.showsPerWeek = pace;
     return s;
@@ -3591,8 +3373,8 @@ export function useGameState() {
     doFinancialChoice,
     goToMenu, goToSetup, beginNewCareer, loadGame, clearSave, startNewGame,
     doStartProject, doUpdateProject, doAddTrack, doRemoveTrack, doConfigureTrackStage, doChooseTrackOrigin,
-    changeSession,doStudioGear, doFinishProject, doReleaseProject, doSubmitLabelRelease, doReviseLabelSubmission, doDeleteUnreleased, doReissueRelease, doScrubProject,
-    doGrind, doSceneAction, doClaimScenePerk, doStreetCircuit, doSetStreetLodging, doToggleTourCity, doSetVenueTier, doSetTicketMult, doSetTourPace, doStartTour,
+    changeSession,doStudioGear, doFinishProject, doReleaseProject, prepareSingle, cancelLaunch, doSubmitLabelRelease, doReviseLabelSubmission, doDeleteUnreleased, doReissueRelease, doScrubProject,
+    doGrind, doSceneAction, doClaimScenePerk, doStreetCircuit, doSetStreetLodging, doToggleTourCity, doSetVenueTier, doSetTicketMult, doSetTourPace, doStartTour, doEditRoute,
     doPromotionAction, doFocusPromotion,
     doTakeLoan, doPayOffLoan, doSignBrandDeal, doSignLabel, doSwitchGenre,
     doAcceptLabelOffer, doCounterLabelOffer, doDismissLabelOffers, doAcceptManagerOffer, doDismissManagerOffers,
@@ -3614,3 +3396,351 @@ export function useGameState() {
 
 /** Public, type-only contract between the state hook and the primary game UI. */
 export type GameController = ReturnType<typeof useGameState>;
+
+export function requestLaunch(s:GameState,plan:Launch){
+  const {week,id}=plan;
+  const project=s.unreleased.find(p=>p.id===id);
+  if(!project||!project.tracks[plan.lead]||!Number.isInteger(week)||week<s.week)return s;
+  const forecast=outlook(s,project.type,week,id);
+  const c=calendar(s);
+  const failure= (msg:string)=>{
+    s.pendingEvent={msg,type:"bad"};
+    return s;
+  };
+  if(forecast.reason)return failure(forecast.reason);
+  if(c.launches.some(l=>l.id===id))return failure("Cancel the existing date first.");
+  if(project.type==="Single" && project.tracks[0].recordingId && s.catalog.some(r=>r.tracks.some(t=>t.recordingId===project.tracks[0].recordingId)))
+    return failure("Already released. Promote the track from its album.");
+  if(project.type==="Single" && c.launches.some(l=>l.week<=week && s.unreleased.some(p=>p.id===l.id && p.type==="Album" && p.tracks.some(t=>t.recordingId && t.recordingId===project.tracks[0].recordingId))))
+    return failure("Book this single before its album.");
+  if(week===s.week)return launchRecord(s,plan);
+  if(s.currentLabel && labelRequiresReleaseApproval(s.currentLabel)){
+    const sub=s.pendingLabelSubmission;
+    if(!sub||sub.projectId!==id||!(sub.status==="approved"||plan.override&&sub.status==="held"))return failure("Get label approval before booking a release.");
+  }
+  const year=1990+Math.floor((week-1)/52);
+  if(plan.format&&!getMarketEra(year).formats.includes(plan.format))return failure("Choose a format available in the release year.");
+  c.launches.push(plan);
+  c.launches.sort((a,b)=>a.week-b.week);
+  const msg=project.title+" announced for week "+week+".";
+  s.log.unshift({week:s.week,msg,type:"good"});
+  s.pendingEvent={msg,type:"good"};
+  return s;
+}
+
+function launchRecord(s:GameState,{id,lead:leadTrackIndex,allocation:campaign,override:approvalOverride=false,format:releaseFormat}:Launch){
+    const idx=s.unreleased.findIndex(p=>p.id===id); if(idx<0) return s;
+    const p=s.unreleased[idx];
+    if (s.activePromotion?.pendingAction) {
+      s.pendingEvent = { msg:`Resolve this week's push for "${s.activePromotion.releaseTitle}" before launching a new release.`, type:"bad" };
+      return s;
+    }
+    if (leadTrackIndex === undefined || !p.tracks[leadTrackIndex]) {
+      s.pendingEvent = { msg: "Choose a lead single before releasing.", type: "bad" };
+      return s;
+    }
+    const label = s.currentLabel;
+    const submission = s.pendingLabelSubmission;
+    const era = getMarketEra(s.currentYear);
+    const format = releaseFormat ?? submission?.releaseFormat ?? (era.formats.includes("streaming") ? "streaming" : era.formats.includes("cd") ? "cd" : era.formats[0]);
+    if (!era.formats.includes(format)) {
+      s.pendingEvent = { msg:`${getReleaseFormat(format).label} is not available in the ${era.name} market.`, type:"bad" };
+      return s;
+    }
+    const allocation = campaign ?? EMPTY_CAMPAIGN;
+    if (label && !isValidCampaign(allocation)) {
+      s.pendingEvent = { msg:"Campaign allocation must total 100%.", type:"bad" };
+      return s;
+    }
+    const isThisSubmission = submission?.projectId === id;
+    if (label && labelRequiresReleaseApproval(label)) {
+      const approved = isThisSubmission && submission?.status === "approved";
+      const canOverride = isThisSubmission && (submission?.status === "revision_requested" || submission?.status === "held");
+      if (!approved && !(approvalOverride && canOverride)) {
+        s.pendingEvent = { msg:"Submit this release to A&R before launching.", type:"bad" };
+        return s;
+      }
+      const campaignChanged = !!campaign && Object.keys(campaign).some(key => campaign[key as keyof CampaignAllocation] !== submission!.allocation[key as keyof CampaignAllocation]);
+      if (approved && (submission!.leadTrackIndex !== leadTrackIndex || campaignChanged)) {
+        s.pendingEvent = { msg:"Approved campaigns cannot be changed. Submit a new campaign for review.", type:"bad" };
+        return s;
+      }
+    }
+    p.leadTrackIndex = leadTrackIndex;
+
+    const campaignAllocation = label && isThisSubmission ? submission!.allocation : allocation;
+    const campaignBase = label ? Math.floor(label.marketingCommitment / Math.max(1, label.albumsCommitted) * (p.type==='Single' ? .1 : p.type==='EP' ? .4 : 1)) : 0;
+    const plannedDeploymentPct = label && !label.campaignFrozen ? (approvalOverride ? 0.55 : 1) : 0;
+    const campaignAvailable = label ? Math.max(0, label.marketingCommitment - label.marketingSpendYTD) : 0;
+    const deployedCampaign = Math.min(Math.floor(campaignBase * plannedDeploymentPct), campaignAvailable);
+    const deploymentPct = campaignBase > 0 ? deployedCampaign / campaignBase : 0;
+    const readiness = getCareerReadiness(s);
+    const relationshipSupport = label
+      ? ((label.aRTrust ?? 55) >= 70 ? 0.10 : (label.aRTrust ?? 55) < 40 ? -0.08 : 0) + (label.releaseSupportBoost ?? 0)
+      : 0;
+    const labelMktBoost = label
+      ? 1 + (label.marketingBoost - 1 + relationshipSupport) * deploymentPct
+      : (s.labelSigned ? 1.3 : 1);
+    const launchPush = 1 + (campaignAllocation.streaming / 100) * 0.30 * deploymentPct;
+    const pressBonus = (campaignAllocation.press / 100) * 8 * deploymentPct;
+    const radioFameBonus = Math.floor((campaignAllocation.radio / 25) * deploymentPct);
+    const liveConversionBonus = (campaignAllocation.live / 100) * 0.012 * deploymentPct;
+    if(p.marketingBudget>s.money && p.marketingBudget>0){s.pendingEvent={msg:'Not enough for marketing.',type:'bad'};return s;}
+    if (label) label.releaseSupportBoost = 0;
+
+    // ── Market Saturation gate ──
+    const sat = s.marketSaturation ?? 0;
+    const timing=outlook(s,p.type,s.week,p.id);
+
+    if (p.marketingBudget>0)s.money-=p.marketingBudget;
+    const trend=s.trends[p.genre]??1; const q=p.avgQuality; const hype=p.hypeSnapshot;
+    const lead = p.tracks[leadTrackIndex];
+    const leadAppeal = getTrackDevelopment(lead).appealRating ?? (p.avgAppeal ?? 5);
+    const avgAppeal = p.avgAppeal ?? 5;
+    const leadWeight = p.type === "Single" ? 0.80 : p.type === "EP" ? 0.60 : p.type === "Live Album" ? 0.50 : 0.45;
+    const launchAppeal = leadAppeal * leadWeight + avgAppeal * (1 - leadWeight);
+    let score=p.type==="Single"?(q*0.32)+(launchAppeal*4.5)+(hype*0.4)+(trend*25):p.type==="EP"?(q*0.46)+(launchAppeal*3.8)+(hype*0.3)+(trend*20):p.type==="Live Album"?(q*0.42)+(launchAppeal*3.5)+(hype*0.2)+(s.rep*0.6)+(trend*15):(q*0.58)+(launchAppeal*3.2)+(hype*0.22)+(trend*16);
+    score *= (era.genreDemand[p.genre] ?? 1) * getReleaseFormat(format).launchMult;
+    // Market noise is intentionally small and separate from the stored song ratings.
+    score*=roll(0.94,1.06);
+
+    // ── ALBUM-THEME BONUSES ──
+    // (a) Signature theme: if the player has built up an identity in this theme,
+    //     fans and the press lean in. Bonus tier scales with how many releases.
+    // (b) Trend theme: Nashville's hot theme right now gives a small lift.
+    let themeFanMult = 1;
+    let themeNote = "";
+    const sig = getSignatureTheme(s.themeCounts);
+    if (p.themeId && sig && p.themeId === sig.themeId) {
+      score *= sig.scoreMult;
+      themeFanMult *= sig.fanMult;
+      themeNote = ` · ${sig.theme.icon} signature ${sig.theme.name.toLowerCase()}`;
+    }
+    if (p.themeId && s.currentTrendTheme && p.themeId === s.currentTrendTheme) {
+      score *= TREND_THEME_SCORE_MULT;
+      themeFanMult *= TREND_THEME_FAN_MULT;
+      themeNote += ` · 🔥 on-trend`;
+    }
+
+    // ── Saturation penalties ──
+    const satAdd = ({Single:20,EP:35,Album:55,"Live Album":28} as Record<string,number>)[p.type] ?? 25;
+    let scoreMult = 1, fanMult = 1, revMult2 = 1;
+    let satNote = "";
+    if (sat >= 75) {
+      scoreMult = 0.75; fanMult = 0.70; revMult2 = 0.70;
+      satNote = " (market overexposed — heavy penalty)";
+      s.qualityBase = Math.max(20, s.qualityBase - 2);
+    } else if (sat >= 60) {
+      scoreMult = 0.90; fanMult = 0.85; revMult2 = 0.85;
+      satNote = " (market saturated — reduced returns)";
+      s.qualityBase = Math.max(20, s.qualityBase - 1);
+    }
+    fanMult*=timing.factor;
+    revMult2*=timing.factor;
+    score *= scoreMult;
+    // cap Viral at overexposed tier
+    if (sat >= 75) score = Math.min(score, 73);
+
+    type O="Flop"|"Moderate"|"Hit"|"Viral";
+    let outcome:O=score<30?"Flop":score<52?"Moderate":score<74?"Hit":"Viral";
+    const outcomeRank: Record<O, number> = { Flop:0, Moderate:1, Hit:2, Viral:3 };
+    if (outcomeRank[outcome] > outcomeRank[readiness.outcomeCap]) outcome = readiness.outcomeCap;
+    const rm={Flop:0.1,Moderate:0.4,Hit:1,Viral:4};
+    const fm={Flop:0.2,Moderate:0.6,Hit:1,Viral:3.5};
+    const repD=(s.balanceProfile === "progression_v2"
+      ? {Flop:-2,Moderate:0,Hit:2,Viral:3}
+      : {Flop:-4,Moderate:1,Hit:4,Viral:3})[outcome];
+    const bRev={Single:450,EP:1200,Album:3500,"Live Album":800}[p.type]??450;
+    const bFan={Single:350,EP:1000,Album:4200,"Live Album":650}[p.type]??350;
+    // ── ALBUM WRITING MIX ──
+    // Aggregate the hook/lyric palette across tracks to flavor the release:
+    // party-heavy = more streams + fans, literary-heavy = critic rep but slower
+    // commercial pickup. Co-writers add a smaller-than-feature fan bump.
+    const writingMix = computeAlbumWritingMix(p.tracks);
+    let revenue=Math.floor(bRev*rm[outcome]*roll(0.7,1.4)*revMult2*readiness.releaseMultiplier);
+    let fansG=Math.floor(bFan*fm[outcome]*roll(0.7,1.4)*fanMult*themeFanMult*writingMix.fanMult*readiness.releaseMultiplier);
+    for(const t of p.tracks){
+      if(t.recordingId && s.catalog.some(r=>r.type==='Single'&&r.tracks[0]?.recordingId===t.recordingId))continue;
+      if(t.featId){
+        const f=FEATURES.find(x=>x.id===t.featId);
+        if(f)fansG+=Math.floor(f.fB*(outcome==="Viral"?1.8:outcome==="Hit"?1.2:0.6)*fanMult);
+      } else if(t.cowriterId){
+        // Co-writers get ~15% of a feature's fan boost. Free creative help —
+        // they bring a slice of their audience but they aren't ON the song.
+        // Tuned conservatively so co-writes don't dwarf paid features.
+        const f=FEATURES.find(x=>x.id===t.cowriterId);
+        if(f)fansG+=Math.floor(f.fB*0.15*(outcome==="Viral"?1.8:outcome==="Hit"?1.2:0.6)*fanMult);
+      }
+    }
+    if (s.currentCareerIdentity === "crossover_act" && (writingMix.streamMult > 1 || p.tracks.some(track => track.featId))) fansG = Math.floor(fansG * 1.10);
+    const radioMult=archHas(s.archetype,"radioBonus")?archVal(s.archetype):1;
+    const bStr={Single:500,EP:1500,Album:5000,"Live Album":1200}[p.type]??500;
+    const peakStr=Math.floor(
+      bStr*(score/50)*roll(0.8,1.3)*labelMktBoost*launchPush*radioMult*fanMult*writingMix.streamMult *
+      (s.balanceProfile === "progression_v2" ? computeReachMultiplier(s.fans, s.superfans ?? 0) : 1)
+    );
+    const famD=Number(computeReleaseFameGain(s, outcome, peakStr, fansG).toFixed(1));
+    const lifecycle=classifyLifecycle(q,outcome,p.marketingBudget,score,s.archetype);
+
+    // Increase saturation after release
+    s.marketSaturation = Math.min(100, sat + satAdd);
+    const LC={Normal:{decayRate:0.92,floorPct:0.00},Hit:{decayRate:0.96,floorPct:0.03},Evergreen:{decayRate:0.985,floorPct:0.12}};
+    const lcP=LC[lifecycle];
+    const criticBand=CRITIC_REVIEWS.find(b=>q>=b.min&&q<b.max)??CRITIC_REVIEWS[0];
+    // Literary lyrics earn extra critic respect; party-heavy albums lose a bit
+    // of it. The mix is averaged per-track so one cut won't tank the verdict.
+    // We do NOT floor at 0 — bad albums' negative crit rep punishment must
+    // still bite (final s.rep is clamped 0..100 downstream anyway).
+    const criticReadinessMult = readiness.phase === "foundation" ? 0.25 : readiness.phase === "building" ? 0.6 : 1;
+    const repFromCritic=(criticBand.rep + writingMix.critRepBonus + pressBonus) * (s.currentCareerIdentity === "critic_darling" ? 1.20 : 1) * criticReadinessMult;
+    const headline=rnd(criticBand.headlines);
+    const cid=createGameEntityId(s, "release");
+    if(p.type==="Album"){
+      const masters=new Set(p.tracks.map(t=>t.recordingId).filter(Boolean));
+      const matched=(r:{type:ReleaseType;tracks:typeof p.tracks})=>r.type==="Single"&&masters.has(r.tracks[0]?.recordingId);
+      for(const single of s.catalog.filter(matched)){
+        const index=p.tracks.findIndex(t=>t.recordingId===single.tracks[0].recordingId);
+        const track=p.tracks[index];
+        if(track){
+          track.heat=Math.max(track.heat??0,single.tracks[0].heat??0);
+          track.plays=Math.max(track.plays??0,single.tracks[0].plays??0);
+          if(s.signatureSong?.releaseId===single.id)Object.assign(s.signatureSong,{releaseId:cid,trackIndex:index});
+        }
+        single.foldedInto=cid;
+        single.weeklyRevenueBreakdown={physical:0,download:0,streaming:0};
+        single.weeklyStreams=single.weeklyRevenue=single.streamFloor=0;
+        if(single.streamStats)single.streamStats.weeklyStreams=single.streamStats.weeklyRevenue=0;
+      }
+      const redundant=s.unreleased.filter(matched).map(r=>r.id);
+      calendar(s).launches=calendar(s).launches.filter(l=>!redundant.includes(l.id));
+      if(redundant.includes(s.pendingLabelSubmission?.projectId??""))s.pendingLabelSubmission=null;
+      s.unreleased=s.unreleased.filter(r=>!redundant.includes(r.id));
+    }
+    calendar(s).visibleWeek=s.week;
+    s.catalog.push({
+    master:s.finance?masterTerms(s,p.tracks,!["self","none","home"].includes(p.producerId)):undefined,
+    id:cid,title:p.title,type:p.type,genre:p.genre,quality:q,appeal:avgAppeal,leadTrackIndex,outcome,lifecycle,
+    singleHistory:s.catalog.filter(r=>r.foldedInto===cid).map(r=>({week:r.releasedWeek,index:p.tracks.findIndex(t=>t.recordingId===r.tracks[0]?.recordingId)})),
+    decayRate:lcP.decayRate,streamFloor:Math.floor(peakStr*lcP.floorPct),
+    weeklyStreams:peakStr,peakStreams:peakStr,totalStreams:0,
+    releasedWeek:s.week,weeksActive:0,comebackCooldown:0,
+    promotion:{startedWeek:s.week,lastPushWeek:0,streak:0,totalPushes:0,actions:[]},
+    tracks:p.tracks,hasMusicVideo:false,format,releasedEraId:era.id,reissuedEraIds:[],
+    weeklyRevenueBreakdown:{physical:0,download:0,streaming:0}, lifetimeRevenueBreakdown:{physical:0,download:0,streaming:0},
+    campaign: label ? {
+      allocation: {...campaignAllocation}, deploymentPct, deployedBudget:deployedCampaign, approvalOverride,
+    } : undefined,
+    // Realistic streaming tracking (v2.0)
+    streamStats: !hasStreaming(s.currentYear) ? undefined : {
+      totalStreams: 0,
+      weeklyStreams: peakStr,
+      peakStreams: peakStr,
+      totalRevenue: 0,
+      weeklyRevenue: 0,
+      platformBreakdown: {},
+      geoBreakdown: {},
+      effectiveRate: BASE_STREAMING_RATE,
+      premiumRatio: 0.45,
+      usShare: 0.62,
+      hitThreshold: false,
+      revenueHistory: [],
+    },
+    platformMix: {...s.platformMix},
+    geoDist: {...s.geoDist},
+    premiumRatio: 0.45,
+    effectiveRate: BASE_STREAMING_RATE,
+    lifetimeRevenue: 0,
+    weeklyRevenue: 0,
+    revenueHistory: [],
+  });
+    if(s.finance){
+      const release=s.catalog[s.catalog.length-1];
+      const launch={physical:0,download:0,streaming:0};
+      launch[format==="streaming"?"streaming":format==="download"?"download":"physical"]=revenue;
+      // First-week orders follow the same terms and payment calendar as catalog sales.
+      const statement=billMaster(s,release,launch);
+      release.lifetimeRevenueBreakdown={...launch};
+      release.lifetimeRevenue=statement.artist;
+      revenue=statement.artist;
+      release.master!.pendingWriting=statement.writing;
+    } else {s.money+=revenue; s.totalEarned+=revenue;}
+    s.fans+=fansG;
+    // Releases convert casuals → superfans based on outcome. A masterpiece
+    // (q >= 85) converts an extra slice on top of the outcome bonus.
+    const sfRate = outcome === "Viral" ? 0.030 : outcome === "Hit" ? 0.015 : outcome === "Moderate" ? 0.004 : 0;
+    const sfBonus = q >= 85 ? 0.010 : 0;
+    if (sfRate + sfBonus + liveConversionBonus > 0) {
+      const sfPrior = s.superfans ?? 0;
+      const casualsAvail = Math.max(0, s.fans - sfPrior);
+      const sfConv = Math.floor(casualsAvail * (sfRate + sfBonus + liveConversionBonus));
+      if (sfConv > 0) s.superfans = sfPrior + sfConv;
+    }
+    s.fame=clamp(s.fame+famD+radioFameBonus,0,100); s.rep=clamp(s.rep+repD+Math.floor(repFromCritic*0.7),0,100);
+    s.hype=Math.max(0,s.hype-15); s.weeksSinceRelease=0; s.totalReleases++;
+    if (p.diyDemo && s.streetHustle) {
+      s.streetHustle.diyReleased = true;
+      if (s.streetHustle.credibility >= 4 && !s.streetHustle.microRouteUsed) s.streetHustle.microRouteReady = true;
+    }
+    if (q >= 72 || writingMix.critRepBonus > 0) addIdentityScore(s, "critic_darling", q >= 82 ? 4 : 2);
+    if (avgAppeal >= 7 || writingMix.streamMult > 1) addIdentityScore(s, "radio_favorite", avgAppeal >= 8 ? 3 : 1);
+    if (p.tracks.some(track => track.featId)) addIdentityScore(s, "crossover_act", 2);
+    if (!label || p.producerId === "self") addIdentityScore(s, "independent_spirit", 2);
+    s.discography.push({id:cid,type:p.type,title:p.title,genre:p.genre,themeId:p.themeId,tracks:p.tracks,avgQuality:q,outcome,revenue,fansGained:fansG,fameDelta:famD,repDelta:repD+repFromCritic,releasedWeek:s.week,peakStreams:peakStr,criticHeadline:headline,lifecycle,hasMusicVideo:false,format,releasedEraId:era.id});
+    s.activePromotion = { releaseId:cid, releaseTitle:p.title, focusSinceWeek:s.week,
+      followUpTrackIndex:null, actionsUsed:[], actionHistory:[], pendingAction:null, actionTakenWeek:null };
+    s.log.unshift({ week:s.week, msg:`"${p.title}" is ready for a release push. Open Promote to plan the week.`, type:"good" });
+    if (p.type === "Album") queueLabelMoment(s, "campaign", p.title);
+    if (label) {
+      label.marketingSpendYTD += deployedCampaign;
+      if (campaignAllocation.radio > 0 && deploymentPct > 0) {
+        s.campaignRadioBoostWeeks = Math.max(s.campaignRadioBoostWeeks, 4);
+        s.campaignRadioBoost = Math.max(s.campaignRadioBoost, (campaignAllocation.radio / 100) * 0.20 * deploymentPct);
+      }
+      if (campaignAllocation.live > 0 && deploymentPct > 0) {
+        s.campaignLiveBoostWeeks = Math.max(s.campaignLiveBoostWeeks, 4);
+        s.campaignLiveBoost = Math.max(s.campaignLiveBoost, (campaignAllocation.live / 100) * 0.18 * deploymentPct);
+      }
+      if (approvalOverride) {
+        label.approvalStrikes = (label.approvalStrikes ?? 0) + 1;
+        s.rep = clamp(s.rep - 2, 0, 100);
+        if (label.approvalStrikes >= 2) label.campaignFrozen = true;
+        s.log.unshift({ week:s.week, msg:`You overrode ${label.name}'s A&R notes. Campaign support is reduced and the relationship is strained.`, type:"bad" });
+      }
+    }
+    if (label && p.type === "Album") {
+      label.albumsDelivered = Math.min(label.albumsCommitted, label.albumsDelivered + 1);
+      label.deliveryStatus = "good";
+      label.fundingFrozen = false;
+      label.approvalStrikes = 0;
+      label.campaignFrozen = false;
+      const albumsRemaining = Math.max(0, label.albumsCommitted - label.albumsDelivered);
+      if (albumsRemaining > 0) {
+        label.deliveryDeadlineWeek = s.week + Math.max(12, Math.floor(label.weeksLeft / albumsRemaining));
+      }
+      s.log.unshift({
+        week:s.week,
+        msg: `${label.name} accepted "${p.title}" as album ${label.albumsDelivered}/${label.albumsCommitted}. ${albumsRemaining ? `Next delivery due week ${label.deliveryDeadlineWeek}.` : "Your delivery commitment is fulfilled."}`,
+        type:"great",
+      });
+    }
+    // Record this release toward the player's theme identity.
+    if (p.themeId) {
+      if (!s.themeCounts) s.themeCounts = {};
+      s.themeCounts[p.themeId] = (s.themeCounts[p.themeId] ?? 0) + 1;
+    }
+    s.criticReviews.push({week:s.week,headline,title:p.title,score:Math.floor(q)});
+    s.unreleased=s.unreleased.filter(item=>item.id!==id);
+    if (s.pendingLabelSubmission?.projectId === id) s.pendingLabelSubmission = null;
+    const msg={Flop:`"${p.title}" flopped. Brutal.`,Moderate:`"${p.title}" did okay.`,Hit:`"${p.title}" is a HIT!`,Viral:`"${p.title}" went VIRAL!`}[outcome];
+    s.log.unshift({week:s.week,msg:`${msg} ${fmtMoney(revenue)} · +${fmt(fansG)} fans · ${lifecycle}${satNote}${themeNote}`,type:outcome==="Flop"?"bad":outcome==="Viral"?"great":"good"});
+    s.pendingEvent = null;
+    s.releasePresentation = {
+      title: p.title, type: p.type, outcome, quality: q, appeal: avgAppeal, leadTrackIndex, leadTrackName: lead.name, revenue,
+      fansGained: fansG, fameDelta: famD, repDelta: repD+repFromCritic,
+      peakStreams: peakStr, criticHeadline: headline, lifecycle,
+      week: s.week, genre: p.genre, tracks: p.tracks,
+      fanReviews: genFanReviews(outcome),
+    };
+    s.weeklyExpenses=calculateWeeklyOverhead(s);
+    return s;
+}

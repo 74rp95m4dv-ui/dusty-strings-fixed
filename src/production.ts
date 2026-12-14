@@ -18,6 +18,7 @@ import {
   type TrackEntry,
   type StageDevelopment,
 } from "./gameLogic";
+import {itinerary,studioLimit,commitments} from "./calendar";
 import { studioRate } from "./gameSystems/prices";
 import { micQuote } from "./gameSystems/studioGear";
 import { getTrackRatingBounds } from "./recordingForecast";
@@ -256,17 +257,18 @@ export function syncStudio(s: GameState) {
   p.weeksLeft = e.weeks;
   p.totalWeeks = Math.max(1, s.week - r.started + e.weeks);
 }
-export function schedule(s: GameState) {
+export function schedule(s: GameState, calendarState=s) {
   const p = s.project!,
     r = p.production!,
-    cap = capacity(p),
+    road = calendarState.tourActive ? itinerary(calendarState)[0] : undefined,
+    cap = studioLimit(capacity(p),road,commitments(calendarState,calendarState.week+1)),
     mic = micQuote(s, p),
     available = fund(s, p);
   const fee = getFocusedSessionCost(getStudio(p.studioId)?.tier || 0);
   const done = p.pipelineStage === "complete";
   const rental = r.reserved
     ? r.rate
-    : done || p.studioBreakThisWeek
+    : done || p.studioBreakThisWeek || !cap
       ? 0
       : rent(s, p);
   const missing = Math.max(0, p.minTracks - p.tracks.length);
@@ -372,6 +374,8 @@ export function schedule(s: GameState) {
         (r.disruption.track ? "Guest unavailable." : "Reduced capacity.") +
         " Review options in Schedule.",
     );
+  if(!road && cap<capacity(p) && !done)warnings.push('Other bookings leave '+cap+' studio slots.');
+  if(road && !done) warnings.push(road.rest?"Recovery week. Studio on hold.":road.dates.length+" shows · "+cap+" studio slots available.");
   if (!used && !done)
     warnings.push(
       p.studioBreakThisWeek
@@ -452,10 +456,10 @@ export function reopen(t: TrackEntry, k: SongDevelopmentStage) {
   if (k !== "mixing") t.capturedGear = undefined;
   t.development = d;
 }
-export function runStudio(s: GameState, accounting: WeeklyLedgerExtras) {
+export function runStudio(s: GameState, accounting: WeeklyLedgerExtras, calendarState=s) {
   const p = s.project!,
     r = p.production!,
-    f = schedule(s),
+    f = schedule(s,calendarState),
     notes: string[] = [];
   const rentCash = Math.max(0, f.rental - f.fromFund);
   accounting.studioRent = (accounting.studioRent || 0) + rentCash;

@@ -5,6 +5,7 @@ import { formatNewspaperDate } from "../newspaperFormat";
 import SignComponent from "./SignComponent";
 import { ReleaseCinematic } from "./CinematicModals";
 
+import {WeekReport} from "./CareerCalendar";
 export function TourAftercareModal({ state, doResolveTourAftercare }: any) {
   const aftercare = state.pendingTourAftercare;
   if (!aftercare) return null;
@@ -19,6 +20,7 @@ export function TourAftercareModal({ state, doResolveTourAftercare }: any) {
   return <div className="modal-overlay"><section className="modal-box tour-aftercare-modal" role="dialog" aria-modal="true" aria-labelledby="tour-aftercare-title">
     <div className="label-moment-kicker">After the show</div>
     
+    <WeekReport s={state}/>
     <div className="modal-title" id="tour-aftercare-title">{aftercare.cityName} is still awake.</div>
     <p style={{ fontSize: 14, lineHeight: 1.6, margin: "12px 0 16px" }}>{aftercare.venueName} was {aftercare.attendancePct}% full. {showsPlayed > 1 ? `That closes a ${showsPlayed}-night run this week.` : "The next stop is waiting"}{showsPlayed > 1 ? " How do you spend the night?" : "—how do you spend the night?"}</p>
     <div className="label-moment-choices">

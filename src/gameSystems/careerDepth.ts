@@ -69,6 +69,7 @@ export interface TourRouteSnapshot {
 }
 
 /** Rough route totals before show-by-show demand and costs resolve. */
+import {itinerary} from '../calendar';
 export function getTourRouteSnapshot(state: GameState): TourRouteSnapshot {
   const stops = state.tourQueue.length;
   const seats = state.tourQueue.reduce((sum, stop) => sum + stop.venueCap, 0);
@@ -76,7 +77,7 @@ export function getTourRouteSnapshot(state: GameState): TourRouteSnapshot {
   const venue = state.tourQueue.reduce((sum, stop) => sum + stop.venueCost, 0);
   const baseTicketByTier = [8, 12, 18, 25, 35, 55, 85];
   const tierBase = baseTicketByTier[Math.min(state.tourVenue - 1, 6)] || 10;
-  const pace = Math.max(1, Math.min(4, Math.round(state.tourActive?.showsPerWeek ?? state.tourPace ?? 1)));
+
   return {
     stops,
     seats,
@@ -85,7 +86,7 @@ export function getTourRouteSnapshot(state: GameState): TourRouteSnapshot {
     launchCost: launchCost(state),
     fatigue: stops * 10,
     soldOutDoor: state.finance ? state.tourQueue.reduce((a,q)=>a+q.venueCap*ticketPrice(Math.floor(baseTicketByTier[q.venueTier-1]*Math.max(1,state.tourTicketMult)),q.venueTier,state.currentYear),0):Math.floor(seats * tierBase * state.tourTicketMult),
-    weeks: stops > 0 ? Math.ceil(stops / pace) : 0,
+    weeks: stops > 0 ? itinerary(state).length : 0,
   };
 }
 

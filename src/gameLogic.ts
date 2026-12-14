@@ -2563,21 +2563,21 @@ export const PROMOTION_MOVES: PromotionMove[] = [
   { action: "live_appearance", title: "Live appearance",  detail: "15 energy · Convert attention",          phases: ["discovery", "momentum"] },
   { action: "press_push",      title: "Press push",       detail: "10 energy · Work the press",             phases: ["discovery", "momentum"] },
   { action: "acoustic_session",title: "Acoustic session", detail: "$400 + 10 energy · Second life",         phases: ["momentum", "secondLife"] },
-  { action: "follow_up_single",title: "Follow-up single", detail: "Free · Albums only",                     phases: ["discovery", "momentum"] },
+  { action: "follow_up_single",title: "Follow-up single", detail: "Free · Albums only",                     phases: ["discovery", "momentum", "secondLife"] },
   { action: "catalog_revival", title: "Catalog revival",  detail: "$350 · Restore reach",                 phases: ["secondLife"] },
   { action: "hold_steady",     title: "Hold steady",      detail: "Free · Recover and reset",               phases: ["discovery", "momentum", "secondLife"] },
 ];
 
 /** How long a release stays in discovery, then momentum, before its second life. */
 export const PROMOTION_WINDOWS: Record<ReleaseType, { momentum: number; secondLife: number }> = {
-  Single: { momentum: 3, secondLife: 8 },
+  Single: { momentum: 3, secondLife: 10 },
   EP: { momentum: 4, secondLife: 10 },
-  Album: { momentum: 4, secondLife: 12 },
+  Album: { momentum: 6, secondLife: 52 },
   "Live Album": { momentum: 2, secondLife: 6 },
 };
 
-export function getPromotionPhaseFor(release: Pick<CatalogEntry, "type" | "releasedWeek">, week: number): PromotionPhase {
-  const age = Math.max(0, week - release.releasedWeek);
+export function getPromotionPhaseFor(release: Pick<CatalogEntry, "type" | "releasedWeek" | "singleHistory">, week: number): PromotionPhase {
+  const age = Math.max(0, week - Math.max(release.releasedWeek,...(release.singleHistory??[]).map(h=>h.week)));
   const window = PROMOTION_WINDOWS[release.type] ?? PROMOTION_WINDOWS.Single;
   return age < window.momentum ? "discovery" : age < window.secondLife ? "momentum" : "secondLife";
 }
@@ -3959,6 +3959,7 @@ export interface SongOrigin {
 }
 
 export interface TrackEntry {
+  recordingId?: string;
   studioIdKey?:string; featurePaid?:boolean; capturedGear?:number; studioPenalty?:number;
   name: string;
   featId?: string;
@@ -4349,6 +4350,8 @@ export function pickTrendTheme(current: string | null | undefined): string {
 export type PlaylistTier = "none" | "discovery" | "editorial" | "flagship";
 
 export interface CatalogEntry {
+  foldedInto?: string;
+  singleHistory?: {index:number; week:number}[];
   master?: Master;
   id: string;
   title: string;
@@ -4442,6 +4445,9 @@ export interface SignaturePresentation {
 }
 
 export interface TourStop {
+  repeatNight?: boolean;
+  restBefore?: boolean;
+  newWeek?: boolean;
   booking?: Booking;
   cityName: string;
   venueName: string;
@@ -4484,6 +4490,7 @@ export const TOUR_PACES: TourPace[] = [
   { showsPerWeek: 2, label: "Brisk",   blurb: "Two nights a week with travel days between. Sustainable." },
   { showsPerWeek: 3, label: "Working", blurb: "Three nights a week. How most club and theater runs are booked." },
   { showsPerWeek: 4, label: "Grueling", blurb: "Four nights a week. Real money, real burnout — watch the band." },
+  { showsPerWeek: 5, label: "Road warrior", blurb: "Five nights on short routes. High risk of vocal strain." },
 ];
 
 // ── #3 THE LIVING SCENE ─────────────────────────────────────
@@ -5125,6 +5132,7 @@ export interface GameState {
   tourTicketMult: number;
   /** Shows per week the player wants to book. New tours inherit this. */
   tourPace: number;
+  calendar?: import("./calendar").CareerCalendar;
   tourFatigue: number;
   totalShows: number;
   tourHistory: ShowResult[];

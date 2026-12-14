@@ -32,7 +32,7 @@ export default function MenuScreen(game: ReturnType<typeof useGameState>) {
 
   return (
     <main className="title-screen">
-      <RoomView cover rolling={false}><Transport/></RoomView>
+      <RoomView cover rolling={false} loadingFallback={null}><Transport/></RoomView>
       <div className="title-copy">
         <h1 className="wordmark">Dusty Strings</h1>
         <p>Country &amp; Blues Career Simulator</p>

@@ -1,5 +1,25 @@
 import {test,expect} from "@playwright/test";
 
+test("the menu reserves the tape close-up for a failed 3D load",async({page})=>{
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve});
+  await page.route("**/studio/mobile.bin",async route=>{
+    await pending;
+    await route.abort();
+  });
+  const loading=page.waitForRequest("**/studio/mobile.bin");
+  await page.goto("/",{waitUntil:"domcontentloaded"});
+  await loading;
+  const tape=page.locator(".title-screen .transport");
+  try {
+    await expect(page.getByRole("button",{name:"New Career"})).toBeVisible();
+    await expect(tape).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(tape).toBeVisible();
+});
+
 test("mobile studio uses a live canvas and can switch to the lightweight room",async({page})=>{
   await page.goto("/");
   const button=(name:string)=>page.getByRole("button",{name,exact:true});

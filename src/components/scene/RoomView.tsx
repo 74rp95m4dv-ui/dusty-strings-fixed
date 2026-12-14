@@ -1,10 +1,10 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import type {Station,mount} from "./liveRoom";
 
-type Props={rolling:boolean;room?:string;focus?:Station;ribbon?:boolean;cover?:boolean;inspect?:(station?:Station)=>void;children:ReactNode};
+type Props={rolling:boolean;room?:string;focus?:Station;ribbon?:boolean;cover?:boolean;inspect?:(station?:Station)=>void;children:ReactNode;loadingFallback?:ReactNode};
 type Engine=NonNullable<Awaited<ReturnType<typeof mount>>>;
 
-export default function RoomView({children,rolling,room="home",focus,ribbon=false,cover=false,inspect}:Props){
+export default function RoomView({children,loadingFallback=children,rolling,room="home",focus,ribbon=false,cover=false,inspect}:Props){
   const canvas=useRef<HTMLCanvasElement>(null);
   const engine=useRef<Engine>();
   const [ready,setReady]=useState(false);
@@ -40,7 +40,7 @@ export default function RoomView({children,rolling,room="home",focus,ribbon=fals
     try{localStorage.setItem("dusty-light-room",next?"1":"0")}catch{}
   }
   return <>
-    {(!ready||!active)&&children}
+    {!active ? children : !ready && loadingFallback}
     {active&&<canvas ref={canvas} data-playing={rolling&&ready&&!reduced} className={"room-gl"+(cover?" room-cover":"")} style={{opacity:ready?1:0}} aria-label="3D studio. Drag to look around, pinch to zoom."/>}
     {!cover&&<div className="view-tools">
       {ready&&<span>Drag · Pinch to zoom</span>}

@@ -2,7 +2,7 @@ import {venuePhoto} from "./Records";
 import { RouteBudget, ShowSlip } from "./Accounts";
 import { useMemo, useState } from "react";
 import {
-  CITIES, VENUES, fmtMoney, fmt,
+  CITIES, VENUES, fmtMoney, fmt, SHOW_ENERGY,
   calculateSetlistSatisfaction,
   getVenuePerkDisplay,
   FESTIVALS,
@@ -78,7 +78,7 @@ export default function LiveTab(game: LiveTabProps) {
     <div className="animate-fadeIn">
       <header className="road-header" style={{backgroundImage:"url("+venuePhoto(activeStop?.venueTier??state.tourVenue)+")"}}>
         <div><small>{activeStop?"On tour":"Live · Tour planner"}</small><h1>{activeStop?.venueName??VENUES.find(v=>v.tier===state.tourVenue)?.name}</h1>
-          <p>{activeStop?activeStop.cityName:state.tourQueue.length+" stops selected"} · {fmtMoney(state.money)} available</p></div>
+          <p>{activeStop?activeStop.cityName:state.tourQueue.length+" stops selected"} · {fmtMoney(state.money)} available · {SHOW_ENERGY} energy per show</p></div>
       </header>
       {(state.tourActive?.shows??state.tourQueue).length>0&&<ol className="route-line">{(state.tourActive?.shows??state.tourQueue).map((stop,i)=><li key={i} aria-current={state.tourActive?.progress===i?"step":undefined}>{stop.cityName}</li>)}</ol>}
       <div className="subtabs">
@@ -237,7 +237,7 @@ export default function LiveTab(game: LiveTabProps) {
                     {routeForecast.stops[0].warnings.map(warning => (
                       <div className="tip-text text-rust" key={warning}>{warning}</div>
                     ))}
-                    <div className="tip-text">Based on this week's draw, setlist, room health, and reputation. Streams, releases, and burnout before the show can still move it.</div>
+                    <div className="tip-text">Based on this week's draw, setlist, room health, and reputation. Audience reach, releases, and burnout before the show can still move it.</div>
                   </details>
                 )}
               </div>

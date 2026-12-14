@@ -89,8 +89,18 @@ describe("release push system", () => {
     expect(state.log[0].msg).toContain("no breakthrough");
   });
 
+  it("pitches record stores before streaming is available", () => {
+    const state = promotionState("Single", 2);
+    queuePromotionAction(state, "playlist_pitch");
+    expect(state.pendingEvent?.msg).toContain("Retail pitch");
+    resolvePromotionWeek(state, () => 0, () => undefined);
+    expect(state.catalog[0].playlistTier).toBeUndefined();
+    expect(state.log[0].msg).toContain("Record stores");
+  });
+
   it("records lasting radio adds and playlist tiers from successful pushes", () => {
     const state = promotionState("Single", 2);
+    state.currentYear = 2018;
     state.money = 5_000;
     state.energy = 100;
     queuePromotionAction(state, "radio_push");

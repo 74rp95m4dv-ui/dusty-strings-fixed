@@ -45,12 +45,33 @@ describe("phase 3 streaming economy", () => {
       .toBeGreaterThan(computeStreamingRate(DEFAULT_PLATFORM_MIX, DEFAULT_GEO_DIST, 0.35));
   });
 
+  it("pays only physical royalties in 1990 and starts streaming counts in 2012", () => {
+    const state = clone();
+    state.simulation = createSimulation(42);
+    state.catalog = [{...streamingRelease(), format:"cd"}] as GameState["catalog"];
+    const early = advanceWithSimulation(state);
+    const record = early.catalog[0];
+    expect(record.weeklyRevenueBreakdown?.physical).toBeGreaterThan(0);
+    expect(record.weeklyRevenueBreakdown?.download).toBe(0);
+    expect(record.weeklyRevenueBreakdown?.streaming).toBe(0);
+    expect(record.streamStats).toBeUndefined();
+    early.week = (2012 - 1990) * 52 - 1;
+    const last = advanceWithSimulation(early);
+    expect(last.currentYear).toBe(2011);
+    expect(last.catalog[0].streamStats).toBeUndefined();
+    const first = advanceWithSimulation(last);
+    expect(first.currentYear).toBe(2012);
+    expect(first.catalog[0].weeklyRevenueBreakdown?.streaming).toBeGreaterThan(0);
+    expect(first.catalog[0].streamStats?.totalStreams).toBe(first.catalog[0].weeklyStreams);
+  });
+
   it("uses the normalized rate in a real week and leaves legacy careers on the old rate", () => {
     const state = clone();
     state.balanceProfile = "progression_v2";
     state.simulation = createSimulation(42);
     state.money = 1000;
     state.weeklyExpenses = 0;
+    state.week = (2018 - 1990) * 52 + 1;
     state.catalog = [streamingRelease()] as any;
     const next = advanceWithSimulation(state);
     expect(next.catalog[0].streamStats?.effectiveRate).toBeCloseTo(STREAMING_REVENUE_BASE, 6);
@@ -63,6 +84,7 @@ describe("phase 3 streaming economy", () => {
     legacy.simulation = createSimulation(42);
     legacy.money = 1000;
     legacy.weeklyExpenses = 0;
+    legacy.week = (2018 - 1990) * 52 + 1;
     legacy.catalog = [streamingRelease()] as any;
     const legacyNext = advanceWithSimulation(legacy);
     expect(legacyNext.catalog[0].streamStats?.effectiveRate).toBe(0.00272);
@@ -95,6 +117,7 @@ describe("phase 3 streaming economy", () => {
     state.fans = 1000;
     state.superfans = 1000;
     state.platformMix = { spotify: 0.2, apple: 0.5, amazon: 0.12, youtube: 0.02, tidal: 0.1, deezer: 0.05, pandora: 0.01 };
+    state.week = (2018 - 1990) * 52 + 1;
     state.catalog = [streamingRelease()] as any;
     const next = advanceWithSimulation(state);
     expect(next.catalog[0].streamStats?.effectiveRate).toBeGreaterThan(STREAMING_REVENUE_BASE);

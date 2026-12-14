@@ -9,6 +9,7 @@ import {
   STUDIOS,
   THEMES,
   SONG_STAGES,
+  REST_ENERGY,
   createTrackDevelopment,
   fmtMoney as money,
   genAlbumName,
@@ -420,6 +421,7 @@ function Session(g: Props) {
         Cash {money(s.money)} · Energy {s.energy} · Burnout{" "}
         {Math.round(s.burnout || 0)} · Setback risk {f.risk}%
       </p>
+      <p>Sessions use energy when you confirm the week. Take a studio break and skip other energy costs to recover up to {REST_ENERGY}.</p>
       {f.warnings.map((t) => (
         <p className="warn" key={t}>
           {t}
@@ -1000,7 +1002,7 @@ function Session(g: Props) {
                 {r.light
                   ? "Half capacity this week."
                   : p.studioBreakThisWeek
-                    ? "Recover up to 8 burnout. Reserved rent is still due."
+                    ? `Recover up to ${REST_ENERGY} energy and reduce burnout by up to 8. Reserved rent is still due.`
                     : p.pushThroughThisWeek
                       ? "Work through exhaustion at a cost to song quality."
                       : "Pins reserve capacity first. Automatic assignments follow your strategy."}
@@ -1087,9 +1089,10 @@ function Session(g: Props) {
                   <p key={i}>{n}</p>
                 ))}
                 <p>
-                  {money(recap.cash)} cash · {money(recap.fund)} label · −
-                  {recap.energy} energy before recovery · {recap.burnout}{" "}
-                  burnout
+                  {money(recap.cash)} cash · {money(recap.fund)} label · {recap.burnout > 0 ? "+" : ""}{recap.burnout} burnout
+                </p>
+                <p>
+                  Studio energy used · {recap.energy}　Energy left · {s.energy}/100
                 </p>
               </>
             )}

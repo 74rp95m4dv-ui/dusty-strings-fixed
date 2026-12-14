@@ -86,7 +86,7 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
             <div><span>Fame</span><strong>{Math.round(state.fame)}</strong></div>
             <div><span>Reputation</span><strong>{Math.round(state.rep)}</strong></div>
             <div><span>Peak chart</span><strong>{state.peakChart ? `#${state.peakChart}` : "—"}</strong></div>
-            <div><span>Career streams</span><strong>{fmt(state.totalStreams)}</strong></div>
+            <div><span>Career reach</span><strong>{fmt(state.totalStreams)}</strong></div>
           </div>
 
           <section className="card career-phase-card" aria-label="Career phase goals">
@@ -168,7 +168,7 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
               {topRegions.map(([region, count]) => <span className="tag" key={region}>{region} · {count} shows</span>)}
             </div> : <p className="tip-text">No regional touring data yet.</p>}
             {churnRisk && <div className="tip-text text-rust" style={{ marginTop: 8 }}>Casuals are drifting. Release something or tour to keep them engaged.</div>}
-            <p className="tip-text" style={{ marginTop: 8 }}>Superfans spend more on merch and raise premium streaming. Live shows convert casuals into superfans.</p>
+            <p className="tip-text" style={{ marginTop: 8 }}>Superfans spend more on merch. Live shows convert casuals into superfans.</p>
           </section>
 
           <ScenePanel state={state} doSceneAction={doSceneAction} doClaimScenePerk={doClaimScenePerk} />
@@ -285,7 +285,7 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
             <div className="legacy-stat-grid">
               <div><span>Career tier</span><strong>{tier?.name ?? "Independent Artist"}</strong></div>
               <div><span>Total earned</span><strong>{fmtMoney(state.totalEarned)}</strong></div>
-              <div><span>Career streams</span><strong>{fmt(state.totalStreams)}</strong></div>
+              <div><span>Career reach</span><strong>{fmt(state.totalStreams)}</strong></div>
               <div><span>Peak chart</span><strong>{state.peakChart ? `#${state.peakChart}` : "—"}</strong></div>
               <div><span>Awards</span><strong>{state.awardsWon.length}</strong></div>
               <div><span>Newspaper issues</span><strong>{newspaperIssues.length}</strong></div>
@@ -299,7 +299,7 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
                 {topReleases.map(release => (
                   <div className="card-sm" key={release.id}>
                     <div className="pick-name">{release.title}</div>
-                    <div className="tip-text">{release.type} · {release.outcome} · Peak {fmt(release.peakStreams)} streams · {fmtMoney(release.revenue)}</div>
+                    <div className="tip-text">{release.type} · {release.outcome} · Peak reach {fmt(release.peakStreams)} · {fmtMoney(release.revenue)}</div>
                   </div>
                 ))}
               </div>

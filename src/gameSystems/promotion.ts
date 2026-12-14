@@ -1,5 +1,5 @@
 import {
-  PROMOTION_MOVES,
+  PROMOTION_MOVES, hasStreaming,
   clamp,
   fmt,
   getPromotionPhaseFor,
@@ -37,7 +37,8 @@ export function getListenerFavorites(state: GameState) {
   }).sort((a, b) => b.score - a.score || a.index - b.index);
 }
 
-export function promotionMoveTitle(action: PromotionAction | null) {
+export function promotionMoveTitle(action: PromotionAction | null, year: number) {
+  if (action === "playlist_pitch" && !hasStreaming(year)) return "Retail pitch";
   return PROMOTION_MOVES.find(move => move.action === action)?.title ?? "Push";
 }
 
@@ -85,8 +86,8 @@ export function promotionActionUnavailable(state: GameState, action: PromotionAc
 
   switch (action) {
     case "playlist_pitch":
-      if (state.energy < 8) return "A playlist pitch needs 8 energy.";
-      if (last && state.week - last.week < 2) return "Wait two weeks between playlist pitches.";
+      if (state.energy < 8) return "A pitch needs 8 energy.";
+      if (last && state.week - last.week < 2) return "Wait two weeks between pitches.";
       return null;
     case "radio_push":
       if (!followUpReady) return "Choose a follow-up single before promoting it.";
@@ -144,7 +145,7 @@ export function queuePromotionAction(state: GameState, action: PromotionAction, 
   }
   promotion.pendingAction = action;
   promotion.actionTakenWeek = state.week;
-  state.pendingEvent = { msg: `${promotionMoveTitle(action)} locked in. It resolves when you end the week.`, type: "good" };
+  state.pendingEvent = { msg: `${promotionMoveTitle(action, state.currentYear)} locked in. It resolves when you end the week.`, type: "good" };
   return "queued";
 }
 
@@ -185,7 +186,7 @@ export function resolvePromotionWeek(state: GameState, random: () => number, awa
 
   switch (action) {
     case "playlist_pitch": {
-      if (state.energy < 8) { outcome = "There was no energy left for a playlist pitch."; logType = "bad"; break; }
+      if (state.energy < 8) { outcome = "There was no energy left for a pitch."; logType = "bad"; break; }
       state.energy -= 8;
       applied = true;
       const chance = clamp(0.42 + appeal * 0.035 + (state.currentCareerIdentity === "radio_favorite" ? 0.08 : 0), 0.25, 0.85);
@@ -196,14 +197,14 @@ export function resolvePromotionWeek(state: GameState, random: () => number, awa
         state.fans += fans;
         const tier = appeal >= 8 ? "flagship" : appeal >= 6.5 ? "editorial" : "discovery";
         const rank = { none: 0, discovery: 1, editorial: 2, flagship: 3 } as const;
-        if (rank[tier] > rank[release.playlistTier ?? "none"]) release.playlistTier = tier;
+        if (hasStreaming(state.currentYear) && rank[tier] > rank[release.playlistTier ?? "none"]) release.playlistTier = tier;
         awardIdentity(state, "radio_favorite", 1);
-        outcome = `"${release.title}" landed on ${tier === "editorial" ? "an" : "a"} ${tier} playlist (+${fmt(fans)} fans).`;
+        outcome = !hasStreaming(state.currentYear) ? `Record stores featured "${release.title}" (+${fmt(fans)} fans).` : `"${release.title}" landed on ${tier === "editorial" ? "an" : "a"} ${tier} playlist (+${fmt(fans)} fans).`;
         logType = "great";
       } else {
         boostStreams(1.06, 0);
         state.hype = clamp(state.hype + 3, 0, 100);
-        outcome = `Playlist pitch for "${release.title}" got a few saves but no feature.`;
+        outcome = !hasStreaming(state.currentYear) ? `Stores ordered a few copies of "${release.title}" but passed on a display.` : `Playlist pitch for "${release.title}" got a few saves but no feature.`;
       }
       break;
     }
@@ -219,7 +220,7 @@ export function resolvePromotionWeek(state: GameState, random: () => number, awa
         state.fame = clamp(state.fame + 4, 0, 100);
         state.hype = clamp(state.hype + 10, 0, 100);
         release.radioAdds = Math.min(40, (release.radioAdds ?? 0) + 1 + Math.floor(appeal));
-        outcome = `Radio broke for "${name}" — ${release.radioAdds} station adds, streams and fame climbed.`;
+        outcome = `Radio broke for "${name}" — ${release.radioAdds} station adds, reach and fame climbed.`;
         awardIdentity(state, "radio_favorite", 3);
         logType = "great";
       } else {

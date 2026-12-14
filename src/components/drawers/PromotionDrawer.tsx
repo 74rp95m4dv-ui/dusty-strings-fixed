@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  PROMOTION_MOVES,
+  PROMOTION_MOVES, hasStreaming,
   fmt,
   fmtMoney,
   getPromotionPhaseFor,
@@ -82,11 +82,11 @@ export default function PromotionDrawer({ state, doPromotionAction, doFocusPromo
             <div className="promotion-momentum">
               <div className="promotion-momentum__row"><span>Momentum</span><strong>{momentum.heat}/100</strong></div>
               <div className="sbar-track"><div className="sbar-fill" style={{ width: `${momentum.heat}%` }} /></div>
-              <small>{momentum.multiplier > 1 ? `+${Math.round((momentum.multiplier - 1) * 100)}% stream boost this week` : "Push in back-to-back weeks to build a stream boost."}</small>
+              <small>{momentum.multiplier > 1 ? `+${Math.round((momentum.multiplier - 1) * 100)}% reach boost this week` : "Push in back-to-back weeks to build a reach boost."}</small>
             </div>
 
             <div className="campaign-panel__brief">
-              <span>{fmt(release.weeklyStreams)} weekly streams · peak {fmt(release.peakStreams)}</span>
+              <span>{fmt(release.weeklyStreams)} weekly reach · peak {fmt(release.peakStreams)}</span>
               {favorites.length ? <span>Listener favorite: <b>{favorites[0].name}</b></span> : <span>Listener feedback arrives after two weeks.</span>}
               {promotion?.followUpTrackIndex !== null && promotion?.followUpTrackIndex !== undefined && <span>Follow-up: <b>{release.tracks[promotion.followUpTrackIndex]?.name}</b></span>}
               {promotion?.actionHistory.length ? <span>Last result: {promotion.actionHistory[promotion.actionHistory.length - 1].outcome}</span> : null}
@@ -94,7 +94,7 @@ export default function PromotionDrawer({ state, doPromotionAction, doFocusPromo
 
             {promotion?.pendingAction ? <div className="campaign-panel__locked">
               <span>Planned this week</span>
-              <strong>{promotionMoveTitle(promotion.pendingAction)}</strong>
+              <strong>{promotionMoveTitle(promotion.pendingAction, state.currentYear)}</strong>
               <small>End the week to resolve it.</small>
             </div> : <button className="btn btn-lime btn-block" onClick={() => setChoosing(open => !open)} aria-expanded={choosing}>
               {choosing ? "Close push moves" : "Choose this week's push"}
@@ -121,7 +121,7 @@ export default function PromotionDrawer({ state, doPromotionAction, doFocusPromo
                     disabled={!!unavailable}
                     onClick={() => { doPromotionAction(move.action); setChoosing(false); }}
                   >
-                    <span><b>{move.title}</b><small>{move.detail}</small></span>
+                    <span><b>{promotionMoveTitle(move.action, state.currentYear)}</b><small>{move.action === 'playlist_pitch' && !hasStreaming(state.currentYear) ? '8 energy · Pitch record stores' : move.detail}</small></span>
                     <em>{unavailable ?? "Choose"}</em>
                   </button>;
                 })}

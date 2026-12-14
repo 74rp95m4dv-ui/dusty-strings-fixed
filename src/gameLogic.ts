@@ -34,15 +34,22 @@ export const RELEASE_FORMATS: Record<ReleaseFormat, { label: string; short: stri
 };
 
 export const MARKET_ERAS: MarketEra[] = [
-  { id:"cd_boom", name:"CD Boom", startYear:1990, endYear:1999, formats:["cassette","vinyl","cd"], revenueMix:{physical:0.92,download:0,streaming:0.08}, genreDemand:{Country:1.12,Blues:0.94}, promotionNote:"Retail displays, radio adds, and tour support move records.", marketNote:"Compact discs are king. A strong physical release can build a real career." },
-  { id:"digital_transition", name:"Digital Transition", startYear:2000, endYear:2005, formats:["vinyl","cd","download"], revenueMix:{physical:0.62,download:0.30,streaming:0.08}, genreDemand:{Country:1.05,Blues:1.00}, promotionNote:"Radio still matters, but online discovery is beginning to change the playbook.", marketNote:"Downloads are arriving while CD retail remains powerful." },
-  { id:"download_peak", name:"Download Peak", startYear:2006, endYear:2011, formats:["vinyl","cd","download"], revenueMix:{physical:0.30,download:0.60,streaming:0.10}, genreDemand:{Country:1.08,Blues:0.96}, promotionNote:"Digital storefronts and blogs can break a song faster than retail ever could.", marketNote:"Fans buy tracks one at a time. Singles have new leverage." },
+  { id:"cd_boom", name:"CD Boom", startYear:1990, endYear:1999, formats:["cassette","vinyl","cd"], revenueMix:{physical:1,download:0,streaming:0}, genreDemand:{Country:1.12,Blues:0.94}, promotionNote:"Retail displays, radio adds, and tour support move records.", marketNote:"Compact discs are king. A strong physical release can build a real career." },
+  { id:"digital_transition", name:"Digital Transition", startYear:2000, endYear:2005, formats:["vinyl","cd","download"], revenueMix:{physical:0.70,download:0.30,streaming:0}, genreDemand:{Country:1.05,Blues:1.00}, promotionNote:"Radio still matters, but online discovery is beginning to change the playbook.", marketNote:"Downloads are arriving while CD retail remains powerful." },
+  { id:"download_peak", name:"Download Peak", startYear:2006, endYear:2011, formats:["vinyl","cd","download"], revenueMix:{physical:0.30,download:0.70,streaming:0}, genreDemand:{Country:1.08,Blues:0.96}, promotionNote:"Digital storefronts and blogs can break a song faster than retail ever could.", marketNote:"Fans buy tracks one at a time. Singles have new leverage." },
   { id:"streaming_takeover", name:"Streaming Takeover", startYear:2012, endYear:2017, formats:["vinyl","cd","download","streaming"], revenueMix:{physical:0.18,download:0.20,streaming:0.62}, genreDemand:{Country:1.03,Blues:1.02}, promotionNote:"Playlists, video, and social buzz turn attention into repeat listeners.", marketNote:"Streaming is rewriting the economics of every release." },
   { id:"platform_era", name:"Platform Era", startYear:2018, formats:["vinyl","cd","streaming"], revenueMix:{physical:0.16,download:0.04,streaming:0.80}, genreDemand:{Country:1.06,Blues:1.00}, promotionNote:"Platform attention, short-form moments, and a reliable live audience all matter.", marketNote:"The catalog never sleeps—but attention is expensive." },
 ];
 
 export function getMarketEra(year: number): MarketEra {
   return MARKET_ERAS.find(era => year >= era.startYear && (era.endYear === undefined || year <= era.endYear)) ?? MARKET_ERAS[MARKET_ERAS.length - 1];
+}
+
+export const REST_ENERGY = 20;
+export const SHOW_ENERGY = 10;
+
+export function hasStreaming(year: number) {
+  return getMarketEra(year).formats.includes("streaming");
 }
 
 export function getReleaseFormat(format: ReleaseFormat) { return RELEASE_FORMATS[format]; }
@@ -728,7 +735,7 @@ export const LABELS: Label[] = [
     exec: "Lanie Winslow",
     type: "boutique",
     city: "Athens, GA",
-    blurb: "Heartbreak ballad specialists. Roster is mostly women under thirty-five. Fair deal, strong playlist team.",
+    blurb: "Heartbreak ballad specialists. Roster is mostly women under thirty-five. Fair deal, strong promotion team.",
     pitch: "You're writing some of the best heartbreak songs I've heard all year. Let us be the home for them. We'll push them to the right ears.",
     genrePref: ["Country", "Blues"],
     themePrefs: ["heartbreak", "love", "loss"],
@@ -749,7 +756,7 @@ export const LABELS: Label[] = [
     approvalRights: ["producer", "artwork", "singles"],
     perks: [
       "Strong female artist roster",
-      "Streaming playlist push",
+      "National promotion",
       "Targeted demographic marketing",
       "Creative freedom",
       "Moderate 360 participation",
@@ -2557,7 +2564,7 @@ export const PROMOTION_MOVES: PromotionMove[] = [
   { action: "press_push",      title: "Press push",       detail: "10 energy · Work the press",             phases: ["discovery", "momentum"] },
   { action: "acoustic_session",title: "Acoustic session", detail: "$400 + 10 energy · Second life",         phases: ["momentum", "secondLife"] },
   { action: "follow_up_single",title: "Follow-up single", detail: "Free · Albums only",                     phases: ["discovery", "momentum"] },
-  { action: "catalog_revival", title: "Catalog revival",  detail: "$350 · Restore streams",                 phases: ["secondLife"] },
+  { action: "catalog_revival", title: "Catalog revival",  detail: "$350 · Restore reach",                 phases: ["secondLife"] },
   { action: "hold_steady",     title: "Hold steady",      detail: "Free · Recover and reset",               phases: ["discovery", "momentum", "secondLife"] },
 ];
 
@@ -4717,7 +4724,7 @@ export const RIVALS: RivalArtist[] = [
     startFameOffset:+2, startFans:38000, craftBias:+1 },
   { id:"jake_holloway", name:"Jake Holloway", archetype:"Roadhouse Disciple",
     genre:"Country", personality:"hostile",
-    bio:"Plays 200 shows a year. Hates streaming, hates labels, hates anyone with more buzz than him. Especially you.",
+    bio:"Plays 200 shows a year. Hates middlemen, hates labels, hates anyone with more buzz than him. Especially you.",
     startFameOffset:-6, startFans:18000, craftBias:0 },
 ];
 
@@ -4931,7 +4938,7 @@ export const STORY_ARCS: StoryArc[] = [
       { emoji:"📞", title:"The Call", delay:1,
         body:"A music supervisor for a Western film phoned. They want your evergreen track for the trailer. Wide release, big director, theaters everywhere. Standard offer: $15,000 flat, no points.",
         choices:[
-          { label:"Take the flat fee. Cash now.", sub:"$15,000 · Streams will spike when the trailer drops.",
+          { label:"Take the flat fee. Cash now.", sub:"$15,000 · Interest will spike when the trailer drops.",
             result:"Deal signed Tuesday. Trailer drops in three weeks. Cash is in escrow.",
             effect:{ money:+15000 }, nextStep:2, delay:3 },
           { label:"Counter for back-end points.", sub:"Aggressive — could pay 3× or kill the deal.",
@@ -4942,7 +4949,7 @@ export const STORY_ARCS: StoryArc[] = [
             effect:{ rep:+5 }, nextStep:-1, finale:true },
         ] },
       { emoji:"💼", title:"The Negotiation", delay:2,
-        body:"The supervisor came back. He wants to know if you'll close at $25K + 0.5 points of trailer-attributed streams. His tone says it's the final offer.",
+        body:"The supervisor came back. He wants to know if you'll close at $25K + 0.5 points of trailer-attributed royalties. His tone says it's the final offer.",
         choices:[
           { label:"Accept the back-end deal.", sub:"50/50 — could be huge or could go nowhere.",
             result:"Signed. The check cleared and the trailer drops in three weeks.",
@@ -4954,8 +4961,8 @@ export const STORY_ARCS: StoryArc[] = [
       { emoji:"🎞️", title:"Trailer Drops", delay:3,
         body:"The trailer dropped at midnight. Your song is 90 seconds in, behind a slow-motion horse and a man with a gun. The internet is reacting.",
         choices:[
-          { label:"See the numbers.", sub:"The streaming bump hits.",
-            result:"Streams of the licensed song doubled overnight. New listeners poured in.",
+          { label:"See the numbers.", sub:"The royalty check arrives.",
+            result:"Demand for the licensed song doubled overnight. New listeners poured in.",
             effect:{ fans:+2200, fame:+5, hype:+18 }, nextStep:-1, finale:true },
         ] },
     ] },
@@ -5080,6 +5087,7 @@ export interface GameState {
   fame: number;
   rep: number;
   energy: number;
+  spentEnergyThisWeek?: boolean;
   hype: number;
   qualityBase: number;
   // streaming
@@ -5307,7 +5315,7 @@ export function getLegacySummary(state: Pick<GameState, "fame" | "rep" | "awards
     { id: "rep", label: "Reputation", current: rep, target: 70, met: rep >= 70, format: "number" },
     { id: "awards", label: "Awards won", current: awards, target: 3, met: awards >= 3, format: "number" },
     { id: "earnings", label: "Career earnings", current: totalEarned, target: 1_000_000, met: totalEarned >= 1_000_000, format: "money" },
-    { id: "streams", label: "Career streams", current: totalStreams, target: 5_000_000, met: totalStreams >= 5_000_000, format: "number" },
+    { id: "streams", label: "Career reach", current: totalStreams, target: 5_000_000, met: totalStreams >= 5_000_000, format: "number" },
   ];
   const score = clamp(Math.round(
     Math.min(30, fame * 0.3) +

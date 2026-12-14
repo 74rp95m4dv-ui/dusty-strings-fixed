@@ -17,6 +17,8 @@ describe("MusicTab", () => {
       onOpenDrawer: vi.fn(),
     }));
 
+    expect(html).toContain("Charts");
+    expect(html).not.toContain("Streaming");
     expect(html).toContain("Sessions");
     expect(html).toContain("Unreleased");
     expect(html).toContain("Discography");

@@ -4,6 +4,7 @@ import {
   FEATURES,
   PRODUCERS,
   RECORDING_MODE_CONFIG,
+  REST_ENERGY,
   SONG_STAGES,
   clamp,
   getFeatureEffectiveCost,
@@ -156,6 +157,8 @@ function guest(s: GameState, t: TrackEntry) {
       )
     : 0;
 }
+const slotEnergy = (stage?: StageDevelopment) => stage?.investment === "focused" ? 8 : 6;
+
 export function estimate(s: GameState, p: RecordingProject) {
   const r = p.production!,
     missing = Math.max(0, p.minTracks - p.tracks.length);
@@ -167,25 +170,30 @@ export function estimate(s: GameState, p: RecordingProject) {
       return SONG_STAGES.reduce((n, k) => n + Math.ceil(work(d[k]) / 2), 0);
     }),
   );
+  // Include recovery time, but only charge unreserved rent for working weeks.
   const weeks = Math.max(longest, Math.ceil(units / capacity(p)));
+  let energy = missing * 6 * slotEnergy();
   let cost = r.rate * r.reserved + rent(s, p) * Math.max(0, weeks - r.reserved);
   const fee = getFocusedSessionCost(getStudio(p.studioId)?.tier || 0);
   for (const t of p.tracks) {
     const d = getTrackDevelopment(t);
     if (work(d.recording)) cost += guest(s, t);
-    for (const k of SONG_STAGES)
+    for (const k of SONG_STAGES) {
+      energy += work(d[k]) * slotEnergy(d[k]);
       if (
         work(d[k]) &&
         !d[k].work &&
         (d[k].investment === "focused" || d[k].revisions)
       )
         cost += fee;
+    }
   }
+  const breaks = Math.ceil(Math.max(0, energy - s.energy) / REST_ENERGY);
   const micWeeks = Math.ceil(
     p.tracks.reduce((n, t) => n + work(getTrackDevelopment(t).recording), 0) /
       capacity(p),
   );
-  return { weeks, cost: cost + micWeeks * micQuote(s, p).fee, units };
+  return { weeks: weeks + breaks, cost: cost + micWeeks * micQuote(s, p).fee, units };
 }
 export function syncStudio(s: GameState) {
   const p = s.project;
@@ -294,7 +302,7 @@ export function schedule(s: GameState) {
           price,
           priority,
           pin,
-          energy: 6 + (a.investment === "focused" ? 2 : 0),
+          energy: slotEnergy(a),
           heat:
             (k === "recording" ? 2 : 1) + (a.investment === "focused" ? 1 : 0),
           remaining: work(a),
@@ -578,6 +586,7 @@ export function runStudio(s: GameState, accounting: WeeklyLedgerExtras) {
   p.studioBreakThisWeek = false;
   p.pushThroughThisWeek = false;
   syncStudio(s);
+  return f.used;
 }
 export function refundProducer(s: GameState, p: RecordingProject) {
   const r = p.production!;

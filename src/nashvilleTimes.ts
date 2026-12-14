@@ -1,4 +1,4 @@
-import { GameState, buildChart, getTheme, fmtMoney, MANAGERS, fmtDuration, fmtPercent } from "./gameLogic";
+import { GameState, hasStreaming, buildChart, getTheme, fmtMoney, MANAGERS, fmtDuration, fmtPercent } from "./gameLogic";
 import { getSceneHeadlineEvents } from "./gameSystems/livingScene";
 
 export interface NewspaperStory {
@@ -650,7 +650,7 @@ function playerStories(s: GameState): NewspaperStory[] {
     out.push({ section:"Front Page", isPlayer:true,
       headline:`${me.toUpperCase()} RELEASES "${r.title.toUpperCase()}" — CRITICS CALL IT ${verdict.toUpperCase()}`,
       byline:`By ${pick(REPORTERS)}`,
-      body:`The ${fmtType} pulled ${r.peakStreams.toLocaleString()} weekly streams at peak. ${publicTitle ? `The public has increasingly tagged ${me} as a ${publicTitle.toLowerCase()}. ` : ""}${r.criticHeadline ? `One critic wrote: "${r.criticHeadline}"` : "Reviews are still rolling in."}`,
+      body:`The ${fmtType} pulled ${r.peakStreams.toLocaleString()} ${hasStreaming(s.currentYear) ? "weekly streams" : "listeners per week"} at peak. ${publicTitle ? `The public has increasingly tagged ${me} as a ${publicTitle.toLowerCase()}. ` : ""}${r.criticHeadline ? `One critic wrote: "${r.criticHeadline}"` : "Reviews are still rolling in."}`,
       reputation: r.outcome === "Viral" || r.outcome === "Hit"
         ? { type:"automatic", repDelta:1 }
         : r.outcome === "Flop" ? { type:"automatic", repDelta:-1 } : undefined });
@@ -939,6 +939,7 @@ function milestone(me: string, title: string, body: string): NewspaperStory {
      const used = new Set<string>();
 
      function tryAdd(story: NewspaperStory): boolean {
+       if (!hasStreaming(s.currentYear) && /\b(?:streams?|streaming|playlists?|spotify|livestream)\b/i.test(story.headline + " " + story.body)) return false;
        const key = story.headline.slice(0, 40);
        if (used.has(key)) return false;
        used.add(key);

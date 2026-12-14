@@ -45,6 +45,38 @@ function project(size = 3) {
   return s;
 }
 describe("Studio production", () => {
+  it("charges the quoted energy for writing and recording, then recovers on a break", () => {
+    let s = project(1);
+    for (const stage of ["writing", "recording"]) {
+      const plan = schedule(s);
+      expect(plan.rows[0].k).toBe(stage);
+      expect(plan.energy).toBeGreaterThan(0);
+      const next = advanceWithSimulation(s);
+      expect(next.energy).toBe(s.energy - plan.energy);
+      s = next;
+    }
+    s.project!.studioBreakThisWeek = true;
+    expect(advanceWithSimulation(s).energy).toBe(Math.min(100, s.energy + 20));
+  });
+  it("accounts for rest in estimates and gives no free recovery when pushing through", () => {
+    const s = project(1);
+    const p = s.project!;
+    const full = estimate(s, p).weeks;
+    s.energy = 0;
+    expect(estimate(s, p).weeks).toBeGreaterThan(full);
+    expect(advanceWithSimulation(s).energy).toBe(20);
+    p.pushThroughThisWeek = true;
+    expect(advanceWithSimulation(s).energy).toBe(0);
+  });
+  it("keeps immediate action costs for one week and recovers when idle", () => {
+    const s = project();
+    s.project = null;
+    s.energy = 82;
+    s.spentEnergyThisWeek = true;
+    const next = advanceWithSimulation(s);
+    expect(next.energy).toBe(82);
+    expect(advanceWithSimulation(next).energy).toBe(100);
+  });
   it("migrates without restarting a paid phase or changing an existing master", () => {
     const s = project(),
       p = s.project!;
@@ -155,8 +187,9 @@ describe("Studio production", () => {
       while (estimate(s, p).units && weeks < 70) {
         s.week++;
         weeks++;
+        const before = s.energy;
         withSimulationRandom(s, () => runStudio(s, {}));
-        s.energy = Math.min(100, s.energy + 20);
+        if (s.energy === before) s.energy = Math.min(100, s.energy + 20);
         s.burnout = Math.max(0, s.burnout - 2);
       }
       if (p.pipelineStage !== "complete" || p.weeksLeft !== 0)

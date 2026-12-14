@@ -63,7 +63,7 @@ import {
   type CareerIdentity,
   type PromotionAction,
   CAREER_IDENTITIES,
-  MARKET_ERAS, getMarketEra, getReleaseFormat,
+  MARKET_ERAS, REST_ENERGY, SHOW_ENERGY, getMarketEra, hasStreaming, getReleaseFormat,
   type ReleaseFormat,
   BUS_BREAKDOWN_EVENTS,
   VENUE_PERKS,
@@ -279,20 +279,26 @@ function applyLabelMomentChoice(state: GameState, choice: LabelMomentChoice) {
 }
 
 function migrateMarketState(saved: Partial<GameState>) {
-  const currentYear = saved.currentYear ?? 2018;
+  const currentYear = saved.currentYear ?? 1990 + Math.floor(((saved.week ?? 1) - 1) / 52);
+  const streaming = hasStreaming(currentYear);
+  const formatFor = (format?: ReleaseFormat): ReleaseFormat =>
+    !streaming && (!format || format === "streaming") ? "cd" : format ?? "streaming";
+  const revenueFor = (amount = 0) => ({physical: streaming ? 0 : amount, download: 0, streaming: streaming ? amount : 0});
   const era = getMarketEra(currentYear);
   return {
     currentYear,
     marketEraId: saved.marketEraId ?? era.id,
     catalog: (saved.catalog ?? []).map(item => ({
       ...item,
-      format: item.format ?? "streaming" as ReleaseFormat,
-      releasedEraId: item.releasedEraId ?? "platform_era",
+      format: formatFor(item.format),
+      streamStats: streaming ? item.streamStats : undefined,
+      playlistTier: streaming ? item.playlistTier : undefined,
+      releasedEraId: item.releasedEraId ?? era.id,
       reissuedEraIds: item.reissuedEraIds ?? [],
-      weeklyRevenueBreakdown: item.weeklyRevenueBreakdown ?? { physical:0, download:0, streaming:item.weeklyRevenue ?? 0 },
-      lifetimeRevenueBreakdown: item.lifetimeRevenueBreakdown ?? { physical:0, download:0, streaming:item.lifetimeRevenue ?? 0 },
+      weeklyRevenueBreakdown: item.weeklyRevenueBreakdown ?? revenueFor(item.weeklyRevenue),
+      lifetimeRevenueBreakdown: item.lifetimeRevenueBreakdown ?? revenueFor(item.lifetimeRevenue),
     })),
-    discography: (saved.discography ?? []).map(item => ({ ...item, format:item.format ?? "streaming" as ReleaseFormat, releasedEraId:item.releasedEraId ?? "platform_era" })),
+    discography: (saved.discography ?? []).map(item => ({ ...item, format:formatFor(item.format), releasedEraId:item.releasedEraId ?? era.id })),
   };
 }
 
@@ -419,7 +425,7 @@ function calcMarketRevenue(s: GameState, labelCut: number) {
   let writing=0;
   let artistTotal = 0;
   for (const t of s.catalog) {
-    const format = t.format ?? "streaming";
+    const format = t.format ?? (hasStreaming(s.currentYear) ? "streaming" : "cd");
     const isAvailable = era.formats.includes(format);
     const isReissued = t.reissuedEraIds?.includes(era.id) ?? false;
     const availability = isReissued ? 1.25 : isAvailable ? 1 : 0.55;
@@ -427,11 +433,11 @@ function calcMarketRevenue(s: GameState, labelCut: number) {
     const primaryChannel = ["cassette", "vinyl", "cd"].includes(format) ? "physical" : format === "download" ? "download" : "streaming";
     const channelBoost = (channel: "physical" | "download" | "streaming") => channel === primaryChannel ? formatInfo.launchMult * availability : availability;
     const attention = t.weeklyStreams;
-    const streamingRate = s.balanceProfile === "progression_v2"
+    const streamingRate = !hasStreaming(s.currentYear) ? 0 : s.balanceProfile === "progression_v2"
       ? effectiveStreamingRate(t.platformMix ?? s.platformMix, t.geoDist ?? s.geoDist, t.premiumRatio ?? s.premiumRatio)
       : 0.00272;
     const breakdown = {
-      physical: Math.floor(attention * era.revenueMix.physical * 0.008 * channelBoost("physical")),
+      physical: roundCash(attention * era.revenueMix.physical * 0.008 * channelBoost("physical")),
       download: Math.floor(attention * era.revenueMix.download * 0.0045 * channelBoost("download")),
       streaming: Math.floor(attention * era.revenueMix.streaming * streamingRate * channelBoost("streaming")),
     };
@@ -439,7 +445,7 @@ function calcMarketRevenue(s: GameState, labelCut: number) {
     const statement=s.finance?billMaster(s,t,breakdown):null;
     writing+=(statement?.writing??0)+(t.master?.pendingWriting??0);
     if(t.master) t.master.pendingWriting=0;
-    const artist = statement?.artist??Math.floor(gross * (1 - labelCut));
+    const artist = statement?.artist ?? roundCash(gross * (1 - labelCut));
     t.weeklyRevenueBreakdown = breakdown;
     const lifetime = t.lifetimeRevenueBreakdown ?? { physical:0, download:0, streaming:0 };
     lifetime.physical += breakdown.physical;
@@ -454,7 +460,7 @@ function calcMarketRevenue(s: GameState, labelCut: number) {
       t.streamStats.totalRevenue = (t.streamStats.totalRevenue ?? 0) + breakdown.streaming;
       t.streamStats.premiumRatio = t.premiumRatio ?? t.streamStats.premiumRatio;
       t.streamStats.usShare = t.geoDist?.US ?? t.streamStats.usShare;
-      t.streamStats.hitThreshold = t.totalStreams >= SPOTIFY_MIN_STREAMS;
+      t.streamStats.hitThreshold = t.streamStats.totalStreams >= SPOTIFY_MIN_STREAMS;
     }
     grossTotal += gross;
     artistTotal += artist;
@@ -644,6 +650,7 @@ function tickArcs(s: GameState): { firedChoice: boolean } {
 }
 
 function arcEligible(arc: StoryArc, s: GameState): boolean {
+  if (!hasStreaming(s.currentYear) && ["playlist_surprise", "streaming_payout", "sync_request"].includes(arc.id)) return false;
   if (s.completedArcs?.includes(arc.id)) return false;
   if (s.activeArcs?.some(a => a.arcId === arc.id && a.currentStep >= 0)) return false;
   const t = arc.trigger;
@@ -850,6 +857,7 @@ function resolveTourShow(
   const casualsAvail = Math.max(0, s.fans - (s.superfans ?? 0));
   const sfG = Math.min(casualsAvail, Math.floor(seats * 0.08 * Math.max(0.4, fill)));
   s.superfans = (s.superfans ?? 0) + sfG;
+  s.energy = Math.max(0, s.energy - SHOW_ENERGY);
   s.totalShows++; s.tourFatigue=Math.min(100,s.tourFatigue+(s.currentCareerIdentity === "independent_spirit" ? 8 : 10));
   addIdentityScore(s, "road_warrior", fill >= 0.7 ? 2 : 1);
   activeTour.demandDecayIndex++;
@@ -966,7 +974,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     tour.results.reverse();
   }
   // Settle exactly the session reviewed before weekly invoices and promotions.
-  if(s.project?.production)runStudio(s,accounting);
+  const studioSlots = s.project?.production ? runStudio(s, accounting) : 0;
   payInvoices(s);
   // Street Circuit shows are chosen during the week and settle alongside the
   // rest of the week's income, so the ledger stays fully reconciled.
@@ -1034,7 +1042,6 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   }
   processLabelSubmissionReview(s);
   // Recording: studio fee charged every active week; energy drained & progress ticks only if not exhausted.
-  // Energy regen (+20) happens AFTER this block so stall can trigger when artist ends a week too drained.
   if (s.project && !s.project.production && s.project.weeksLeft > 0) {
     const recEnergy:Record<string,number>={Single:8,EP:10,Album:12,"Live Album":7};
     const drain = recEnergy[s.project.type] ?? 10;
@@ -1088,11 +1095,16 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
       }
     }
   }
-  // Weekly energy regen comes AFTER recording drain so exhaustion stall can trigger
-  s.energy = Math.min(100, s.energy+20);
+  // Immediate actions debit energy before the tick. Studio and promotion settle above.
+  // Rest still offsets lodging costs, so a broke artist can recover on the couch.
+  if (!studioSlots && !prev.spentEnergyThisWeek && s.energy >= prev.energy && !s.tourActive && !s.finance?.dayJob) {
+    s.energy = Math.min(100, s.energy + REST_ENERGY);
+    if (s.project?.production) syncStudio(s);
+  }
+  delete s.spentEnergyThisWeek;
   if (!s.tourActive) s.tourFatigue = Math.max(0, s.tourFatigue-5);
 
-  // Streaming
+  // Catalog reach and platform activity
   const CBACK = {Normal:0.008,Hit:0.015,Evergreen:0.025};
   const CRESTORE = {Normal:[0.25,0.45],Hit:[0.40,0.70],Evergreen:[0.60,0.90]};
   const signatureReleaseId = s.signatureSong?.releaseId;
@@ -1108,7 +1120,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
       }
     }
     const radioSupport = Math.min(0.03, (t.radioAdds ?? 0) * 0.001);
-    const playlistSupport = ({ none: 0, discovery: 0.008, editorial: 0.016, flagship: 0.03 } as Record<string, number>)[t.playlistTier ?? "none"] ?? 0;
+    const playlistSupport = !hasStreaming(s.currentYear) ? 0 : ({ none: 0, discovery: 0.008, editorial: 0.016, flagship: 0.03 } as Record<string, number>)[t.playlistTier ?? "none"] ?? 0;
     const signatureSupport = signatureReleaseId === t.id ? 0.003 : 0;
     const effectiveDecay = Math.min(0.995, t.decayRate + radioSupport + playlistSupport + signatureSupport);
     const age=Math.max(0.6,1-t.weeksActive*0.005);
@@ -1119,6 +1131,14 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     // release; deep cuts build their own slower following.
     distributeReleaseStreams(t, t.weeklyStreams);
 
+    // Legacy *Streams fields measure chart reach in all eras. Platform stats
+    // count only plays since streaming became available.
+    if (!hasStreaming(s.currentYear)) {
+      delete t.streamStats;
+      delete t.playlistTier;
+      continue;
+    }
+    if (!previousEra.formats.includes("streaming")) delete t.streamStats;
     // ── Platform mix evolution ──
     // As fame grows, Apple Music share increases (older, wealthier demo)
     // YouTube share grows with viral hits (younger demo)
@@ -1178,9 +1198,9 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     // Initialize streamStats if missing (legacy save compatibility)
     if (!t.streamStats) {
       t.streamStats = {
-        totalStreams: t.totalStreams,
-        weeklyStreams: t.weeklyStreams,
-        peakStreams: t.peakStreams,
+        totalStreams: 0,
+        weeklyStreams: 0,
+        peakStreams: 0,
         totalRevenue: 0,
         weeklyRevenue: 0,
         platformBreakdown: {},
@@ -1194,9 +1214,9 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     }
 
     // Update streamStats totals
-    t.streamStats.totalStreams = t.totalStreams;
+    t.streamStats.totalStreams += t.weeklyStreams;
     t.streamStats.weeklyStreams = t.weeklyStreams;
-    t.streamStats.peakStreams = t.peakStreams;
+    t.streamStats.peakStreams = Math.max(t.streamStats.peakStreams, t.weeklyStreams);
   }
   // One song can become the song. Crowning happens after the week's attention
   // has been distributed, so the moment feels earned rather than declared.
@@ -1852,6 +1872,7 @@ export function useGameState() {
     setState(prev=>{
       const next = JSON.parse(JSON.stringify(prev)) as GameState;
       const updated = withSimulationRandom(next, () => fn(next)).result;
+      if (updated.energy < prev.energy) updated.spentEnergyThisWeek = true;
       actionEntry(prev,updated);
       applyCareerProgressionCaps(updated);
       const result = normalizeGameState(updated);
@@ -2552,7 +2573,7 @@ export function useGameState() {
     const labelMktBoost = label
       ? 1 + (label.marketingBoost - 1 + relationshipSupport) * deploymentPct
       : (s.labelSigned ? 1.3 : 1);
-    const streamingPush = 1 + (campaignAllocation.streaming / 100) * 0.30 * deploymentPct;
+    const launchPush = 1 + (campaignAllocation.streaming / 100) * 0.30 * deploymentPct;
     const pressBonus = (campaignAllocation.press / 100) * 8 * deploymentPct;
     const radioFameBonus = Math.floor((campaignAllocation.radio / 25) * deploymentPct);
     const liveConversionBonus = (campaignAllocation.live / 100) * 0.012 * deploymentPct;
@@ -2646,7 +2667,7 @@ export function useGameState() {
     const radioMult=archHas(s.archetype,"radioBonus")?archVal(s.archetype):1;
     const bStr={Single:500,EP:1500,Album:5000,"Live Album":1200}[p.type]??500;
     const peakStr=Math.floor(
-      bStr*(score/50)*roll(0.8,1.3)*labelMktBoost*streamingPush*radioMult*fanMult*writingMix.streamMult *
+      bStr*(score/50)*roll(0.8,1.3)*labelMktBoost*launchPush*radioMult*fanMult*writingMix.streamMult *
       (s.balanceProfile === "progression_v2" ? computeReachMultiplier(s.fans, s.superfans ?? 0) : 1)
     );
     const famD=Number(computeReleaseFameGain(s, outcome, peakStr, fansG).toFixed(1));
@@ -2678,7 +2699,7 @@ export function useGameState() {
       allocation: {...campaignAllocation}, deploymentPct, deployedBudget:deployedCampaign, approvalOverride,
     } : undefined,
     // Realistic streaming tracking (v2.0)
-    streamStats: {
+    streamStats: !hasStreaming(s.currentYear) ? undefined : {
       totalStreams: 0,
       weeklyStreams: peakStr,
       peakStreams: peakStr,

@@ -1,5 +1,6 @@
 import RoomView from "./scene/RoomView";
 import { useState } from "react";
+import {hasStreaming} from "../gameLogic";
 import {Transport,isRecording} from "./scene/Transport";
 import {Sleeve,Trend,venuePhoto} from "./Records";
 import { getStudio,getProjectPipelineStage,fmt, fmtMoney, getCareerTierIdx, getCareerReadiness, CAREER_TIERS, getBurnoutTier, getFeature } from "../gameLogic";
@@ -140,8 +141,8 @@ export default function DashboardTab(props: DashboardProps) {
         <h2>{latest?"Latest release":"Next milestone"}</h2>
         {latest?<button onClick={()=>props.onSwitchTab("streaming")}><Sleeve release={latest}/>
           <span><strong>{latest.title}</strong>{latest.type}
-          <span>{record? <><b>{record.weeklyStreams.toLocaleString()}</b> streams this week</>:latest.outcome}</span>
-          {(s.streamHistory?.length??0)>1&&<span className="micro">Catalog streams<Trend values={s.streamHistory.slice(-12)}/></span>}</span>
+          <span>{record? <>{hasStreaming(s.currentYear) ? "Streams" : "Reach"} this week · <b>{record.weeklyStreams.toLocaleString()}</b></>:latest.outcome}</span>
+          {(s.streamHistory?.length??0)>1&&<span className="micro">Catalog {hasStreaming(s.currentYear) ? "streams" : "reach"}<Trend streaming={hasStreaming(s.currentYear)} values={s.streamHistory.slice(-12)}/></span>}</span>
         </button>:<button onClick={()=>props.onSwitchTab("career")}><span><strong>{nextTier?.name??tier.name}</strong>
           <span>{tier.name} · {Math.round(s.fame)} fame</span><span className="ds-progress"><i style={{width:tierPct+"%"}}/></span>
           <span>{nextTier?.flavor??tier.flavor}</span></span></button>}

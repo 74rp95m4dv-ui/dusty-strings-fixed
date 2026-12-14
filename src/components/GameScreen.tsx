@@ -1,6 +1,6 @@
 import {schedule} from "../production";
 import { useEffect, useRef, useState } from "react";
-import { getCareerTierIdx, CAREER_TIERS, getMarketEra, type LabelOffer } from "../gameLogic";
+import { getCareerTierIdx, CAREER_TIERS, getMarketEra, hasStreaming, type LabelOffer } from "../gameLogic";
 import type { GameController } from "../useGameState";
 import DashboardTab from "./DashboardTab";
 import CareerTab from "./CareerTab";
@@ -158,16 +158,17 @@ const s = game.state;
         <nav className="ds-rail__nav">
           {TABS.map((t) => {
             const count = alertCount(t.id);
+            const label = t.id === "streaming" && !hasStreaming(s.currentYear) ? "Charts" : t.label;
             return (
               <button
                 key={t.id}
                 data-tab={t.id} className={`ds-nav ${tab === t.id ? "is-active" : ""}`}
                 onClick={() => {go(t.id);if(t.id==="music"&&s.project){setReview(false);openDrawer("studio")}}}
                 aria-current={tab === t.id ? "page" : undefined}
-                aria-label={t.label} aria-description={count?count+" pending":undefined}
+                aria-label={label} aria-description={count?count+" pending":undefined}
               >
                 <Icon name={t.icon} />
-                <span className="ds-nav__label">{t.label}</span>
+                <span className="ds-nav__label">{label}</span>
                 {count > 0 && <span className="ds-nav__dot" aria-hidden="true" />}
               </button>
             );

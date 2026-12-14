@@ -197,7 +197,7 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
                 <div className="rel-meta">Lifetime royalties</div>
               </div>
             </div>
-            <div className="tip-text" style={{ marginTop: 10 }}>Superfans spend more on merch and raise premium streaming. Live shows convert casuals into superfans.</div>
+            <div className="tip-text" style={{ marginTop: 10 }}>Superfans spend more on merch. Live shows convert casuals into superfans.</div>
           </div>
         </div>
       )}

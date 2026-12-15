@@ -1,5 +1,5 @@
 import {calendar, commitments, itinerary, editRoute, outlook, performanceCost, type RouteEdit, type Launch} from "./calendar";
-import {cancelBooking,cohesion,runStudio,syncStudio,note,refundProducer} from "./production";
+import {studioProject,cancelBooking,cohesion,runStudio,syncStudio,note,refundProducer} from "./production";
 import { chooseGear, micQuote, type StudioAction } from "./gameSystems/studioGear";
 import { quote, routeBookings, settle } from "./gameSystems/road";
 import { cents, dollars, roundCash, prices, studioRate, ticketPrice } from "./gameSystems/prices";
@@ -333,6 +333,7 @@ const SONG_DIRECTION_EFFECTS: Record<SongDirection, { quality: number; appeal: n
 };
 
 function recalculateProjectWeeks(project: NonNullable<GameState["project"]>) {
+  if (project.production) return; // syncStudio handles session-based projects.
   const elapsed = project.totalWeeks - project.weeksLeft;
   const total = calculateRecordingWeeks(
     project.type,
@@ -2137,14 +2138,9 @@ export function useGameState() {
     const canMakeDiy = !!s.streetHustle && !s.streetHustle.graduated && s.streetHustle.credibility >= 3 && !s.streetHustle.diyReleased;
     if (diyDemo && (!canMakeDiy || type !== "Single")) { s.pendingEvent={msg:"The DIY Single requires 3 Street Credibility and is available once during the Street Hustle arc.",type:"bad"}; return s; }
     if (diyDemo && s.money < 150) { s.pendingEvent={msg:"Need $150 to self-produce this DIY Single.",type:"bad"}; return s; }
-    // Dynamic recording time: base weeks + track count × studio × producer × mode
-    const mint:Record<string,number>={Single:1,EP:3,Album:8,"Live Album":4};
-    const maxt:Record<string,number>={Single:1,EP:6,Album:16,"Live Album":8};
-    const trackCount = mint[type] ?? 1;
-    const w = diyDemo ? 2 : calculateRecordingWeeks(type, trackCount, "home_studio", "self", mode);
     if (diyDemo) s.money -= 150;
-    s.project={type,genre:s.genre,producerId:"self",studioId:"home_studio",title:genAlbumName(s.artistName),tracks:[],weeksLeft:w,totalWeeks:w,minTracks:mint[type]??1,maxTracks:diyDemo ? 1 : maxt[type]??1,marketingBudget:0,mode,pipelineStage:"writing",labelFunding:false,diyDemo};
-    if(plan?.title.trim())s.project.title=plan.title.trim();
+    s.project = studioProject(s, type, mode, plan?.title.trim() || genAlbumName(s.artistName));
+    s.project.diyDemo = diyDemo;
     syncStudio(s);
     if(diyDemo)note(s.project,s.week,"DIY session",150);
     if(plan){s.project.production!.target=s.week+Math.max(1,Math.floor(plan.weeks));s.project.production!.budget=Math.max(0,Math.round(plan.budget))}

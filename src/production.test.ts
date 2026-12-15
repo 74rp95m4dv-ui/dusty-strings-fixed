@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   INITIAL_STATE,
   createTrackDevelopment,
@@ -7,6 +7,7 @@ import {
 } from "./gameLogic";
 import { createSimulation, withSimulationRandom } from "./simulation";
 import {
+  studioProject,
   runStudio,
   schedule,
   syncStudio,
@@ -45,6 +46,37 @@ function project(size = 3) {
   return s;
 }
 describe("Studio production", () => {
+  it.each(["standard", "rush", "deliberate"] as const)("counts down a %s album through work and recovery", mode => {
+    const s = project(8);
+    const songs = s.project!.tracks;
+    const p = s.project = studioProject(s, "Album", mode, "Reference");
+    syncStudio(s);
+    const initial = p.weeksLeft;
+    expect(p.production!.target).toBe(s.week + initial);
+    p.tracks = songs;
+    syncStudio(s);
+    expect(p.weeksLeft).toBe(initial);
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.99);
+    try {
+      for (let week = 1; week <= initial; week++) {
+        expect(p.pipelineStage).not.toBe("complete");
+        s.week++;
+        if (!runStudio(s, {})) s.energy = Math.min(100, s.energy + 20);
+        syncStudio(s);
+        expect(p.weeksLeft).toBe(initial - week);
+      }
+      expect(p.pipelineStage).toBe("complete");
+    } finally {
+      random.mockRestore();
+    }
+  });
+  it("applies a planned break only once and leaves the save untouched", () => {
+    const s = project(8), p = s.project!;
+    p.studioBreakThisWeek = true;
+    const before = structuredClone(s);
+    expect(estimate(s,p).weeks).toBe(p.weeksLeft + 1);
+    expect(s).toEqual(before);
+  });
   it("charges the quoted energy for writing and recording, then recovers on a break", () => {
     let s = project(1);
     for (const stage of ["writing", "recording"]) {

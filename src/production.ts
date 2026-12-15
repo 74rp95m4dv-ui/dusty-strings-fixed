@@ -1,4 +1,5 @@
 import {
+  createTrackDevelopment,
   getProducerEffectiveCost,
   ARCHETYPES,
   FEATURES,
@@ -160,41 +161,73 @@ function guest(s: GameState, t: TrackEntry) {
 }
 const slotEnergy = (stage?: StageDevelopment) => stage?.investment === "focused" ? 8 : 6;
 
-export function estimate(s: GameState, p: RecordingProject) {
-  const r = p.production!,
-    missing = Math.max(0, p.minTracks - p.tracks.length);
-  const units = p.tracks.reduce((n, t) => n + left(t), 6 * missing);
-  const longest = Math.max(
-    missing ? 3 : 0,
-    ...p.tracks.map((t) => {
-      const d = getTrackDevelopment(t);
-      return SONG_STAGES.reduce((n, k) => n + Math.ceil(work(d[k]) / 2), 0);
-    }),
-  );
-  // Include recovery time, but only charge unreserved rent for working weeks.
-  const weeks = Math.max(longest, Math.ceil(units / capacity(p)));
-  let energy = missing * 6 * slotEnergy();
-  let cost = r.rate * r.reserved + rent(s, p) * Math.max(0, weeks - r.reserved);
-  const fee = getFocusedSessionCost(getStudio(p.studioId)?.tier || 0);
-  for (const t of p.tracks) {
-    const d = getTrackDevelopment(t);
-    if (work(d.recording)) cost += guest(s, t);
-    for (const k of SONG_STAGES) {
-      energy += work(d[k]) * slotEnergy(d[k]);
-      if (
-        work(d[k]) &&
-        !d[k].work &&
-        (d[k].investment === "focused" || d[k].revisions)
-      )
-        cost += fee;
-    }
+export function studioProject(s: GameState, type: RecordingProject["type"], mode: RecordingProject["mode"], title: string): RecordingProject {
+  const [minTracks, maxTracks] = { Single: [1,1], EP: [3,6], Album: [8,16], "Live Album": [4,8] }[type];
+  return {
+    type, mode, genre: s.genre, title, producerId: "self", studioId: "home_studio",
+    tracks: [], minTracks, maxTracks, weeksLeft: 0, totalWeeks: 0,
+    marketingBudget: 0, pipelineStage: "writing", labelFunding: false,
+  };
+}
+
+function applySlots(t: TrackEntry, stage: SongDevelopmentStage, slots: number) {
+  const d = t.development!, pass = d[stage];
+  pass.work = (pass.work || 0) + slots;
+  if (!work(pass)) {
+    pass.completed = true;
+    d.stage = stage === "mixing" ? "complete" : stage === "writing" ? "recording" : "mixing";
   }
-  const breaks = Math.ceil(Math.max(0, energy - s.energy) / REST_ENERGY);
-  const micWeeks = Math.ceil(
-    p.tracks.reduce((n, t) => n + work(getTrackDevelopment(t).recording), 0) /
-      capacity(p),
-  );
-  return { weeks: weeks + breaks, cost: cost + micWeeks * micQuote(s, p).fee, units };
+}
+
+// Forecast funded sessions without rolling random setbacks or changing the save.
+// Missing songs use default passes. Held songs resume on automatic scheduling.
+export function estimate(s: GameState, p: RecordingProject) {
+  const r = { ...p.production!, pins: { ...p.production!.pins } };
+  for (const key in r.pins) if (!r.pins[key]) delete r.pins[key];
+  const tracks: TrackEntry[] = p.tracks.map(t => ({ ...t, development: getTrackDevelopment(t) }));
+  while (tracks.length < p.minTracks) {
+    tracks.push({ name: "", studioIdKey: "preview-" + tracks.length, development: createTrackDevelopment() });
+  }
+  const project = { ...p, tracks, production: r };
+  const preview = { ...s, project, money: Infinity };
+  const route = s.tourActive ? itinerary(s) : [];
+  const units = tracks.reduce((n,t) => n + left(t), 0);
+  let remaining = units, weeks = 0, cost = 0;
+  // Bound previews even for inconsistent stages in imported saves.
+  while (remaining > 0 && weeks < route.length + 2 * units + 52) {
+    const road = route[weeks];
+    const week = s.week + ++weeks;
+    const booked = commitments(s, week);
+    const f = allocate(preview, road, booked);
+    for (const a of f.rows) {
+      if (!a.slots) continue;
+      const t = tracks[a.index];
+      applySlots(t, a.k, a.slots);
+      if (a.k === "recording") t.featurePaid = true;
+    }
+    remaining -= f.used;
+    cost += f.total;
+    if (r.reserved) r.reserved--;
+    preview.energy -= f.energy;
+    const spent = weeks === 1 && s.spentEnergyThisWeek;
+    if (road && !road.rest) {
+      preview.energy = Math.max(0, preview.energy - road.energy);
+      preview.energy += 4 * Math.max(0, road.free - f.used - (spent ? 1 : 0));
+    } else if (!f.used && !booked && !spent && !(weeks === 1 && s.finance?.dayJob)) {
+      preview.energy += road?.rest ? 30 : REST_ENERGY;
+    }
+    preview.energy = Math.min(100, preview.energy);
+    if (s.activeOpeningAct && weeks <= s.activeOpeningAct.showsCount - s.openingActProgress)
+      preview.energy = Math.max(0, preview.energy - 8);
+    for (const festival of s.festivalBookings ?? [])
+      if (!festival.completed && festival.performanceWeek === week)
+        preview.energy = Math.max(0, preview.energy - 12);
+    r.light = project.studioBreakThisWeek = project.pushThroughThisWeek = false;
+    r.fatigue = 0;
+    r.disruption = undefined;
+    preview.week = week;
+  }
+  return { weeks, cost: cost + r.reserved * r.rate, units };
 }
 export function syncStudio(s: GameState) {
   const p = s.project;
@@ -258,10 +291,14 @@ export function syncStudio(s: GameState) {
   p.totalWeeks = Math.max(1, s.week - r.started + e.weeks);
 }
 export function schedule(s: GameState, calendarState=s) {
+  const road = calendarState.tourActive ? itinerary(calendarState)[0] : undefined;
+  return allocate(s, road, commitments(calendarState, calendarState.week + 1));
+}
+
+function allocate(s: GameState, road: ReturnType<typeof itinerary>[number] | undefined, booked: number) {
   const p = s.project!,
     r = p.production!,
-    road = calendarState.tourActive ? itinerary(calendarState)[0] : undefined,
-    cap = studioLimit(capacity(p),road,commitments(calendarState,calendarState.week+1)),
+    cap = studioLimit(capacity(p), road, booked),
     mic = micQuote(s, p),
     available = fund(s, p);
   const fee = getFocusedSessionCost(getStudio(p.studioId)?.tier || 0);
@@ -501,8 +538,8 @@ export function runStudio(s: GameState, accounting: WeeklyLedgerExtras, calendar
       }
       t.capturedGear = q.quality;
     }
-    pass.work = (pass.work || 0) + a.slots;
-    if (!work(pass)) {
+    applySlots(t, a.k, a.slots);
+    if (pass.completed) {
       if (pass.direction === "artistic" && pass.riskQuality === undefined) {
         const scale = pass.investment === "focused" ? 0.65 : 1;
         pass.riskQuality = +((Math.random() * 2 - 1) * 1.5 * scale).toFixed(2);
@@ -510,13 +547,6 @@ export function runStudio(s: GameState, accounting: WeeklyLedgerExtras, calendar
         if (pass.riskQuality > 1)
           notes.push(t.name + " · Exceptional performance");
       }
-      pass.completed = true;
-      d.stage =
-        a.k === "mixing"
-          ? "complete"
-          : a.k === "writing"
-            ? "recording"
-            : "mixing";
       if (d.stage === "complete") {
         const b = getTrackRatingBounds(s, p, t);
         d.qualityRating = b.quality.expected;

@@ -167,7 +167,6 @@ export function normalizeGameState(state: GameState): GameState {
     });
     project.weeksLeft = wholeAtLeast(project.weeksLeft, 0);
     project.totalWeeks = Math.max(project.weeksLeft, wholeAtLeast(project.totalWeeks, 1));
-    syncStudio(state);
   }
 
   const cityNames = new Set(CITIES.map(city => city.name));
@@ -192,6 +191,7 @@ export function normalizeGameState(state: GameState): GameState {
         : Math.max(1, Math.min(5, Math.round(finite(state.tourActive.showsPerWeek, 1))));
     }
   }
+  syncStudio(state);
   if (!state.tourActive || !state.pendingTourAftercare || !cityNames.has(state.pendingTourAftercare.cityName)) state.pendingTourAftercare = null;
   else if (state.pendingTourAftercare.showsPlayed !== undefined) {
     state.pendingTourAftercare.showsPlayed = Math.max(1, Math.min(5, Math.round(finite(state.pendingTourAftercare.showsPlayed, 1))));

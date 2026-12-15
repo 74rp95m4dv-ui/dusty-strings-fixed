@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { art } from "../../art";
 import sleeve from "../../sleeve.svg";
 import type { GameController } from "../../useGameState";
@@ -40,6 +40,8 @@ import {
   note,
   schedule,
   capacity,
+  studioProject,
+  syncStudio,
   cancelBooking,
   cancelFee,
   estimate,
@@ -89,7 +91,14 @@ export default function StudioDrawer(g: Props) {
     [budget, setBudget] = useState(
       String(Math.max(0, Math.floor(g.state.money / 2))),
     ),
-    [weeks, setWeeks] = useState(4);
+    [customWeeks, setWeeks] = useState<number>();
+  const preview = useMemo(() => {
+    if (g.state.project?.production) return g.state.project;
+    const project = studioProject(g.state, type, mode, "");
+    syncStudio({ ...g.state, project });
+    return project;
+  }, [g.state, type, mode]);
+  const weeks = customWeeks ?? preview.weeksLeft;
   const diy = g.state.streetHustle;
   const plan = { title, budget: Number(budget), weeks };
   return (
@@ -139,13 +148,13 @@ export default function StudioDrawer(g: Props) {
                 />
                 <div className="choices">
                   {(["Single", "EP", "Album", "Live Album"] as const).map(
-                    (x, i) => (
+                    (x) => (
                       <button
                         key={x}
                         aria-pressed={type === x}
                         onClick={() => {
                           setType(x);
-                          setWeeks([4, 7, 15, 8][i]);
+                          if (type !== x) setWeeks(undefined);
                         }}
                       >
                         {x}
@@ -170,6 +179,10 @@ export default function StudioDrawer(g: Props) {
                     : mode === "rush"
                       ? "6 slots · 50% higher rent · lower quality · +8 burnout"
                       : "3 slots · higher quality · extra burnout for long projects"}
+                </p>
+                <p>
+                  {preview.minTracks} {preview.minTracks === 1 ? "track" : "tracks"} · about {preview.weeksLeft} weeks including recovery.
+                  {" "}Your target sets a deadline. It doesn’t change recording speed.
                 </p>
                 <div className="pair">
                   <label>
@@ -532,7 +545,7 @@ function Session(g: Props) {
                 This week · {f.used}/{f.cap} slots ↗
               </button>
               <span className={deadline < p.weeksLeft ? "warn" : ""}>
-                {due}
+                {p.weeksLeft} wks est. · {due}
               </span>
             </div>
             <div className="queue">

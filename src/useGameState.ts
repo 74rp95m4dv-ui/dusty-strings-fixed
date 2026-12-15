@@ -1,3 +1,4 @@
+import {tickStories,resolveStory,remember,storyPhoto,fitsCareer} from "./gameSystems/storyBook";
 import {calendar, commitments, itinerary, editRoute, outlook, performanceCost, type RouteEdit, type Launch} from "./calendar";
 import {studioProject,cancelBooking,cohesion,runStudio,syncStudio,note,refundProducer} from "./production";
 import { chooseGear, micQuote, type StudioAction } from "./gameSystems/studioGear";
@@ -643,7 +644,7 @@ function tickArcs(s: GameState): { firedChoice: boolean } {
       if (e.hype)   s.hype  = clamp(s.hype + e.hype, 0, 100);
     }
     // Fire the choice modal once we hit the trigger week.
-    if (s.week >= inst.fireOnWeek && !s.pendingArcChoice) {
+    if (s.week >= inst.fireOnWeek && !s.pendingArcChoice && !s.stories?.pending && !s.pendingTourAftercare) {
       s.pendingArcChoice = { arcId: inst.arcId, stepIndex: inst.currentStep };
       return { firedChoice: true };
     }
@@ -652,6 +653,7 @@ function tickArcs(s: GameState): { firedChoice: boolean } {
 }
 
 function arcEligible(arc: StoryArc, s: GameState): boolean {
+  if (!fitsCareer(arc.id,s)) return false;
   if (!hasStreaming(s.currentYear) && ["playlist_surprise", "streaming_payout", "sync_request"].includes(arc.id)) return false;
   if (s.completedArcs?.includes(arc.id)) return false;
   if (s.activeArcs?.some(a => a.arcId === arc.id && a.currentStep >= 0)) return false;
@@ -675,15 +677,15 @@ function arcEligible(arc: StoryArc, s: GameState): boolean {
 
 function maybeSpawnStory(s: GameState): void {
   // One story at a time, and never on top of another pending modal.
-  if (s.pendingArcChoice || s.pendingTourAftercare) return;
+  if (s.stories?.pending || s.pendingArcChoice || s.pendingTourAftercare) return;
   if (s.pendingFeatureRequests?.length) return;
-  if (s.activeArcs?.some(a => a.currentStep >= 0)) return;
+  if (s.activeArcs?.some(a => a.currentStep >= 0 && a.fireOnWeek<=s.week)) return;
   // Drop finished one-shot instances so activeArcs stays bounded over long runs.
   s.activeArcs = (s.activeArcs ?? []).filter(a => a.currentStep >= 0 || !getStoryArc(a.arcId)?.repeatable);
 
-  // Multi-week arcs stay rare (~6%/week); one-shot stories fill the rest (~20%).
+  // Allow a standalone story between chapters while keeping one classic arc active.
   const roll = Math.random();
-  const pool = roll < 0.06 ? STORY_ARCS : roll < 0.26 ? SCENARIO_STORIES : null;
+  const pool = roll < 0.05 && !s.activeArcs.some(a=>a.currentStep>=0) ? STORY_ARCS : roll < 0.18 ? SCENARIO_STORIES : null;
   if (!pool) return;
 
   const eligible = pool.filter(a => arcEligible(a, s));
@@ -1765,6 +1767,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   tickRivals(s);
   refreshInboundOffers(s);
   // Spawn first so a one-shot story can fire in the same week it appears.
+  tickStories(s);
   maybeSpawnStory(s);
   const storyCashBefore = s.money;
   const storyFameBefore = s.fame;
@@ -2067,7 +2070,7 @@ export function useGameState() {
     return s;
   }),[upd]);
   const doAdvance = useCallback(() => setState(prev => {
-    if(prev.week!==state.week)return prev;
+    if(prev.week!==state.week || prev.stories?.pending || prev.pendingArcChoice)return prev;
     const next = normalizeGameState(advanceWithSimulation(JSON.parse(JSON.stringify(prev)) as GameState));
     saveToDisk(next);
     return next;
@@ -3234,6 +3237,7 @@ export function useGameState() {
   // ── #5 Story Arcs: resolve a pending choice ─────────────
   // Apply the choice's immediate effect, push the choice into the path, then
   // either advance to the next step (with its delay) or mark the arc complete.
+  const doResolveStory = useCallback((id:string,index:number)=>upd(s=>resolveStory(s,id,index)),[upd]);
   const doResolveArcChoice = useCallback((arcId:string, choiceIdx:number)=>upd(s=>{
     if (!s.pendingArcChoice || s.pendingArcChoice.arcId !== arcId) return s;
     const arc = getStoryArc(arcId);
@@ -3243,7 +3247,7 @@ export function useGameState() {
     const step = arc.steps[inst.currentStep];
     if (!step) { s.pendingArcChoice = null; inst.currentStep = -1; return s; }
     const choice = step.choices[choiceIdx];
-    if (!choice) return s;
+    if (!choice || (choice.req?.money && choice.req.money>s.money)) return s;
 
     // If the choice carries an inline roll (e.g. lawsuit verdict), resolve it
     // now and merge the rolled effect into the base effect before applying.
@@ -3272,6 +3276,7 @@ export function useGameState() {
     if (e.saturation)  s.marketSaturation = Math.min(100, Math.max(0, (s.marketSaturation ?? 0) + e.saturation));
 
     // ArcChoice has no id field — record by index for the run history.
+    remember(s,arcId,step.title,choice.label,appliedResult,storyPhoto(arcId,s.currentYear));
     inst.choicePath.push(`${inst.currentStep}:${choiceIdx}`);
     s.pendingArcChoice = null;
 
@@ -3377,7 +3382,7 @@ export function useGameState() {
     doResolveLabelMoment,
     doAcceptFeatureRequest, doDismissFeatureRequests,
     doDropLabel, doDropManager,
-    doTakeVacation, doResolveArcChoice, doAbortTour,
+    doTakeVacation, doResolveStory, doResolveArcChoice, doAbortTour,
     doAutoGenerateTracks,
     doTakeStudioBreak, doPushThrough, doCancelStudioChoice,
     doCloseTourWrapPresentation, doCloseSigningPresentation,

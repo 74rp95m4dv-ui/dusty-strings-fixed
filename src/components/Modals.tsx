@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { fmt, fmtMoney, getStoryArc, type GameState } from "../gameLogic";
+import { fmt, fmtMoney, type GameState } from "../gameLogic";
 import type { LetterToEditor, NewspaperIssue, NewspaperStory } from "../nashvilleTimes";
 import { formatNewspaperDate } from "../newspaperFormat";
 import SignComponent from "./SignComponent";
@@ -560,46 +560,6 @@ export function NewspaperModal({ state, dismissNewspaper, doResolveNewspaperResp
             <button type="button" className="newspaper-close" onClick={dismissNewspaper} aria-label="Close newspaper">Fold the paper</button>
           </div>
         </footer>
-      </div>
-    </div>
-  );
-}
-
-export function ArcModal({ state, doResolveArcChoice }: any) {
-  if (!state.pendingArcChoice) return null;
-  const { arcId, stepIndex } = state.pendingArcChoice;
-  const arc = getStoryArc(arcId);
-  if (!arc) return null;
-  const step = arc.steps[stepIndex];
-  if (!step) return null;
-  // One-shot stories (converted random scenarios) show no arc kicker.
-  const isOneShot = !!arc.repeatable;
-  return (
-    <div className="modal-overlay">
-      <div className="modal-box">
-        <div className="modal-title">{step.title}</div>
-        {!isOneShot && (
-          <div style={{ fontSize: 11, color: "var(--amber)", fontFamily: "var(--mono)", marginBottom: 8 }}>
-            {arc.title}
-          </div>
-        )}
-        <div className="tip-text" style={{ marginBottom: 12, lineHeight: 1.6 }}>
-          {step.body}
-        </div>
-        <div className="modal-footer">
-          {step.choices.map((choice, i) => (
-            <button
-              key={i}
-              className={i === 0 ? "btn btn-lime btn-block" : "btn btn-ghost btn-block"}
-              onClick={() => doResolveArcChoice(arcId, i)}
-            >
-              <div>{choice.label}</div>
-              {choice.sub && (
-                <div style={{ fontSize: 11, opacity: 0.7, fontWeight: 400, marginTop: 2 }}>{choice.sub}</div>
-              )}
-            </button>
-          ))}
-        </div>
       </div>
     </div>
   );

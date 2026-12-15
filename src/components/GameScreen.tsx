@@ -1,3 +1,4 @@
+import {StoryScreen} from "./StoryScreen";
 import {schedule} from "../production";
 import { useEffect, useRef, useState } from "react";
 import { getCareerTierIdx, CAREER_TIERS, getMarketEra, hasStreaming, type LabelOffer } from "../gameLogic";
@@ -9,7 +10,7 @@ import OfficeTab from "./OfficeTab";
 import LiveTab from "./LiveTab";
 import {
   ReleaseModal, TourWrapModal, SigningModal, AwardModal, LabelMomentModal,
-  MilestoneModal, SignatureSongModal, NewspaperModal, ArcModal,
+  MilestoneModal, SignatureSongModal, NewspaperModal,
   FeatureModal, ManagerOfferModal, SignComponent, TourAftercareModal,
   ReleaseCinematic
 } from "./Modals";
@@ -242,7 +243,7 @@ const s = game.state;
       {s.awardPresentation && <AwardModal {...game} />}
       {s.milestonePresentation && <MilestoneModal {...game} />}
       {s.signaturePresentation && <SignatureSongModal {...game} />}
-      {s.pendingArcChoice && <ArcModal {...game} />}
+      {(s.pendingArcChoice || s.stories?.pending) && !tourIntro && <StoryScreen {...game} />}
       {s.pendingFeatureRequests?.length > 0 && <FeatureModal {...game} />}
       {activeOffer && (
         <LabelOfferModal

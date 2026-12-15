@@ -3022,11 +3022,11 @@ export const RANDOM_SCENARIOS: RandomEventScenario[] = [
   },
   {
     id:"opening_slot", emoji:"🎤", weight:6, title:"The Opening Slot", trigger:{minReleases:1,minFame:7},
-    body:"A call from a booking agent. A legitimate touring act with 60k fans just had their opener pull out. Three weeks on the road, real markets, real venues. They need you to leave in two days.",
+    body:"A call from a booking agent. A legitimate touring act with 60k fans just had their opener pull out. They need a guest for a single acoustic set tonight.",
     choices:[
-      { label:"Drop everything and take it", sub:"You'll blow off current commitments, but this exposure is real.",result:"Three weeks on the road with a real touring act. You watched how the pros move. The exposure was everything.",effect:{fame:13,fans:2400,energy:-35,hype:9}},
-      { label:"Negotiate to join midway through the run", sub:"Less ideal, but keeps your current obligations intact.",result:"You caught up with the tour in week two. Less exposure, but you didn't burn anything down to get there.",effect:{fame:6,fans:900,energy:-15}},
-      { label:"Stay home — the record comes first", sub:"Your current project doesn't get derailed.",result:"You turned it down. The music gets finished. You hope you made the right call.",effect:{hype:5,rep:4}},
+      { label:"Play the full opening set", sub:"A long set in front of a new crowd.",result:"The room was full before the headliner even arrived. You left the stage exhausted.",effect:{fame:13,fans:2400,energy:-35,hype:9}},
+      { label:"Offer a short guest spot", sub:"Less ideal, but keeps your current obligations intact.",result:"Three songs, a loud ovation and a ride home.",effect:{fame:6,fans:900,energy:-15}},
+      { label:"Stay home and write", sub:"Save your energy for new material.",result:"You turned it down. You filled a page with new lines. You hope you made the right call.",effect:{hype:5,rep:4}},
     ]
   },
   {
@@ -3052,7 +3052,7 @@ export const RANDOM_SCENARIOS: RandomEventScenario[] = [
     body:"Three hours before the biggest show on this run, the van dies on a stretch of I-40 with nothing in either direction. Triple-A is four hours out. The venue is 80 miles east. The show goes on in three hours.",
     choices:[
       { label:"Rent every car within 20 miles and drive", sub:"Expensive and chaotic, but the show goes on.",result:"You scattered across three rental cars, drove like hell, and hit the stage twelve minutes late. Nobody left.",effect:{money:-600,rep:6},req:{money:600}},
-      { label:"Call the venue and cancel", sub:"The honest move — but your rep takes a real hit.",result:"You called it. The promoter wasn't happy. The fans who drove two hours weren't either.",effect:{rep:-9,money:-300}},
+      { label:"Pay the promoter for a lift", sub:"A $300 ride. The promoter will remember the favor.",result:"A battered pickup got you there. The promoter wants a more reliable act next time.",effect:{rep:-9,money:-300}},
       { label:"Hitchhike and make the story part of the show", sub:"Total gamble — could be legendary, could be a disaster.",result:"You rolled in on the back of a flatbed. Told the whole story on stage.",effect:{},
         roll:{chance:0.65,onSuccess:{rep:11,fans:350},successMsg:"You rolled in on the back of a flatbed, told the story on stage, and the crowd lost it. A photographer was there.",onFail:{rep:-5,energy:-20},failMsg:"You made it barely. The set was rough. The story doesn't redeem a bad performance."}},
     ]
@@ -3110,14 +3110,14 @@ export const RANDOM_SCENARIOS: RandomEventScenario[] = [
     id:"burnout_warning", emoji:"🛌", weight:6, title:"Burnout Warning",
     body:"Your closest road companion sits you down after a show that should have felt good but didn't. 'When's the last time you slept more than five hours? When did this stop being fun?' You've been pushing hard the whole run.",
     choices:[
-      { label:"Take the whole week off — truly off", sub:"Full recovery. You lose a week but come back yourself.",result:"You slept. You cooked something. You didn't open the recording software. You came back different — in the right way.",effect:{energy:65,rep:2}},
-      { label:"Take one day and push through", sub:"Partial recovery. The grind continues, somewhat.",result:"You took Sunday. Monday you were back at it. The tank isn't full, but it's better.",effect:{energy:28,hype:3}},
+      { label:"Take a quiet night off", sub:"Leave the phone off until morning.",result:"You slept. You cooked something. You didn't open the recording software. You came back different — in the right way.",effect:{energy:65,rep:2}},
+      { label:"Take a nap and push through", sub:"Partial recovery. The grind continues, somewhat.",result:"You took Sunday. Monday you were back at it. The tank isn't full, but it's better.",effect:{energy:28,hype:3}},
       { label:"See your doctor before it gets worse", sub:"Costs money. Recovers meaningful energy.",result:"The doctor said nothing you didn't already know. But you listened this time.",effect:{money:-300,energy:50},req:{money:300}},
     ]
   },
   {
     id:"bootleg", emoji:"📼", weight:4, title:"The Bootleg", trigger:{minReleases:1},
-    body:"Someone's been selling a Bandcamp bootleg of your Nashville show last March for $6 a download. 190 sales. The recording is actually good — better than good. And your name is on it.",
+    body:"Someone's been selling a Bandcamp bootleg of your Nashville set for $6 a download. 190 sales. The recording is actually good — better than good. And your name is on it.",
     choices:[
       { label:"Send a takedown — it's your name, your show", sub:"It goes away, but so does a conversation happening around it.",result:"Bandcamp complied. The listing is down. It's over.",effect:{rep:-2}},
       { label:"Reach out and negotiate a revenue split", sub:"Could turn into something. Could go nowhere.",result:"You sent the message.",effect:{},
@@ -3214,11 +3214,11 @@ export const RANDOM_SCENARIOS: RandomEventScenario[] = [
   },
   {
     id:"label_renegotiation", emoji:"📋", weight:2, title:"The Label Renegotiation", trigger:{hasLabel:true},
-    body:"Your label's A&R contact reaches out. They want to talk about your next album deal — better advance, more marketing support, but an exclusivity clause and a tighter delivery timeline. Their lawyer is already involved.",
+    body:"Your label's A&R contact reaches out. They want to talk about your next album deal — a one-off publicity bonus in exchange for approving their ad copy. Their lawyer is already involved.",
     choices:[
       { label:"Negotiate hard — push for full creative control", sub:"Could get you more. Could cool the relationship.",result:"You negotiated.",effect:{},
-        roll:{chance:0.50,onSuccess:{money:5000,rep:5},successMsg:"They blinked. You got the clause removed and a $5k advance bump. Your lawyer earned their fee.",onFail:{rep:-4},failMsg:"They held firm. You signed anyway, slightly worse off than before. The relationship has a new temperature."}},
-      { label:"Accept the terms — stability matters right now", sub:"Less risk. Less leverage next time.",result:"You signed. The advance arrived the following week. The timeline is real now.",effect:{money:2000,rep:2}},
+        roll:{chance:0.50,onSuccess:{money:5000,rep:5},successMsg:"They blinked. You kept final say and landed a $5k bonus. Your lawyer earned their fee.",onFail:{rep:-4},failMsg:"They held firm. The bonus fell through. The relationship has a new temperature."}},
+      { label:"Accept the terms — stability matters right now", sub:"Less risk. Less leverage next time.",result:"You approved the ad. A $2,000 bonus landed in your account.",effect:{money:2000,rep:2}},
       { label:"Walk away from the renegotiation entirely", sub:"Keeps your current terms. Sends a message.",result:"You told them your current deal was fine. The room went quiet. They said they'd be in touch. Word travels.",effect:{rep:7,hype:6}},
     ]
   },
@@ -3262,11 +3262,11 @@ export const RANDOM_SCENARIOS: RandomEventScenario[] = [
   },
   {
     id:"family_emergency", emoji:"📞", weight:6, title:"The Phone Call",
-    body:"Your sister calls at 11pm. Mom's in the hospital. Nothing critical yet, but it could be. You're three states away with two club shows this weekend that are already sold out. Refunds would take a chunk.",
+    body:"Your sister calls at 11pm. Mom's in the hospital. Nothing critical yet, but it could be. You are on the road. A return flight between sets would use up your emergency cash.",
     choices:[
-      { label:"Cancel the shows, fly home tonight", sub:"Family first. The career holds.",result:"You were at her bedside by morning. She squeezed your hand. The promoters were understanding. Most of them.",effect:{money:-1500,rep:-3,energy:-15}},
-      { label:"Play the shows, drive home Monday", sub:"Hold the obligations. Hope it's not the worst.",result:"You played both nights. You weren't fully there. By Monday morning Mom was stable. Your sister was tired.",effect:{rep:2,hype:-4}},
-      { label:"Move the Sunday show to a livestream", sub:"Compromise. Costs less, costs something.",result:"You played Saturday in person, streamed Sunday from a hotel room near the hospital. Smaller crowd online but real.",effect:{money:-400,rep:5,fans:180}},
+      { label:"Fly home between dates", sub:"A $1,500 flight and a hard trip back.",result:"You were at her bedside by morning. She squeezed your hand. You barely made it back for soundcheck.",effect:{money:-1500,rep:-3,energy:-15}},
+      { label:"Call from the road", sub:"Hold the obligations. Hope it's not the worst.",result:"You stayed on the line until morning. Mom was stable. Your sister was tired.",effect:{rep:2,hype:-4}},
+      { label:"Send money for a hotel", sub:"Give your sister somewhere to rest.",result:"Your sister finally slept. She called after breakfast to say thanks.",effect:{money:-400,rep:5}},
     ]
   },
   {
@@ -3379,7 +3379,7 @@ export const RANDOM_SCENARIOS: RandomEventScenario[] = [
       { label:"Take the trade — empty stages aren't worth playing", sub:"Smaller slot, real audience.",result:"You moved to the 4pm slot on a smaller stage. Played to 1,200 people who actually stayed. Sold out of merch.",effect:{fame:7,fans:1500,money:600}},
       { label:"Hold your slot — make it count anyway", sub:"Pride play. Could pay off, could embarrass.",result:"You played to about 80 stragglers.",effect:{},
         roll:{chance:0.40,onSuccess:{fame:10,rep:10,fans:1000},successMsg:"You played like the stage was full. By song five it nearly was — fans drifting from the main stage. The booker noticed.",onFail:{rep:-4,fame:3,fans:150},failMsg:"You played to a half-empty field. Did your job. The booker didn't book you again that year."}},
-      { label:"Cancel and ask for a better slot next year", sub:"Bold move. Probably burns the bridge.",result:"You pulled out. The booker was diplomatic on the phone, less so to her colleagues. You weren't on next year's announcement.",effect:{rep:-6,hype:6}},
+      { label:"Complain about the billing", sub:"Bold move. Probably burns the bridge.",result:"Your complaint got around. The booker kept your slot and stopped returning calls.",effect:{rep:-6,hype:6}},
     ]
   },
   {
@@ -3433,7 +3433,7 @@ export const RANDOM_SCENARIOS: RandomEventScenario[] = [
     id:"hometown_honor", emoji:"🏅", weight:3, title:"Hometown Honor", trigger:{minFame:25,minReleases:2},
     body:"Your hometown wants to put on 'Day' for you — a parade, a key to the city, a free concert in the park. The mayor calls personally. He'd like you to be there in three weeks. He says your high school music teacher is alive and would love to see you.",
     choices:[
-      { label:"Go all in — full day, full show", sub:"Costs a tour day. Means everything to home.",result:"You played the park, hugged your music teacher, and rode in a parade in the back of a pickup. Half the town was there. So was your sister.",effect:{rep:10,fans:600,fame:6,energy:-12,money:-500}},
+      { label:"Go all in — full day, full show", sub:"Travel costs $500. Means everything to home.",result:"You played the park, hugged your music teacher, and rode in a parade in the back of a pickup. Half the town was there. So was your sister.",effect:{rep:10,fans:600,fame:6,energy:-12,money:-500}},
       { label:"Show up for the ceremony, skip the concert", sub:"Honored. Not exhausted.",result:"You did the parade and the speeches and went home. The teacher cried. So did you, a little.",effect:{rep:6,fans:200,fame:3,energy:-5}},
       { label:"Send a video and a thank-you", sub:"Keep the road. Lose the moment.",result:"They played your video at the ceremony. The crowd applauded. The mayor never quite returned your next call.",effect:{rep:2,fame:1}},
     ]
@@ -4200,6 +4200,7 @@ export interface RecordingProject {
   minTracks: number;
   maxTracks: number;
   marketingBudget: number;
+  weddingHold?: boolean;
   studioBreakThisWeek?: boolean;
   pushThroughThisWeek?: boolean;
   pushThroughCount?: number;
@@ -4771,6 +4772,7 @@ export function pickRivalTitle(genre: Genre, rng: () => number): string {
 // arc) and applies effects. Steps can also have passive weekly effects while
 // they're "ticking down." Triggers fire arcs based on game state milestones.
 export interface ArcChoice {
+  req?: ScenarioChoice["req"];
   label: string;
   sub: string;
   result: string;
@@ -4867,7 +4869,7 @@ export const STORY_ARCS: StoryArc[] = [
             nextStep:-1, finale:true },
         ] },
       { emoji:"📰", title:"The Story Breaks", delay:2,
-        body:"You ignored him. He went to a music industry blog. Now there's a 3,000-word piece running tomorrow titled \"The Star Who Forgot Who Made Them.\" Your phone won't stop.",
+        body:"You ignored him. He called the music desk at the paper. Now there's a 3,000-word piece running tomorrow titled \"The Star Who Forgot Who Made Them.\" Your phone won't stop.",
         choices:[
           { label:"Settle now — pay double to make it go away.", sub:"$12,000 · Story partially buried.",
             result:"You paid. The piece ran shorter and softer. Damage controlled, but the bruise is there.",
@@ -5041,6 +5043,7 @@ export function scenarioToArc(scenario: RandomEventScenario): StoryArc {
       delay: 0,
       choices: scenario.choices.map(choice => ({
         label: choice.label,
+        req: choice.req,
         sub: choice.sub,
         result: choice.result,
         effect: choice.effect,
@@ -5200,6 +5203,7 @@ export interface GameState {
   // ── #5 Multi-week story arcs — branching narratives spanning weeks ──
   activeArcs: ArcInstance[];
   completedArcs: string[]; // arc ids that already played out (don't re-fire)
+  stories?: import("./gameSystems/storyBook").StoryBook;
   pendingArcChoice: { arcId: string; stepIndex: number } | null;
   // game over
   gameOverReason?: string;

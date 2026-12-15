@@ -1,3 +1,4 @@
+import {StoryJournal} from "./StoryScreen";
 import { useState } from "react";
 import {
   AWARDS, CAREER_TIERS, buildChart, fmt, fmtMoney,
@@ -9,10 +10,10 @@ import { formatNewspaperDate } from "../newspaperFormat";
 import type { GameController } from "../useGameState";
 import ScenePanel from "./scene/ScenePanel";
 
-type CareerSubtab = "overview" | "scene" | "ledger" | "press" | "legacy";
+type CareerSubtab = "stories" | "overview" | "scene" | "ledger" | "press" | "legacy";
 type CareerTabProps = Pick<GameController, "state" | "openArchivedNewspaper" | "doSceneAction" | "doClaimScenePerk">;
 
-const CAREER_SUBTABS: ReadonlyArray<CareerSubtab> = ["overview", "scene", "ledger", "press", "legacy"];
+const CAREER_SUBTABS: ReadonlyArray<CareerSubtab> = ["overview", "scene", "stories", "ledger", "press", "legacy"];
 
 export default function CareerTab({ state, openArchivedNewspaper, doSceneAction, doClaimScenePerk }: CareerTabProps) {
   const [sub, setSub] = useState<CareerSubtab>("overview");
@@ -71,6 +72,7 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
         ))}
       </div>
 
+      {sub === "stories" && <StoryJournal state={state} />}
       {sub === "overview" && (
         <div className="stagger-1 career-grid">
           <section className="card career-hub-hero">

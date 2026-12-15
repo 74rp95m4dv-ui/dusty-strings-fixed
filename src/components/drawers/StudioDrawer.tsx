@@ -992,6 +992,7 @@ function Session(g: Props) {
                 {["Normal", "Light", "Break", "Push through"].map((v, i) => (
                   <button
                     key={v}
+                    disabled={p.weddingHold}
                     aria-pressed={
                       (p.studioBreakThisWeek
                         ? 2
@@ -1014,7 +1015,7 @@ function Session(g: Props) {
                 ))}
               </div>
               <p>
-                {r.light
+                {p.weddingHold ? "Wedding gig booked. Sessions resume next week. Reserved rent is still due." : r.light
                   ? "Half capacity this week."
                   : p.studioBreakThisWeek
                     ? `Recover up to ${REST_ENERGY} energy and reduce burnout by up to 8. Reserved rent is still due.`

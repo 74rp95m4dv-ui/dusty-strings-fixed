@@ -5,7 +5,7 @@ import {mkdirSync, readdirSync, readFileSync, writeFileSync} from "node:fs";
 // Build from source, so the portable edition and web edition share all gameplay.
 const {output} = await build({
   configFile:false, plugins:[react()], publicDir:false,
-  build:{write:false,assetsInlineLimit:1024*1024,cssCodeSplit:false,modulePreload:false,
+  build:{write:false,assetsInlineLimit:4*1024*1024,cssCodeSplit:false,modulePreload:false,
     rollupOptions:{output:{inlineDynamicImports:true}}}
 });
 const images={};

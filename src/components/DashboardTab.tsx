@@ -66,7 +66,7 @@ export default function DashboardTab(props: DashboardProps) {
   const studio=()=>props.onOpenDrawer("studio");
   const review=()=>s.pendingOpeningActOffers?.length?props.onSwitchTab("live","offers"):
     s.pendingFestivalOffers?.length?props.onSwitchTab("live","festivals"):s.pendingFeatureRequests?.length?props.onOpenDrawer("offers"):props.onSwitchTab("office");
-  const lead=p? [p.studioBreakThisWeek?"Studio break":stage==="recording"?"Recording session":stage==="complete"?"Session complete":stage+" session",p.title,
+  const lead=p? [p.weddingHold?"Wedding gig":p.studioBreakThisWeek?"Studio break":stage==="recording"?"Recording session":stage==="complete"?"Session complete":stage+" session",p.title,
     [p.type,p.tracks.length+" "+(p.tracks.length===1?"track":"tracks"),getStudio(p.studioId)?.name].join("  ·  "),"Continue recording"] :
     stop?["On tour",stop.cityName,stop.venueName,"View next show"]:
     street?["Street circuit",s.city,street.pendingPerformance?.name??"Build a following, one set at a time.","View street circuit"]:

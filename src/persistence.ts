@@ -21,7 +21,7 @@ export type LoadResult<T> =
 
 const TRANSIENT_STATE_KEYS = new Set([
   "pendingEvent", "modal", "pendingNewspaperJson", "releasePresentation", "tourWrapPresentation",
-  "signingPresentation", "awardPresentation", "milestonePresentation", "pendingArcChoice",
+  "signingPresentation", "awardPresentation", "milestonePresentation",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {

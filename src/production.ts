@@ -222,6 +222,7 @@ export function estimate(s: GameState, p: RecordingProject) {
     for (const festival of s.festivalBookings ?? [])
       if (!festival.completed && festival.performanceWeek === week)
         preview.energy = Math.max(0, preview.energy - 12);
+    project.weddingHold = false;
     r.light = project.studioBreakThisWeek = project.pushThroughThisWeek = false;
     r.fatigue = 0;
     r.disruption = undefined;
@@ -305,7 +306,7 @@ function allocate(s: GameState, road: ReturnType<typeof itinerary>[number] | und
   const done = p.pipelineStage === "complete";
   const rental = r.reserved
     ? r.rate
-    : done || p.studioBreakThisWeek || !cap
+    : done || p.weddingHold || p.studioBreakThisWeek || !cap
       ? 0
       : rent(s, p);
   const missing = Math.max(0, p.minTracks - p.tracks.length);
@@ -361,7 +362,7 @@ function allocate(s: GameState, road: ReturnType<typeof itinerary>[number] | und
   const push = !!p.pushThroughThisWeek;
   for (const a of rows) {
     if (
-      p.studioBreakThisWeek ||
+      p.weddingHold || p.studioBreakThisWeek ||
       missing ||
       a.pin === 0 ||
       r.disruption?.track === a.key
@@ -389,7 +390,7 @@ function allocate(s: GameState, road: ReturnType<typeof itinerary>[number] | und
   }
   const exhausted = energy > s.energy;
   if (exhausted) burnout += 12;
-  if (p.studioBreakThisWeek) burnout = -Math.min(8, s.burnout || 0);
+  if (p.studioBreakThisWeek && !p.weddingHold) burnout = -Math.min(8, s.burnout || 0);
   const risk = used
     ? Math.min(
         35,
@@ -415,7 +416,7 @@ function allocate(s: GameState, road: ReturnType<typeof itinerary>[number] | und
   if(road && !done) warnings.push(road.rest?"Recovery week. Studio on hold.":road.dates.length+" shows · "+cap+" studio slots available.");
   if (!used && !done)
     warnings.push(
-      p.studioBreakThisWeek
+      p.weddingHold ? "Wedding gig booked. Studio work resumes next week." : p.studioBreakThisWeek
         ? "Break selected. Production will hold."
         : missing
           ? "Add " + missing + " more track(s) to start."
@@ -617,6 +618,7 @@ export function runStudio(s: GameState, accounting: WeeklyLedgerExtras, calendar
   };
   s.log.unshift({ week: s.week, msg: notes.join(" / "), type: "neutral" });
   r.light = false;
+  p.weddingHold = false;
   p.studioBreakThisWeek = false;
   p.pushThroughThisWeek = false;
   syncStudio(s);

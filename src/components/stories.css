@@ -1,0 +1,204 @@
+body:has(.ds-story[open]) {
+  overflow: hidden;
+}
+dialog.ds-story {
+  box-sizing: border-box;
+  background: #151a21;
+  color: #f7f6f3;
+  border: 0;
+  margin: auto;
+  padding: 0;
+  width: min(94vw, 950px);
+  max-width: none;
+  max-height: 94dvh;
+  overflow: auto;
+  border-radius: 12px;
+  overscroll-behavior: contain;
+  font-family: "IBM Plex Sans", sans-serif;
+  box-shadow: 0 22px 90px #0009;
+}
+.ds-story::backdrop {
+  background: #06090ee8;
+}
+.ds-story header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 24px;
+  gap: 8px;
+}
+.ds-story header i {
+  font:
+    italic bold 22px Georgia,
+    serif;
+  letter-spacing: -1px;
+}
+.ds-story header span,
+.ds-story small,
+.ds-journal small {
+  font:
+    600 12px "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.ds-story article {
+  display: grid;
+  grid-template-columns: 45% 1fr;
+  min-height: 430px;
+}
+.ds-still {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: #211e1d;
+  container-type: size;
+}
+.ds-still > div {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: max(102cqw, 136cqh);
+  aspect-ratio: 4/3;
+  background: url("../stories.png") no-repeat;
+  background-size: 300% 400%;
+}
+.ds-story section {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(22px, 3.2vw, 42px);
+  overflow-wrap: anywhere;
+}
+.ds-story small,
+.ds-journal small {
+  color: #ffc49e;
+}
+.ds-story h1 {
+  font:
+    700 clamp(30px, 4vw, 43px) / 1.06 "IBM Plex Sans",
+    sans-serif;
+  letter-spacing: -0.04em;
+  margin: 10px 0 14px;
+  outline: 0;
+}
+.ds-story p {
+  font-size: 18px;
+  line-height: 1.41;
+  color: #f5f4f0;
+  margin: 0 0 26px;
+}
+.ds-story section > div {
+  display: grid;
+  gap: 10px;
+}
+.ds-story button {
+  display: grid;
+  position: relative;
+  text-align: left;
+  gap: 3px;
+  white-space: normal;
+  border: 1px solid #727680;
+  padding: 15px 48px 13px 15px;
+  background: #1c222a;
+  color: #fafafa;
+  border-radius: 9px;
+  min-height: 64px;
+  cursor: pointer;
+  font: inherit;
+}
+.ds-story button:first-child:enabled {
+  background: #c8c6ff;
+  color: #10141f;
+  border-color: transparent;
+}
+.ds-story button strong {
+  font-size: 20px;
+  line-height: 1.18;
+}
+.ds-story button span {
+  font-size: 15px;
+  line-height: 1.28;
+}
+.ds-story button b {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  font: 24px sans-serif;
+}
+.ds-story button:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+.ds-story button:focus-visible {
+  outline: 3px solid #ffa66b;
+  outline-offset: 2px;
+}
+.ds-story button:hover:enabled {
+  filter: brightness(1.1);
+}
+.ds-journal {
+  max-width: 780px;
+  margin: auto;
+}
+.ds-journal article {
+  display: grid;
+  grid-template-columns: clamp(84px, 21vw, 160px) 1fr;
+  gap: 18px;
+  padding: 18px 0;
+  border-top: 1px solid #ffffff30;
+  overflow-wrap: anywhere;
+}
+.ds-journal .ds-still {
+  aspect-ratio: 4/3;
+  border-radius: 5px;
+}
+.ds-journal h3 {
+  margin: 5px 0;
+  font-size: 21px;
+}
+.ds-journal p {
+  margin: 4px 0;
+  color: #c3c9d2;
+}
+@media (max-width: 730px) {
+  dialog.ds-story {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  .ds-story header {
+    padding: 12px 17px;
+  }
+  .ds-story header span {
+    font-size: 11px;
+  }
+  .ds-story article {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100% - 51px);
+  }
+  .ds-story .ds-still {
+    height: clamp(155px, 36dvh, 80vw);
+    flex: none;
+  }
+  .ds-story section {
+    flex: 1;
+    padding: 20px;
+    justify-content: flex-start;
+  }
+  .ds-story section > div {
+    margin: auto -6px 0;
+  }
+  .ds-story h1 {
+    font-size: clamp(30px, 9.4vw, 42px);
+  }
+  .ds-story p {
+    font-size: clamp(16px, 4.9vw, 20px);
+    margin-bottom: 20px;
+  }
+}

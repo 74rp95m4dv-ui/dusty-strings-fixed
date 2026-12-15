@@ -1,3 +1,4 @@
+import {Performance} from "./Concert";
 import {StoryScreen} from "./StoryScreen";
 import {schedule} from "../production";
 import { useEffect, useRef, useState } from "react";
@@ -141,6 +142,7 @@ const s = game.state;
     setViewingOffer(null);
   };
 
+  if(s.pendingSet||s.showRecap)return <Performance {...game}/>;
   const activeOffer = viewingOffer ? s.pendingLabelOffers.find(offer => offer.labelId === viewingOffer.labelId) ?? viewingOffer : null;
   const officeAlerts = (s.pendingLabelOffers?.length || 0) + (s.pendingManagerOffers?.length || 0) + (s.pendingPublishingOffers?.length || 0) + (s.pendingSyncOffers?.length || 0);
   const liveAlerts = (s.pendingOpeningActOffers?.length || 0) + (s.pendingFestivalOffers?.length || 0);

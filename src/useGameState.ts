@@ -1,3 +1,4 @@
+import {makeNight,playSet,autoSet,readRoom,Soundcheck,type Mode,type StageAction} from "./gameSystems/concert";
 import {tickStories,resolveStory,remember,storyPhoto,fitsCareer} from "./gameSystems/storyBook";
 import {calendar, commitments, itinerary, editRoute, outlook, performanceCost, type RouteEdit, type Launch} from "./calendar";
 import {studioProject,cancelBooking,cohesion,runStudio,syncStudio,note,refundProducer} from "./production";
@@ -93,7 +94,7 @@ import {
   distributeReleaseStreams,
   evaluateSignatureSong,
   getSongOriginOptions,
-  recordLivePerformance,
+
 } from "./gameSystems/songbook";
 import { computeShowFill, computeShowTicket, SHOW_DEMAND_VARIANCE } from "./gameSystems/liveDemand";
 import { forecastRoute } from "./gameSystems/venueForecast";
@@ -826,11 +827,10 @@ function resolveTourShow(
   const fill = fillResult.fill;
   const seats = fillResult.seats;
   const fillPct = Math.floor(fill * 100);
-  // The signature song is the encore. Hearing it sung back is worth a little
-  // extra loyalty, but never enough to replace the setlist itself.
-  const encore = recordLivePerformance(s);
-  const encoreFanBonus = encore ? Math.floor(seats * 0.006) : 0;
-  const encoreRepBonus = encore ? (fill >= 0.7 ? 0.5 : 0.25) : 0;
+  const night=makeNight(s,show,seats,liveVenueCap,setlistSatisfaction?.score);
+  const {room,response,manual}=playSet(s,night);
+  const encore=room.encore ? room.song : null;
+  const reception=Math.min(1.12,Math.max(.88,1+(response-65)*.004));
   const ticket = ticketPrice(computeShowTicket({
     venueTier: show.venueTier,
     fame: s.fame,
@@ -842,7 +842,7 @@ function resolveTourShow(
   const booking=show.booking ?? quote(s,show,s.city);
   const legacyFee=booking.modern ? 0 : show.venueTier<=2 ? Math.floor(roll(120,350))
     : show.venueTier===3 ? Math.floor(roll(200,600)) : -Math.floor(show.venueTier*180*venueCostMod*liveVenueCostMod);
-  const receipt=settle(s,show,booking,seats,ticket,legacyFee,booking.modern?roll(.85,1.15):1);
+  const receipt=settle(s,show,booking,seats,ticket,legacyFee,booking.modern?roll(.85,1.15)*reception:1);
   const doorGross=dollars(receipt.gross), labelCut=dollars(receipt.cut), net=dollars(receipt.net);
   const crew=dollars(receipt.costs.Crew??receipt.costs["Band, crew & drivers"]??0);
   s.money=roundCash(s.money+dollars(receipt.cash));
@@ -851,7 +851,7 @@ function resolveTourShow(
   if (booking.modern && booking.cross && s.currentLabel?.labelId===booking.labelId && s.currentLabel?.signedAtWeek===booking.signed) {
     collectLabelShare(s,labelCut+dollars(receipt.goods.expenses["Label merchandise"]),accounting);
   }
-  const fG=Math.floor(seats*0.3*((show.genreMod[s.genre]??1)>1.2?1.2:1) * venueFanMod) + setlistFanBonus + encoreFanBonus;
+  const fG=seats===0?0:Math.floor(reception*seats*0.3*((show.genreMod[s.genre]??1)>1.2?1.2:1) * venueFanMod) + setlistFanBonus;
   s.fans+=fG;
   // The local scene remembers who played, how full the room was, and whether
   // the night was worth talking about.
@@ -859,14 +859,14 @@ function resolveTourShow(
   // Live shows convert casuals → superfans (in-person bond). ~8% of attending
   // seats become superfans, scaled by fill (a packed room makes more loyalists).
   const casualsAvail = Math.max(0, s.fans - (s.superfans ?? 0));
-  const sfG = Math.min(casualsAvail, Math.floor(seats * 0.08 * Math.max(0.4, fill)));
+  const sfG = Math.min(casualsAvail, Math.floor(seats * 0.08 * Math.max(0.4, fill) * (.7+room.bond*.005)));
   s.superfans = (s.superfans ?? 0) + sfG;
-  s.energy = Math.max(0, s.energy - performanceCost(show.venueTier));
+  s.energy = Math.max(0, s.energy - room.cost);
   s.totalShows++; s.tourFatigue=Math.min(100,s.tourFatigue+(s.currentCareerIdentity === "independent_spirit" ? 8 : 10));
   addIdentityScore(s, "road_warrior", fill >= 0.7 ? 2 : 1);
   activeTour.demandDecayIndex++;
   const repG=fill>=0.7?(archHas(s.archetype,"showRepBonus")?archVal(s.archetype)*3:3):fill>=0.4?1:-2;
-  s.rep=clamp(s.rep+repG+venueRepMod+setlistRepBonus+encoreRepBonus+sceneCtx.repBonus,0,100);
+  s.rep=clamp(s.rep+repG+venueRepMod+setlistRepBonus+(response>=77?.5:response<45?-.5:0)+sceneCtx.repBonus,0,100);
 
   // ── Update Venue Reputation ──
   if (!s.venueReputations) s.venueReputations = {};
@@ -890,7 +890,11 @@ function resolveTourShow(
   s.log.unshift({ week:s.week, msg:`${show.cityName}: regional demand ${Math.round((regionalDemand.multiplier - 1) * 100)}%; live repertoire ${Math.round((getLiveCatalogMultiplier(s) - 1) * 100)}%. Regional following grew.`, type:"neutral" });
   if (!s.tourHistory) s.tourHistory=[];
   const gross = doorGross;
+  if(night.request && room.played.has(night.request.id) && seats>0){
+    remember(s,"local-request","Back at "+show.venueName,night.request.title,"A listener remembered the set from week "+night.prior+" in "+show.cityName+".",3);
+  }
   s.tourHistory.unshift({
+    live:{tier:show.venueTier,song:room.song,moment:seats?room.moment:"Empty room. No one heard the set.",excitement:room.excitement,bond:room.bond,quality:room.quality,cost:room.cost,encore:room.encore,fans:fG,loyal:sfG,manual},
     week:s.week, cityName:show.cityName, venueName:show.venueName,
     venueCap: liveVenueCap, seats, attendancePct: fillPct,
     ticket, gross, crew, travelCost:dollars(booking.travelPaid), labelCut, net, receipt,
@@ -912,8 +916,7 @@ function resolveTourShow(
     : "";
   s.log.unshift({week:s.week,msg:`Show: ${show.cityName} @ ${show.venueName} — ${fillPct}% full, ${fmtMoney(net)} net${sfNote}${setlistNote}${forecastNote}${sceneNote}${encoreNote}`,type:net>0?"good":"bad"});
   activeTour.progress++;
-  // Each show on the road burns you down a notch.
-  s.burnout = Math.min(100, (s.burnout ?? 0) + 4);
+  s.burnout = Math.min(100, (s.burnout ?? 0) + (room.extra>=7?6:4));
 
   return {
     played: true, cancelled: false, cityName: show.cityName, venueName: show.venueName,
@@ -1449,7 +1452,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
       notifType = "bad";
     }
 
-    if (playedThisWeek > 0 && !s.pendingTourAftercare) {
+    if (playedThisWeek > 0 && !s.pendingTourAftercare && !s.pendingSet) {
       const cancelNote = cancelledThisWeek > 0 ? ` · ${cancelledThisWeek} date cancelled` : "";
       if (playedThisWeek === 1 && lastShow) {
         notifMsg = `${lastShow.cityName}: ${lastShow.seats} fans · ${fmtMoney(lastShow.net)} net${lastShow.setlistLabel ? ` · Setlist: ${lastShow.setlistLabel}` : ""}${cancelNote}`;
@@ -1781,7 +1784,46 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   return s;
 }
 
-export function advanceWithSimulation(prev: GameState): GameState {
+// A checkpoint stores only the choices and the last committed week. Run on
+// a private copy so no charge, random draw or studio slot commits until the
+// entire itinerary has settled. The saved seed reproduces each earlier date.
+export function advanceWithSimulation(prev:GameState):GameState {
+  if(prev.pendingSet || prev.showRecap) return prev;
+  return runWeek(prev);
+}
+function runWeek(prev:GameState):GameState{
+  const draft=structuredClone(prev);
+  if(draft.showMode==="featured" && draft.tourActive){
+    const dates=itinerary(draft)[0]?.dates??[];
+    if(!dates.some(d=>d.index===draft.featuredStop))draft.featuredStop=dates[0]?.index;
+  }
+  try{
+    const result=settleWeek(draft);
+    if(prev.pendingSet && result.week>prev.week)result.showRecap=true;
+    delete result.pendingSet;
+    delete result.featuredStop;
+    return result;
+  }catch(error){
+    if(!(error instanceof Soundcheck))throw error;
+    return {...prev,pendingSet:error.pending};
+  }
+}
+
+export function answerSet(prev:GameState,action:StageAction):GameState{
+  const current=prev.pendingSet;
+  if(!current||current.night.index!==action.index)return prev;
+  const n=current.night, chosen=current.answers[n.index]??[];
+  if(action.step!==chosen.length)return prev;
+  const skipWeek=action.key==="week";
+  const room=readRoom(n,chosen);
+  const simulate=skipWeek||action.key==="sim";
+  if(!simulate&&!room.options.some(m=>m.key===action.key && m.energy<=room.left))return prev;
+  const moves=simulate?autoSet(n,chosen):[...chosen,action.key];
+  const next={...prev,pendingSet:{night:n,answers:{...current.answers,[n.index]:moves},skipWeek}};
+  return moves.length===3?runWeek(next):next;
+}
+
+function settleWeek(prev: GameState): GameState {
   if (prev.pendingTourAftercare) return JSON.parse(JSON.stringify(prev)) as GameState;
   const before = JSON.parse(JSON.stringify(prev)) as GameState;
   const loanBalanceBefore = before.activeLoan?.remainingBalance ?? 0;
@@ -2069,9 +2111,25 @@ export function useGameState() {
     else s.finance[choice]=!s.finance[choice];
     return s;
   }),[upd]);
+  const setSpotlightSong=useCallback((slot:number,id:string)=>upd(s=>{
+    const songs=s.spotlightSongs??=["","",""];
+    songs[slot]=id;
+    return s;
+  }),[upd]);
+  const configureShow=useCallback((mode:Mode,index?:number)=>upd(s=>{
+    s.showMode=mode;s.featuredStop=index;return s;
+  }),[upd]);
+  const perform=useCallback((action:StageAction)=>setState(prev=>{
+    const result=answerSet(prev,action);
+    if(result===prev)return prev;
+    const next=normalizeGameState(result);
+    saveToDisk(next);
+    return next;
+  }),[]);
+  const closeShow=useCallback(()=>upd(s=>{delete s.showRecap;return s}),[upd]);
   const doAdvance = useCallback(() => setState(prev => {
-    if(prev.week!==state.week || prev.stories?.pending || prev.pendingArcChoice)return prev;
-    const next = normalizeGameState(advanceWithSimulation(JSON.parse(JSON.stringify(prev)) as GameState));
+    if(prev.week!==state.week || prev.pendingSet || prev.showRecap || prev.stories?.pending || prev.pendingArcChoice)return prev;
+    const next = normalizeGameState(advanceWithSimulation(prev));
     saveToDisk(next);
     return next;
   }), [state.week]);
@@ -3369,7 +3427,7 @@ export function useGameState() {
   }),[upd]);
 
   return {
-    state, hasSave, saveIssue, restoreBackup, dismissSaveIssue, advance:doAdvance, doDismissEvent, doResolveTourAftercare, dismissModal, dismissNewspaper, openArchivedNewspaper, doResolveNewspaperResponse,
+    state, setSpotlightSong, configureShow, perform, closeShow, hasSave, saveIssue, restoreBackup, dismissSaveIssue, advance:doAdvance, doDismissEvent, doResolveTourAftercare, dismissModal, dismissNewspaper, openArchivedNewspaper, doResolveNewspaperResponse,
     doCloseReleasePresentation,
     doFinancialChoice,
     goToMenu, goToSetup, beginNewCareer, loadGame, clearSave, startNewGame,

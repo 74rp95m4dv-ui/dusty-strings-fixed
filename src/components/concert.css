@@ -1,0 +1,445 @@
+body:has(dialog.gig[open]) {
+  overflow: hidden;
+}
+dialog.gig {
+  --honey: #ffbd78;
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  margin: auto;
+  width: min(96vw, 1100px);
+  max-width: none;
+  max-height: 95dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0;
+  border: 1px solid #ffffff27;
+  border-radius: 12px;
+  background: #151a21;
+  color: #fff9ed;
+  box-shadow: 0 12px 80px #000a;
+  text-align: left;
+  font:
+    16px/1.35 "IBM Plex Sans",
+    sans-serif;
+}
+.gig::backdrop {
+  background: #05070bed;
+}
+.gig-grid {
+  display: grid;
+  grid-template-columns: 48% 52%;
+  min-height: min(660px, 90dvh);
+}
+.gig-photo {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 24px;
+  overflow: hidden;
+}
+.gig-photo picture,
+.gig-photo img,
+.gig-photo:after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 32% center;
+  z-index: -2;
+}
+.gig-photo:after {
+  content: "";
+  z-index: -1;
+  background: linear-gradient(#06060696, transparent 27%, transparent 40%, #0a0a0abf 68%, #090b0dee);
+}
+.gig button,
+.gig-controls button,
+.gig-controls select {
+  font: inherit;
+  cursor: pointer;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  white-space: normal;
+}
+.gig button:focus-visible,
+.gig-controls button:focus-visible {
+  outline: 3px solid #ffc677;
+  outline-offset: 2px;
+}
+.gig small,
+.gig-top,
+.gig-levels,
+.gig-place span,
+.gig-choices em,
+.gig-choices b {
+  font:
+    600 12px/1.4 "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.gig small,
+.gig-choices em {
+  color: var(--honey);
+}
+.gig-top,
+.gig-numbers,
+.gig footer,
+.gig-controls > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.gig-top span {
+  margin-right: auto;
+}
+.gig-top i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff705b;
+  box-shadow: 0 0 10px #ff5a34;
+  margin-right: 6px;
+}
+.gig-top button,
+.gig-place button {
+  padding: 9px 12px;
+  border-radius: 20px;
+  border: 1px solid #fff5;
+  background: #0f141dc7;
+  font:
+    500 13px "IBM Plex Sans",
+    sans-serif;
+}
+.gig-place h2,
+.gig h1,
+.gig-recap h2 {
+  font:
+    600 clamp(35px, 4.1vw, 55px) / 0.99 "Barlow Condensed",
+    sans-serif;
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+  margin: 7px 0 12px;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.gig-sheet {
+  padding: clamp(22px, 3vw, 42px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+.gig-levels {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 15px;
+  font-size: 11px;
+  letter-spacing: 0.015em;
+  color: #c8cbd0;
+  margin-bottom: 36px;
+}
+.gig-levels strong {
+  color: white;
+  float: right;
+}
+.gig-levels div div {
+  height: 4px;
+  background: #ffffff26;
+  margin-top: 7px;
+}
+.gig-levels i {
+  display: block;
+  background: var(--honey);
+  height: 100%;
+  transition: width 0.28s;
+}
+.gig-levels > div:last-child i {
+  background: #babaff;
+}
+.gig p {
+  margin: 0 0 22px;
+  color: #d8dce2;
+  font-size: 17px;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+}
+.gig-choices {
+  display: grid;
+  gap: 9px;
+}
+.gig-choices button,
+.gig .gig-continue {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px;
+  border-radius: 8px;
+  background: #1d232c;
+  border: 1px solid #ffffff43;
+  color: #f5f6f7;
+  text-align: left;
+}
+.gig-choices strong {
+  display: block;
+  font-size: 18px;
+  line-height: 1.16;
+}
+.gig-choices span span {
+  display: block;
+  font-size: 14px;
+  color: #c6cbd2;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.gig-choices b {
+  margin-left: auto;
+  flex: none;
+  color: var(--honey);
+  font-size: 12px;
+}
+.gig-choices button:enabled:hover,
+.gig .gig-continue {
+  background: #c8c6ff;
+  border-color: #c8c6ff;
+  color: #141821;
+}
+.gig-choices button:enabled:hover * {
+  color: inherit;
+}
+.gig-choices button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.gig footer button {
+  font-size: 14px;
+  padding: 16px 0 0;
+  color: #cac9ff;
+}
+.gig .gig-recap {
+  max-width: 700px;
+  margin: auto;
+  padding: 32px;
+}
+dialog.gig:has(.gig-recap) {
+  width: min(96vw, 700px);
+}
+.gig-recap article {
+  border-top: 1px solid #ffffff36;
+  padding: 20px 0;
+  margin-top: 22px;
+}
+.gig-recap h2 {
+  font-size: 30px;
+}
+.gig-recap p {
+  font-size: 15px;
+  margin: 10px 0;
+}
+.gig-numbers {
+  flex-wrap: wrap;
+  color: #ffcc96;
+}
+.gig .gig-continue {
+  width: 100%;
+  justify-content: center;
+  font-weight: 600;
+}
+.gig-controls {
+  padding: 18px 0;
+  border-bottom: 1px solid #ffffff28;
+  margin-bottom: 18px;
+}
+.gig-controls > div:first-child span {
+  font:
+    600 26px "Barlow Condensed",
+    sans-serif;
+}
+.gig-controls > div:first-child button {
+  color: #cac9ff;
+  font-weight: 600;
+}
+.gig-controls .gig-modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin: 12px 0 8px;
+}
+.gig-modes button {
+  background: #ffffff0a;
+  text-align: center;
+  padding: 11px 3px;
+  border: 1px solid #ffffff2c;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.gig-modes button[aria-pressed="true"] {
+  color: #151a21;
+  background: #c8c6ff;
+}
+.gig-controls > p {
+  font-size: 14px;
+  line-height: 1.4;
+  color: #c3c9d1;
+  margin: 0;
+}
+.gig-controls select {
+  padding: 8px;
+  background: #242a33;
+  border-radius: 6px;
+  margin: 4px 0 10px;
+}
+@media (max-width: 760px) {
+  dialog.gig,
+  dialog.gig:has(.gig-recap) {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .gig-grid {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  .gig-photo {
+    min-height: clamp(195px, 32dvh, 380px);
+    padding: calc(12px + env(safe-area-inset-top)) 16px 14px;
+    box-sizing: border-box;
+  }
+  .gig-top,
+  .gig small {
+    font-size: 11px;
+  }
+  .gig-top button,
+  .gig-place button {
+    padding: 8px 10px;
+  }
+  .gig-place h2,
+  .gig h1 {
+    font-size: 34px;
+    margin: 5px 0 8px;
+  }
+  .gig-sheet,
+  .gig .gig-recap {
+    padding: 18px 16px;
+  }
+  .gig-levels {
+    font-size: 10px;
+    gap: 9px;
+    margin-bottom: 20px;
+  }
+  .gig-sheet {
+    flex: 1;
+    justify-content: flex-start;
+  }
+  .gig p {
+    font-size: 16px;
+    margin-bottom: 16px;
+  }
+  .gig-choices {
+    margin-top: 0;
+  }
+  .gig-song {
+    margin-top: auto;
+  }
+  .gig-choices button {
+    padding: 12px;
+    gap: 10px;
+    min-height: 62px;
+  }
+  .gig-choices strong {
+    font-size: 17px;
+  }
+  .gig-choices span span {
+    font-size: 13px;
+  }
+}
+.still-room .gig-levels i {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gig-levels i {
+    transition: none;
+  }
+}
+
+.gig-song {
+  border-top: 1px solid #fff2;
+  padding: 12px 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  color: #f9d8b3;
+  font-size: 14px;
+}
+.gig-song span {
+  font:
+    11px "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #c0c4cc;
+  flex: none;
+}
+.gig-song strong {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.gig-picks {
+  display: grid;
+  gap: 10px;
+  margin: 20px 0;
+}
+.gig-picks label {
+  display: grid;
+  grid-template-columns: 85px minmax(0, 1fr);
+  align-items: center;
+}
+.gig-picks select {
+  width: 100%;
+  background: #1d232c;
+  color: white;
+  border: 1px solid #ffffff36;
+  border-radius: 6px;
+  padding: 10px;
+}
+.gig-picks p {
+  font-size: 13px;
+  color: #c0c4cc;
+}
+
+.gig-recap header {
+  margin: -32px -32px 0;
+  background-size: cover;
+  background-position: center;
+  min-height: 205px;
+  padding: 28px 32px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+@media (max-width: 760px) {
+  .gig-recap header {
+    margin: -18px -16px 0;
+    padding: 22px 16px 10px;
+    min-height: 30dvh;
+  }
+  .gig-place {
+    text-shadow: 0 1px 7px black;
+  }
+}

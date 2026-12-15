@@ -1,5 +1,6 @@
+import {ShowControls,stageArt} from "./Concert";
 import {RouteCalendar,WeekReport} from "./CareerCalendar";
-import {venuePhoto} from "./Records";
+import {liveSongs} from "../gameSystems/concert";
 import { RouteBudget, ShowSlip } from "./Accounts";
 import { useMemo, useState } from "react";
 import {
@@ -24,7 +25,7 @@ const bandClass = (lowPct: number, highPct: number) => {
 };
 
 type LiveTabProps = {initialView?:"tour"|"offers"|"festivals"} & Pick<GameController,
-  "state" | "doToggleTourCity" | "doSetVenueTier" | "doSetTicketMult" | "doSetTourPace" |
+  "state" | "setSpotlightSong" | "configureShow" | "doToggleTourCity" | "doSetVenueTier" | "doSetTicketMult" | "doSetTourPace" |
   "doFinancialChoice" | "doEditRoute" | "doStartTour" | "doSetSetlist" | "doAcceptOpeningAct" |
   "doDismissOpeningActOffers" | "doAcceptFestival" | "doDismissFestivalOffers"
 >;
@@ -77,7 +78,7 @@ export default function LiveTab(game: LiveTabProps) {
 
   return (
     <div className="animate-fadeIn">
-      <header className="road-header" style={{backgroundImage:"url("+venuePhoto(activeStop?.venueTier??state.tourVenue)+")"}}>
+      <header className="road-header" style={{backgroundImage:"url("+stageArt(0,1,activeStop?.venueTier??state.tourVenue)+")"}}>
         <div><small>{activeStop?"On tour":"Live · Tour planner"}</small><h1>{activeStop?.venueName??VENUES.find(v=>v.tier===state.tourVenue)?.name}</h1>
           <p>{activeStop?activeStop.cityName:state.tourQueue.length+" stops selected"} · {fmtMoney(state.money)} available · Energy {state.energy}</p></div>
       </header>
@@ -93,6 +94,7 @@ export default function LiveTab(game: LiveTabProps) {
       {/* TOUR */}
       {sub === "tour" && (
         <div className="stagger-1">
+          <ShowControls state={state} configureShow={game.configureShow}/>
           <WeekReport s={state}/>
           {state.tourActive ? (
             <div className="card card-active">
@@ -282,6 +284,15 @@ export default function LiveTab(game: LiveTabProps) {
               <br />Edit your mix, then save it to use it at shows. Unsaved edits are discarded when you leave Live.
             </div>
 
+            <div className="gig-picks">
+              {["Opener","Feature","Closer"].map((label,i)=><label key={label}>{label}
+                <select value={state.spotlightSongs?.[i]??""} onChange={e=>game.setSpotlightSong(i,e.target.value)}>
+                  <option value="">Band’s choice</option>
+                  {liveSongs(state).map(song=><option key={song.id} value={song.id}>{song.title} · {song.source}</option>)}
+                </select>
+              </label>)}
+              <p>Song picks save immediately. Your band fills the remaining slots. Requests and onstage choices can change the running order.</p>
+            </div>
             <SetlistSlider
               label="🎵 Deep Cuts"
               desc="Earns rep with diehard fans"
@@ -494,7 +505,7 @@ export default function LiveTab(game: LiveTabProps) {
       {state.tourHistory?.slice(0, 10).map((h, i: number) => (
         <div className="news-item" key={i}>
           <div className="news-week">W{h.week}</div>
-          <div>{h.venueCap > 0 && h.seats >= h.venueCap && <span className="ink-stamp">Sold out</span>}<b>{h.cityName}</b> @ {h.venueName} — {h.attendancePct}% full • {fmtMoney(h.net)} net{h.receipt && <ShowSlip r={h.receipt}/>}</div>
+          <div>{h.venueCap > 0 && h.seats >= h.venueCap && <span className="ink-stamp">Sold out</span>}<b>{h.cityName}</b> @ {h.venueName} — {h.attendancePct}% full • {fmtMoney(h.net)} net{h.live&&<p className="tip-text">{h.live.encore?"Encore":"Closer"} · {h.live.song.title} · Crowd {h.live.excitement} · Bond {h.live.bond}</p>}{h.receipt && <ShowSlip r={h.receipt}/>}</div>
         </div>
       ))}
     </div>

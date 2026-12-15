@@ -4604,6 +4604,7 @@ export interface TourAftercare {
 }
 
 export interface ShowResult {
+  live?: import("./gameSystems/concert").Report;
   receipt?: Receipt;
   week: number;
   cityName: string;
@@ -5069,6 +5070,11 @@ export function getStoryArc(id: string): StoryArc | undefined {
 }
 
 export interface GameState {
+  showMode?: import("./gameSystems/concert").Mode;
+  featuredStop?: number;
+  spotlightSongs?: string[];
+  pendingSet?: import("./gameSystems/concert").PendingSet;
+  showRecap?: boolean;
   studioKit?: import("./gameSystems/studioGear").StudioKit;
   finance?: Finance;
   cashJournal?: import('./gameSystems/books').Entry[];

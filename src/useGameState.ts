@@ -1,5 +1,6 @@
 import {makeNight,playSet,autoSet,readRoom,Soundcheck,type Mode,type StageAction} from "./gameSystems/concert";
 import {tickStories,resolveStory,remember,storyPhoto,fitsCareer} from "./gameSystems/storyBook";
+import {finishBroadcast, type Response as RadioResponse} from "./gameSystems/onAirStory";
 import {calendar, commitments, itinerary, editRoute, outlook, performanceCost, type RouteEdit, type Launch} from "./calendar";
 import {studioProject,cancelBooking,cohesion,runStudio,syncStudio,note,refundProducer} from "./production";
 import { chooseGear, micQuote, type StudioAction } from "./gameSystems/studioGear";
@@ -2127,6 +2128,14 @@ export function useGameState() {
     return next;
   }),[]);
   const closeShow=useCallback(()=>upd(s=>{delete s.showRecap;return s}),[upd]);
+  // Acknowledging a presentation must not run a simulation action or reapply caps.
+  const closeBroadcast=useCallback((answer:RadioResponse)=>setState(prev=>{
+    if(!prev.stories?.broadcastScene)return prev;
+    const stories=finishBroadcast(prev.stories,answer);
+    const next={...prev,stories};
+    saveToDisk(next);
+    return next;
+  }),[]);
   const doAdvance = useCallback(() => setState(prev => {
     if(prev.week!==state.week || prev.pendingSet || prev.showRecap || prev.stories?.pending || prev.pendingArcChoice)return prev;
     const next = normalizeGameState(advanceWithSimulation(prev));
@@ -3440,7 +3449,7 @@ export function useGameState() {
     doResolveLabelMoment,
     doAcceptFeatureRequest, doDismissFeatureRequests,
     doDropLabel, doDropManager,
-    doTakeVacation, doResolveStory, doResolveArcChoice, doAbortTour,
+    doTakeVacation, doResolveStory, doResolveArcChoice, doAbortTour, closeBroadcast,
     doAutoGenerateTracks,
     doTakeStudioBreak, doPushThrough, doCancelStudioChoice,
     doCloseTourWrapPresentation, doCloseSigningPresentation,

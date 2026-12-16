@@ -3,6 +3,8 @@ import type { GameController } from "../useGameState";
 import { getStoryArc, type GameState } from "../gameLogic";
 import { sceneFor, rewardText, storyPhoto } from "../gameSystems/storyBook";
 import "./stories.css";
+import { art } from "../art";
+import { AirChapter } from "./AirChapter";
 
 function Still({ index }: { index: number }) {
   return (
@@ -14,7 +16,14 @@ function Still({ index }: { index: number }) {
   );
 }
 
-export function StoryScreen({ state: s, doResolveStory, doResolveArcChoice }: GameController) {
+export function StoryScreen(game: GameController) {
+  if (game.state.stories?.pending?.id === "wedding") {
+    return <AirChapter state={game.state} choose={index=>game.doResolveStory("wedding",index)}/>;
+  }
+  return <OtherStory {...game}/>;
+}
+
+function OtherStory({ state: s, doResolveStory, doResolveArcChoice }: GameController) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const node = dialog.current;
@@ -102,7 +111,9 @@ export function StoryJournal({ state }: { state: GameState }) {
       )}
       {entries.map((entry, i) => (
         <article key={i}>
-          <Still index={entry.photo} />
+          {entry.title === "On the air" ?
+            <img src={art("/air/cab.webp")} alt="" style={{width:"100%",aspectRatio:"4 / 3",objectFit:"cover",borderRadius:5}}/>
+            : <Still index={entry.photo} />}
           <div>
             <small>
               Week {entry.week} · {entry.year}

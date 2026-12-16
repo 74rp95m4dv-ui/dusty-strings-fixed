@@ -1,5 +1,7 @@
 import {Performance} from "./Concert";
 import {StoryScreen} from "./StoryScreen";
+import {OnAir} from "./OnAir";
+import {broadcastCut} from "../gameSystems/onAirStory";
 import {schedule} from "../production";
 import { useEffect, useRef, useState } from "react";
 import { getCareerTierIdx, CAREER_TIERS, getMarketEra, hasStreaming, type LabelOffer } from "../gameLogic";
@@ -143,6 +145,8 @@ const s = game.state;
   };
 
   if(s.pendingSet||s.showRecap)return <Performance {...game}/>;
+  if(s.stories?.broadcastScene && !tourIntro)
+    return <OnAir {...s.stories.broadcastScene} cut={broadcastCut(s.stories)} artist={s.artistName} finish={game.closeBroadcast}/>;
   const activeOffer = viewingOffer ? s.pendingLabelOffers.find(offer => offer.labelId === viewingOffer.labelId) ?? viewingOffer : null;
   const officeAlerts = (s.pendingLabelOffers?.length || 0) + (s.pendingManagerOffers?.length || 0) + (s.pendingPublishingOffers?.length || 0) + (s.pendingSyncOffers?.length || 0);
   const liveAlerts = (s.pendingOpeningActOffers?.length || 0) + (s.pendingFestivalOffers?.length || 0);

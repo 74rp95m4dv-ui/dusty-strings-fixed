@@ -14,6 +14,7 @@ export type Thread = {
   release?: string;
   contact?: string;
   anniversaryOnly?: boolean;
+  radioAnswer?: import("./onAirStory").Response;
 };
 type Chapter = {
   ready: (s: GameState) => boolean;

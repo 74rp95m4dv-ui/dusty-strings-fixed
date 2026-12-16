@@ -1,5 +1,6 @@
 import { type GameState } from "../gameLogic";
 import { schedule, syncStudio } from "../production";
+import { broadcastEnding, coda } from "./onAirStory";
 import { chapters, type Thread, type Scene, type Reward } from "./storyChapters";
 
 export interface Memory {
@@ -11,6 +12,7 @@ export interface Memory {
   photo: number;
 }
 export interface StoryBook {
+  broadcastScene?: { week: number; song: string; live: boolean };
   waiting: Thread[];
   pending?: Thread;
   history: Memory[];
@@ -141,7 +143,7 @@ function wedding(s: GameState, t: Thread): Scene {
       return [
         0,
         "The wedding gig",
-        "A couple wants " +
+        "The note is folded into a request slip. “We learned the steps in our kitchen.” A couple wants " +
           song +
           " for their first dance. They’re offering $3,000, but you’re booked to record it this week. Can the session wait?",
         [
@@ -156,7 +158,7 @@ function wedding(s: GameState, t: Thread): Scene {
         return [
           2,
           "The engineer’s call",
-          "You kept the session. An engineer heard the finished cut of " +
+          "You kept the session. You tapped twice on the guitar before the first chord. The engineer kept the count-in on " +
             song +
             " and wants June at the station to spin it next week.",
           ["Send the master", {}, "Radio play next week"],
@@ -165,7 +167,7 @@ function wedding(s: GameState, t: Thread): Scene {
       return [
         radio,
         "The wedding " + tape,
-        "A guest sent June a " +
+        "Halfway through the first dance, you missed a change. The groom kept singing. A guest sent June a " +
           tape +
           " of " +
           song +
@@ -185,6 +187,7 @@ function wedding(s: GameState, t: Thread): Scene {
           (!kept && !studio
             ? "One of them swears he can hear himself singing."
             : "A night nurse wants to know who wrote it.") +
+          (t.radioAnswer ? " " + broadcastEnding(!kept && !studio ? "wedding" : kept ? "engineer" : "studio", t.radioAnswer).callback : "") +
           " She offers you ten minutes on air.",
         ["Take calls live", { energy: -8, fans: 78 }],
         ["Record a short intro", { hype: 6 }],
@@ -197,7 +200,9 @@ function wedding(s: GameState, t: Thread): Scene {
           (interview ? "intro" : "call-in show") +
           " and wants to know how " +
           song +
-          " made the airwaves.",
+          " made the airwaves." +
+          (t.radioAnswer === "call" ? " Her last question is easy. “Who did you call first?”" :
+           t.radioAnswer === "listen" ? " You still have the diner check with the time written on it." : ""),
         ["Credit " + (kept ? "the engineer" : "the couple"), { rep: 4 }],
         ["Talk about the writing", { hype: 7 }],
       ];
@@ -208,7 +213,7 @@ function wedding(s: GameState, t: Thread): Scene {
             "One year on",
             "The engineer who pitched " +
               song +
-              " is training an apprentice. Could they study your session?",
+            " is training an apprentice. The kid keeps asking about those two taps before the first chord. Could they study your session?",
             ["Share the stems", { rep: 5 }],
             ["Offer a listening session", { energy: -6, fans: 55 }],
           ]
@@ -219,7 +224,7 @@ function wedding(s: GameState, t: Thread): Scene {
               t.city +
               " are dancing to " +
               song +
-              " again. This time they want a dedication for their anniversary.",
+              " again. They send a photo of two worn spots on the kitchen floor. This time they want a dedication for their anniversary.",
             ["Call in to June", { hype: 7 }],
             ["Send a private verse", { rep: 5 }],
           ];
@@ -262,6 +267,7 @@ function broadcast(s: GameState, air: NonNullable<StoryBook["air"]>) {
     " fans.";
   s.log.unshift({ week: s.week, msg, type: "good" });
   remember(s, "broadcast", "On the air", air.song, msg, s.currentYear < 2005 ? 1 : 10);
+  book(s).broadcastScene = {week:s.week, song:air.song, live:air.live};
 }
 // Quiet callbacks use the log and journal, leaving the decision slot free.
 function callbacks(s: GameState, b: StoryBook) {
@@ -395,7 +401,9 @@ export function resolveStory(s: GameState, id: string, index: number) {
       }
     }
   }
-  const desc = [rewardText(e), detail].filter(Boolean).join(" · ");
+  const lastLine = id === "wedding" && !next
+    ? coda(!!t.path[0],!!index,t.path.length === 1) : "";
+  const desc = [rewardText(e), detail, lastLine].filter(Boolean).join(" · ");
   remember(s, id, title, choice, desc, photo);
   t.path.push(index);
   if (next) {

@@ -6,6 +6,7 @@ import { normalizeGameState } from "../stateIntegrity";
 import { advanceWithSimulation } from "../useGameState";
 import { chapters } from "./storyChapters";
 import { fitsCareer, resolveStory, sceneFor, tickStories } from "./storyBook";
+import { broadcastCut, broadcastLines, finishBroadcast } from "./onAirStory";
 
 function session() {
   const s: GameState = structuredClone(INITIAL_STATE);
@@ -32,6 +33,42 @@ function follow(s: GameState) {
   tickStories(s, 1);
 }
 describe("connected career stories", () => {
+  it.each([
+    [0, 0, "wedding", "recorder running"],
+    [0, 1, "studio", "studio cut"],
+    [1, 0, "engineer", "engineer called"],
+  ] as const)("carries the radio memory into the next call on route %s/%s", (first,second,cut,phrase)=>{
+    const s=session();
+    resolveStory(s,"wedding",first);
+    for(let n=0;n<4;n++){
+      s.week++;
+      runStudio(s,{});
+    }
+    follow(s);
+    resolveStory(s,"wedding",second);
+    if(!s.stories!.broadcastScene){
+      s.week++;
+      tickStories(s,1);
+    }
+    expect(broadcastCut(s.stories!)).toBe(cut);
+    expect(broadcastLines(cut,"Red sky",s.artistName)[1].text).toContain(phrase);
+    for(const response of ["call","listen"] as const){
+      const loaded=resume(s);
+      const book=finishBroadcast(loaded.stories!,response);
+      expect(finishBroadcast(book,response)).toBe(book);
+      loaded.stories=book;
+      const next=resume(loaded);
+      expect(next.fans).toBe(s.fans);
+      expect(next.stories?.broadcastScene).toBeUndefined();
+      expect(next.stories?.history.find(m=>m.title==="On the air")?.detail).toContain(
+        response==="call"?"called home":cut==="wedding"?"sang along":"stranger");
+      follow(next);
+      const scene=sceneFor(next,next.stories!.pending!);
+      expect(scene[2]).toContain(response==="call"?"your house":cut==="wedding"?"stacked":"waitress");
+      expect(scene[3][1]).toEqual({energy:-8,fans:78});
+      expect(scene[4][1]).toEqual({hype:6});
+    }
+  });
   it("does not invent a session or an audience", () => {
     const s = structuredClone(INITIAL_STATE);
     tickStories(s, 0);
@@ -74,6 +111,7 @@ describe("connected career stories", () => {
     expect(scene[4][0]).toBe("Keep it private");
     resolveStory(s, "wedding", 1);
     follow(s);
+    expect(s.stories?.broadcastScene).toBeUndefined();
     expect(s.week).toBe(60);
     expect(sceneFor(s, s.stories!.pending!)[1]).toBe("The anniversary");
     resolveStory(s, "wedding", 1);
@@ -107,12 +145,17 @@ describe("connected career stories", () => {
     const fans = s.fans;
     resolveStory(s, "wedding", second);
     const live = !first && !second;
+    expect(!!s.stories?.broadcastScene).toBe(live);
     expect(s.fans - fans).toBe(live ? 35 : 0);
     const next = resume(s);
     next.week++;
     tickStories(next, 1);
     tickStories(next, 1);
     expect(next.fans - fans).toBe(live ? 35 : 55);
+    expect(resume(next).stories?.broadcastScene).toEqual({
+      week:live ? s.week : next.week, song:"Red sky", live
+    });
+    expect(next.stories?.history.filter(m=>m.title==="On the air")).toHaveLength(1);
     for (let i = 0; i < 3; i++) {
       follow(next);
       resolveStory(next, "wedding", 0);

@@ -1,4 +1,6 @@
 node_modules/
+frames/
+interrupted-install/
 dist/
 .env
 test-results/

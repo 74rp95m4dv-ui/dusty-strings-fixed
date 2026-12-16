@@ -159,7 +159,12 @@ function guest(s: GameState, t: TrackEntry) {
       )
     : 0;
 }
-const slotEnergy = (stage?: StageDevelopment) => stage?.investment === "focused" ? 8 : 6;
+function slotEnergy(type: RecordingProject["type"], stage: SongDevelopmentStage, pass: StageDevelopment) {
+  const focused = pass.investment === "focused";
+  if (type === "Single") return focused ? 8 : 6;
+  // A standard multi-track song takes two slots per stage: 2 writing, 4 tracking, 2 mixing energy.
+  return (stage === "recording" ? 2 : 1) + Number(focused);
+}
 
 export function studioProject(s: GameState, type: RecordingProject["type"], mode: RecordingProject["mode"], title: string): RecordingProject {
   const [minTracks, maxTracks] = { Single: [1,1], EP: [3,6], Album: [8,16], "Live Album": [4,8] }[type];
@@ -342,7 +347,7 @@ function allocate(s: GameState, road: ReturnType<typeof itinerary>[number] | und
           price,
           priority,
           pin,
-          energy: slotEnergy(a),
+          energy: slotEnergy(p.type, k, a),
           heat:
             (k === "recording" ? 2 : 1) + (a.investment === "focused" ? 1 : 0),
           remaining: work(a),

@@ -46,6 +46,44 @@ function project(size = 3) {
   return s;
 }
 describe("Studio production", () => {
+  it.each([8, 12, 16])("keeps a %i-track album moving between rest weeks", count => {
+    const s = project(count), p = s.project!;
+    p.type = "Album";
+    const forecast = estimate(s, p);
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.99);
+    let breaks = 0, weeks = 0;
+    try {
+      while (p.pipelineStage !== "complete" && weeks < 60) {
+        const plan = schedule(s);
+        const before = s.energy;
+        s.week++;
+        weeks++;
+        if (!runStudio(s, {})) {
+          breaks++;
+          s.energy += 20;
+        } else {
+          expect(s.energy).toBe(before - plan.energy);
+        }
+      }
+    } finally {
+      random.mockRestore();
+    }
+    expect(p.pipelineStage).toBe("complete");
+    expect(weeks).toBe(forecast.weeks);
+    expect(breaks).toBe(count === 16 ? 2 : 0);
+  });
+  it("charges more for tracking and focused work without changing short singles", () => {
+    const s = project(8), p = s.project!;
+    p.type = "Album";
+    expect(schedule(s).energy).toBe(4);
+    for (const song of p.tracks) song.development!.stage = "recording";
+    expect(schedule(s).energy).toBe(8);
+    for (const song of p.tracks) song.development!.recording.investment = "focused";
+    expect(schedule(s).energy).toBe(12);
+    const single = project(1);
+    single.project!.type = "Single";
+    expect(schedule(single).energy).toBe(12);
+  });
   it.each(["standard", "rush", "deliberate"] as const)("counts down a %s album through work and recovery", mode => {
     const s = project(8);
     const songs = s.project!.tracks;

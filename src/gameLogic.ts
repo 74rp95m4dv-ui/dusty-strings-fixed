@@ -791,7 +791,7 @@ export function weeklyLabelMerchBreakdown(s: GameState): LabelMerchBreakdown {
   const sf = s.superfans ?? 0;
   const casuals = Math.max(0, s.fans - sf);
   const grossProfit = Math.floor(
-    ((casuals * 0.004) + (sf * 0.035) + (s.fame * 0.7) + (s.hype * 0.35)) *
+    ((casuals * 0.004) + Math.min(casuals,s.regularFans??0)*.008 + (sf * 0.035) + (s.fame * 0.7) + (s.hype * 0.35)) *
     (1 + Math.min(0.35, s.catalog.length * 0.05)),
   );
   const artistRoyalty = Math.max(0, Math.floor(grossProfit * labelMerchRoyalty(s.currentLabel.type)));
@@ -3959,6 +3959,7 @@ export interface SongOrigin {
 }
 
 export interface TrackEntry {
+  weeklyReach?: number;
   recordingId?: string;
   studioIdKey?:string; featurePaid?:boolean; capturedGear?:number; studioPenalty?:number;
   name: string;
@@ -5100,6 +5101,7 @@ export interface GameState {
   // region. Casual fans = fans - superfans. Always satisfies superfans <= fans
   // (clamped at the end of every advance() call).
   superfans: number;
+  regularFans?: number;
   fame: number;
   rep: number;
   energy: number;
@@ -5250,6 +5252,7 @@ export interface WeeklyLedgerEntry {
   cashDelta: number;
   openingCash?: number;
   closingCash?: number;
+  unclassifiedCash?: number;
   incomeByCategory?: WeeklyFinanceCategories;
   costByCategory?: WeeklyFinanceCategories;
   fanDelta: number;
@@ -5586,14 +5589,15 @@ function createChartRandom(week: number) {
   };
 }
 
-export function buildChart(catalog: CatalogEntry[], week: number): ChartEntry[] {
+export function buildChart(catalog: CatalogEntry[], week: number, rivals?: RivalState[]): ChartEntry[] {
   const entries: ChartEntry[] = [];
-  const random = createChartRandom(week);
-  // Generate 100 chart songs from real artists
+  const random = createChartRandom(rivals ? 1 : week);
+  const field = rivals ? CHART_ARTISTS.flatMap(a=>a.songs.map(song=>({a,song}))) : undefined;
+  // New careers keep a stable field with staggered peaks. Preserve legacy draws.
   const seen = new Set<string>();
-  for (let i = 0; i < 200 && entries.length < 95; i++) {
-    const a = CHART_ARTISTS[Math.floor(random() * CHART_ARTISTS.length)];
-    const song = a.songs[Math.floor(random() * a.songs.length)];
+  for (let i = 0; i < (field?.length ?? 200) && entries.length < (rivals ? 100 : 95); i++) {
+    const a = field?.[i].a ?? CHART_ARTISTS[Math.floor(random() * CHART_ARTISTS.length)];
+    const song = field?.[i].song ?? a.songs[Math.floor(random() * a.songs.length)];
     const key = a.name + "|" + song;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -5601,6 +5605,14 @@ export function buildChart(catalog: CatalogEntry[], week: number): ChartEntry[] 
     const base = range[0] + random() * (range[1] - range[0]);
     const wobble = 0.7 + Math.sin(week * 0.37 + entries.length * 1.1) * 0.3;
     entries.push({ pos: 0, title: song, artist: a.name, streams: Math.floor(base * wobble), isMe: false });
+  }
+  for (const rival of rivals??[]) {
+    const artist = RIVALS.find(a=>a.id===rival.id);
+    const age = week-rival.lastReleaseWeek;
+    if (!artist || !rival.lastReleaseTitle || age<0 || age>=26) continue;
+    const reach = (rival.fans*4 + rival.fame*3000) * (rival.lastReleaseQuality/65)**2;
+    entries.push({pos:0, title:rival.lastReleaseTitle, artist:artist.name,
+      streams:Math.floor(reach*.88**age), isMe:false});
   }
   // Insert my songs
   catalog.forEach(c => {

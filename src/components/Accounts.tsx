@@ -5,7 +5,7 @@ import type { GameController } from "../useGameState";
 import {cashText, dollars, cents} from "../gameSystems/prices";
 import {deals, routeBookings, settle, sum, type Deal, type Receipt} from "../gameSystems/road";
 import {forecastRoute} from "../gameSystems/venueForecast";
-import {livingExpenses,forecastRecurringEconomy} from "../weeklyEconomy";
+import {livingExpenses,cashRunway} from "../weeklyEconomy";
 
 type Choice = GameController["doFinancialChoice"];
 const money=(value:number)=>cashText(dollars(value));
@@ -89,16 +89,16 @@ export function RouteBudget({state:s,choose}:{state:GameState;choose:Choice}) {
 
 export function Accounts({state:s,choose}:{state:GameState;choose:Choice}) {
   const f=s.finance,loan=s.activeLoan;
-  const forecast=forecastRecurringEconomy(s);
+
   const costs=livingExpenses(s.currentYear,!!s.streetHustle&&!s.streetHustle.graduated);
   const outstanding=f?.due.reduce((a,d)=>a+d.amount,0)??0;
-  const cashWeeks=forecast.net<0?Math.floor(Math.max(0,s.money)/-forecast.net):null;
+  const cashWeeks=cashRunway(s);
   return <section className="card accounts">
     <h2>Artist's ledger · {s.currentYear}</h2>
     <Rows lines={{Bank:Math.round(s.money*100),"Personal debt":Math.round((loan?.remainingBalance??0)*100),
       "Current label balance":Math.round((s.currentLabel?getLabelRecoupmentRemaining(s.currentLabel):0)*100),
       ...(f?{"Pending payments":outstanding,"Year gross receipts & rights":f.annual.gross,"Year operating result":f.annual.profit}:{})}}/>
-    <p className="tip-text">Label balances are recovered from earnings. {cashWeeks!==null?"At next week's pace, cash covers about "+cashWeeks+" weeks.":""}</p>
+    <p className="tip-text">Label balances are recovered from earnings. Estimated cash coverage is {cashWeeks===52?"at least 52":cashWeeks} {cashWeeks===1?"week":"weeks"} with current bills, next week’s session and reserved rent. Future shows and extra sessions are excluded.</p>
     {f&&<>
       {f.dayJob&&<p>Day work is active. It costs 20 energy per week until you save two weeks of living expenses.</p>}
       <Rows lines={{"Rights earned after fees":f.weekly.earned,"Payments collected":f.weekly.received,"Recouped this week":f.weekly.withheld,"Commissions outside headline tours":f.weekly.fees}}/>

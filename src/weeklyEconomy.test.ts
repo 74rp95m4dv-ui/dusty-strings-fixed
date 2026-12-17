@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CITIES, INITIAL_STATE, createTrackDevelopment, weeklyLabelMerchBreakdown, type GameState, type SignedLabel } from "./gameLogic";
-import { buildWeeklyEconomyLedger, calculateWeeklyOverhead, forecastRecurringEconomy } from "./weeklyEconomy";
+import { newFinance, masterTerms } from "./gameSystems/books";
+import { cashRunway, buildWeeklyEconomyLedger, calculateWeeklyOverhead, forecastRecurringEconomy } from "./weeklyEconomy";
 import { advanceWithSimulation } from "./useGameState";
 import { createSimulation } from "./simulation";
 
@@ -22,6 +23,41 @@ const signedLabel = (): SignedLabel => ({
 });
 
 describe("weekly economy", () => {
+  it("uses collection dates once and stops at the first shortfall",()=>{
+    const s=clone();
+    s.finance=newFinance();
+    s.money=100;
+    s.weeklyExpenses=100;
+    s.finance.due=[{source:"Masters",week:s.week+2,amount:20000}];
+    expect(cashRunway(s)).toBe(3);
+    s.finance.due[0].week++;
+    expect(cashRunway(s)).toBe(1);
+    expect(s.finance.due).toHaveLength(1);
+  });
+
+  it("identifies unexplained cash movements",()=>{
+    const s=clone();
+    s.weeklyExpenses=0;
+    const e=buildWeeklyEconomyLedger(s,{...s,money:s.money-3.21},{...baseEntry,cashDelta:-3.21});
+    expect(e.unclassifiedCash).toBe(-3.21);
+    expect(e.costByCategory?.["Unclassified costs"]).toBe(3.21);
+  });
+
+  it("accounts for fractional label cuts and publishing recoupment",()=>{
+    const s=clone();
+    s.finance=newFinance();
+    s.simulation=createSimulation(52);
+    s.currentLabel={...signedLabel(),publishingCut:.25};
+    s.currentPublishing={id:"p",publisherName:"Press",type:"admin",advance:10,advanceRecouped:0,
+      artistSplit:1,termWeeks:52,weeksLeft:52,isRecouped:false,signedAtWeek:1};
+    s.catalog=[{id:"t",title:"Test",genre:"Country",type:"Single",quality:60,tracks:[],outcome:"Moderate",lifecycle:"Normal",
+      releasedWeek:1,weeksActive:0,hasMusicVideo:false,
+      master:{...masterTerms(s,[]),pendingWriting:100},weeklyStreams:0,peakStreams:0,
+      totalStreams:0,streamFloor:0,decayRate:.9,comebackCooldown:0,format:"cassette"} as GameState["catalog"][number]];
+    const next=advanceWithSimulation(s);
+    expect(next.currentPublishing?.advanceRecouped).toBe(.75);
+    expect(next.finance?.weekly.withheld).toBe(75);
+  });
   it("uses one stable overhead formula", () => {
     expect(calculateWeeklyOverhead({ fans: 0, fame: 0, totalShows: 0 })).toBe(380);
     expect(calculateWeeklyOverhead({ fans: 50000, fame: 40, totalShows: 120 })).toBeGreaterThan(380);
@@ -121,8 +157,8 @@ describe("weekly economy", () => {
     });
     expect(entry.costByCategory).toMatchObject({ "Studio rent": 300, "Session costs": 250, Promotion: 400, Repairs: 120 });
     expect(entry.incomeByCategory).toMatchObject({ Awards: 500, "Story events": 200 });
-    expect(entry.costByCategory?.["Other costs"]).toBeUndefined();
-    expect(entry.incomeByCategory?.["Other income"]).toBeUndefined();
+    expect(entry.costByCategory?.["Unclassified costs"]).toBeUndefined();
+    expect(entry.incomeByCategory?.["Unclassified income"]).toBeUndefined();
     const income = Object.values(entry.incomeByCategory ?? {}).reduce((sum, amount) => sum + amount, 0);
     const costs = Object.values(entry.costByCategory ?? {}).reduce((sum, amount) => sum + amount, 0);
     expect(entry.openingCash! + income - costs).toBe(entry.closingCash);

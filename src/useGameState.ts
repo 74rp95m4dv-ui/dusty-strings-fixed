@@ -97,6 +97,7 @@ import {
   getSongOriginOptions,
 
 } from "./gameSystems/songbook";
+import { audience, discoveryShare, liveAffinity, updateAudience, weeklyReach } from "./gameSystems/audience";
 import { computeShowFill, computeShowTicket, SHOW_DEMAND_VARIANCE } from "./gameSystems/liveDemand";
 import { forecastRoute } from "./gameSystems/venueForecast";
 import {
@@ -442,7 +443,7 @@ function calcMarketRevenue(s: GameState, labelCut: number) {
       ? effectiveStreamingRate(t.platformMix ?? s.platformMix, t.geoDist ?? s.geoDist, t.premiumRatio ?? s.premiumRatio)
       : 0.00272;
     const breakdown = {
-      physical: roundCash(attention * era.revenueMix.physical * 0.008 * channelBoost("physical")),
+      physical: roundCash(attention * (1 + audience(s).loyalty*.6) * era.revenueMix.physical * 0.008 * channelBoost("physical")),
       download: Math.floor(attention * era.revenueMix.download * 0.0045 * channelBoost("download")),
       streaming: Math.floor(attention * era.revenueMix.streaming * streamingRate * channelBoost("streaming")),
     };
@@ -813,7 +814,7 @@ function resolveTourShow(
     genre: s.genre,
     decayIndex: activeTour.demandDecayIndex,
     balanceProfile: s.balanceProfile,
-    regionalMultiplier: regionalDemand.multiplier,
+    regionalMultiplier: regionalDemand.multiplier * liveAffinity(s,activeTour.ticketMult),
     liveCatalogMultiplier: getLiveCatalogMultiplier(s),
     campaignMultiplier: s.campaignLiveBoostWeeks > 0 ? 1 + s.campaignLiveBoost : 1,
     identityMultiplier: s.currentCareerIdentity === "road_warrior" ? 1.08 : 1,
@@ -852,7 +853,7 @@ function resolveTourShow(
   if (booking.modern && booking.cross && s.currentLabel?.labelId===booking.labelId && s.currentLabel?.signedAtWeek===booking.signed) {
     collectLabelShare(s,labelCut+dollars(receipt.goods.expenses["Label merchandise"]),accounting);
   }
-  const fG=seats===0?0:Math.floor(reception*seats*0.3*((show.genreMod[s.genre]??1)>1.2?1.2:1) * venueFanMod) + setlistFanBonus;
+  const fG=seats===0?0:Math.floor(reception*seats*0.3*discoveryShare(s,regionalDemand.returnPenalty)*((show.genreMod[s.genre]??1)>1.2?1.2:1) * venueFanMod) + setlistFanBonus;
   s.fans+=fG;
   // The local scene remembers who played, how full the room was, and whether
   // the night was worth talking about.
@@ -860,7 +861,7 @@ function resolveTourShow(
   // Live shows convert casuals → superfans (in-person bond). ~8% of attending
   // seats become superfans, scaled by fill (a packed room makes more loyalists).
   const casualsAvail = Math.max(0, s.fans - (s.superfans ?? 0));
-  const sfG = Math.min(casualsAvail, Math.floor(seats * 0.08 * Math.max(0.4, fill) * (.7+room.bond*.005)));
+  const sfG = Math.min(casualsAvail, Math.floor(seats * 0.08 * discoveryShare(s,regionalDemand.returnPenalty) * Math.max(0.4, fill) * (.7+room.bond*.005)));
   s.superfans = (s.superfans ?? 0) + sfG;
   s.energy = Math.max(0, s.energy - room.cost);
   s.totalShows++; s.tourFatigue=Math.min(100,s.tourFatigue+(s.currentCareerIdentity === "independent_spirit" ? 8 : 10));
@@ -1121,7 +1122,11 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   const CRESTORE = {Normal:[0.25,0.45],Hit:[0.40,0.70],Evergreen:[0.60,0.90]};
   const signatureReleaseId = s.signatureSong?.releaseId;
   for (const t of s.catalog) {
-    if(t.foldedInto){t.weeklyStreams=0;continue}
+    if(t.foldedInto){
+      t.weeklyStreams=0;
+      if (s.regularFans!==undefined) for (const track of t.tracks) track.weeklyReach=0;
+      continue;
+    }
     t.weeksActive=(t.weeksActive||0)+1;
     if (t.comebackCooldown>0) t.comebackCooldown--;
     if (t.weeksActive>=8 && t.comebackCooldown===0) {
@@ -1137,12 +1142,14 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     const signatureSupport = signatureReleaseId === t.id ? 0.003 : 0;
     const effectiveDecay = Math.min(0.995, t.decayRate + radioSupport + playlistSupport + signatureSupport);
     const age=Math.max(0.6,1-t.weeksActive*0.005);
-    t.weeklyStreams=Math.max(t.streamFloor,Math.floor(t.weeklyStreams*effectiveDecay*age));
+    t.weeklyStreams = s.regularFans===undefined
+      ? Math.max(t.streamFloor,Math.floor(t.weeklyStreams*effectiveDecay*age))
+      : weeklyReach(t,effectiveDecay,audience(s).loyalty);
     if (signatureReleaseId === t.id) t.weeklyStreams = Math.floor(t.weeklyStreams * 1.03);
     t.totalStreams+=t.weeklyStreams; s.totalStreams+=t.weeklyStreams;
     // The songbook remembers where the attention went. Lead singles carry the
     // release; deep cuts build their own slower following.
-    distributeReleaseStreams(t, t.weeklyStreams);
+    distributeReleaseStreams(t, t.weeklyStreams, s.regularFans===undefined ? undefined : t.weeksActive);
 
     // Legacy *Streams fields measure chart reach in all eras. Platform stats
     // count only plays since streaming became available.
@@ -1246,7 +1253,8 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   s.streamHistory = [...(s.streamHistory??[]), curWeekStreams].slice(-104);
   s.peakWeeklyStreams = Math.max(s.peakWeeklyStreams??0, curWeekStreams);
 
-  const chart = buildChart(s.catalog, s.week);
+  if (s.regularFans!==undefined) tickRivals(s);
+  const chart = buildChart(s.catalog, s.week, s.regularFans===undefined ? undefined : s.rivals);
   const chartEntry = chart.find(entry => entry.isMe);
   s.chartPosition = chartEntry?.pos ?? null;
   if (chartEntry) s.peakChart = s.peakChart === null || s.peakChart === undefined ? chartEntry.pos : Math.min(s.peakChart, chartEntry.pos);
@@ -1290,7 +1298,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   const totalStreams = s.catalog.reduce((sum, t) => sum + t.weeklyStreams, 0);
   const grossPublishingRev = s.finance?dollars(marketIncome.writing):Math.floor(totalStreams * 0.0012);
   const labelPublishingCut = s.currentLabel ? clamp(s.currentLabel.publishingCut ?? 0, 0, 1) : 0;
-  const labelPublishingShare = Math.floor(grossPublishingRev * labelPublishingCut);
+  const labelPublishingShare = (s.finance ? roundCash : Math.floor)(grossPublishingRev * labelPublishingCut);
   const publishingAfterLabel = Math.max(0, grossPublishingRev - labelPublishingShare);
   let publishingArtistShare = publishingAfterLabel;
   if (s.currentPublishing) {
@@ -1299,7 +1307,8 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     const acct = s.finance ? {artistShare:Math.max(0,roundCash(earned-remaining)),recouped:Math.min(remaining,earned),isRecouped:earned>=remaining}
       :runPublishingAccounting(s.currentPublishing, publishingAfterLabel);
     publishingArtistShare = acct.artistShare;
-    s.currentPublishing.advanceRecouped += acct.recouped;
+    s.currentPublishing.advanceRecouped = roundCash(s.currentPublishing.advanceRecouped + acct.recouped);
+    if (s.finance) s.finance.weekly.withheld += cents(acct.recouped);
     s.currentPublishing.isRecouped = acct.isRecouped;
     if (acct.recouped > 0) {
       s.log.unshift({ week: s.week, msg: `Publishing recoup: ${fmtMoney(acct.recouped)} · ${fmtMoney(Math.max(0, s.currentPublishing.advance - s.currentPublishing.advanceRecouped))} remaining`, type: "neutral" });
@@ -1673,7 +1682,8 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
 
   // Casual fans drift away when there's nothing new to keep them engaged.
   // Superfans don't churn from inactivity — that's what makes them super.
-  if (quietWeeks > 16 && !s.tourActive) {
+  if (s.regularFans!==undefined) updateAudience(s,quietWeeks);
+  else if (quietWeeks > 16 && !s.tourActive) {
     const sf = s.superfans ?? 0;
     const casuals = Math.max(0, s.fans - sf);
     const churn = Math.floor(casuals * 0.005);
@@ -1682,6 +1692,8 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   // Invariant: superfans can never exceed total fans (negative scenarios may
   // have reduced s.fans below s.superfans).
   s.superfans = Math.max(0, Math.min(s.superfans ?? 0, s.fans));
+
+  if (s.regularFans!==undefined) s.regularFans=audience(s).regular;
 
   // ── Overdraft and financial crisis ──
   if (s.money < 0) {
@@ -1768,7 +1780,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   // ── #4 Rivals + #5 Story Arcs (tick after all base sim updates) ──
   // Order matters: tick rivals first (may add log entries), then arcs (may
   // raise pendingArcChoice modal), then maybe spawn a new arc.
-  tickRivals(s);
+  if (s.regularFans===undefined) tickRivals(s);
   refreshInboundOffers(s);
   // Spawn first so a one-shot story can fire in the same week it appears.
   tickStories(s);
@@ -2069,7 +2081,7 @@ export function useGameState() {
 
   const startNewGame = useCallback((name:string,genre:Genre,city:string,archetype:string,origin:"standard"|"street_hustle"="standard")=>{
     const s:GameState={...INITIAL_STATE,screen:"game",hasSave:false,balanceProfile:"progression_v2",overheadModel:"gentle_ramp",artistName:name,genre,city,archetype, simulation:createSimulation(), weeklyLedger:[],
-      finance:newFinance(),cashJournal:[],studioKit:{},
+      regularFans:0,finance:newFinance(),cashJournal:[],studioKit:{},
       qualityBase:archHas(archetype,"acousticQBonus")?35+archVal(archetype):35,
       trends:{Country:1,Blues:1},
       themeCounts:{},

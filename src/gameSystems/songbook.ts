@@ -341,9 +341,31 @@ export function trackStreamWeight(track: TrackEntry, isLead: boolean): number {
 }
 
 /** Splits a release's weekly attention across its tracks. */
-export function distributeReleaseStreams(release: Pick<CatalogEntry, "tracks" | "leadTrackIndex">, streams: number): void {
+export function distributeReleaseStreams(release: Pick<CatalogEntry, "tracks" | "leadTrackIndex">, streams: number, age?: number): void {
   const tracks = Array.isArray(release.tracks) ? release.tracks : [];
-  if (!tracks.length || !Number.isFinite(streams) || streams <= 0) return;
+  if (!tracks.length || !Number.isFinite(streams) || streams < 0) return;
+  if (age!==undefined) {
+    // Hooks drive discovery. Craft and live play sustain deep cuts after launch.
+    const launch = Math.exp(-age/8);
+    const weights = tracks.map((track,index)=>{
+      const appeal = track.development?.appealRating ?? 5;
+      const quality = track.development?.qualityRating ?? 5;
+      const live = Math.min(.5,(track.plays??0)*.025);
+      const single = index===release.leadTrackIndex ? 1+launch : 1;
+      return single*(1+launch*appeal/5+(1-launch)*(quality/5+live));
+    });
+    const total = weights.reduce((sum,n)=>sum+n,0);
+    let cumulative = 0, allocated = 0;
+    tracks.forEach((track,index)=>{
+      cumulative += weights[index];
+      const through = Math.round(streams*cumulative/total);
+      track.weeklyReach = through-allocated;
+      track.heat = (track.heat??0)+track.weeklyReach;
+      allocated = through;
+    });
+    return;
+  }
+  if (!streams) return;
   const weights = tracks.map((track, index) => trackStreamWeight(track, release.leadTrackIndex !== undefined && index === release.leadTrackIndex));
   const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
   if (totalWeight <= 0) return;

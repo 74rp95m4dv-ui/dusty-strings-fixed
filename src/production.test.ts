@@ -15,6 +15,7 @@ import {
   reopen,
   cancelBooking,
 } from "./production";
+import { cashRunway, forecastRecurringEconomy } from "./weeklyEconomy";
 import { advanceWithSimulation } from "./useGameState";
 import { normalizeGameState } from "./stateIntegrity";
 function project(size = 3) {
@@ -46,6 +47,21 @@ function project(size = 3) {
   return s;
 }
 describe("Studio production", () => {
+  it("forecasts only artist cash including partial funding and reserved time",()=>{
+    const s=project();
+    s.project!.production!.rate=400;
+    s.project!.labelFunding=true;
+    s.currentLabel={recordingFund:300,recordingFundUsed:50,fundingFrozen:false} as GameState["currentLabel"];
+    s.money=500;
+    s.weeklyExpenses=0;
+    s.project!.production!.reserved=2;
+    expect(cashRunway(s)).toBe(1);
+    const before=s.money;
+    const predicted=forecastRecurringEconomy(s).studio;
+    expect(predicted).toBe(150);
+    runStudio(s,{});
+    expect(before-s.money).toBe(predicted);
+  });
   it.each([8, 12, 16])("keeps a %i-track album moving between rest weeks", count => {
     const s = project(count), p = s.project!;
     p.type = "Album";

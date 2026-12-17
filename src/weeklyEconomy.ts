@@ -1,6 +1,7 @@
-import { dollars, studioRate, prices, roundCash } from "./gameSystems/prices";
+import { fund, rent, schedule } from "./production";
+import { dollars, prices, roundCash } from "./gameSystems/prices";
 import { getLoanDue } from "./loanSystem";
-import { getStudio, RECORDING_MODE_CONFIG, weeklyLabelMerchRoyalty, type GameState, type WeeklyFinanceCategories, type WeeklyLedgerEntry } from "./gameLogic";
+import { weeklyLabelMerchRoyalty, type GameState, type WeeklyFinanceCategories, type WeeklyLedgerEntry } from "./gameLogic";
 
 const add = (bucket: WeeklyFinanceCategories, key: string, amount: number) => {
   if (!Number.isFinite(amount) || Math.abs(amount) < .005) return;
@@ -51,10 +52,48 @@ export function forecastRecurringEconomy(state: GameState) {
   const merch = weeklyLabelMerchRoyalty(state);
   const manager = state.currentManager?.weeklyFee ?? 0;
   const loanPayment = state.activeLoan ? getLoanDue(state.activeLoan) : 0;
-  const studio = state.project ? Math.floor(studioRate(getStudio(state.project.studioId)?.perWeek ?? 0,state) * RECORDING_MODE_CONFIG[state.project.mode ?? "standard"].costMult) : 0;
-  const overhead = calculateWeeklyOverhead(state);
+  const p = state.project;
+  const session = p?.production ? schedule(state) : undefined;
+  const studio = session ? session.cash
+    : p && p.weeksLeft > 0 ? Math.max(0, rent(state,p) - fund(state,p)) : 0;
+  const overhead = state.weeklyExpenses;
   const lodging = state.streetHustle && !state.streetHustle.graduated ? ({ couch: 0, room: 75, motel: 160 }[state.streetHustle.lodging] ?? 0) : 0;
-  return { market: Math.round(market), brands: Math.round(brands), royalty, merch, overhead, manager, studio, loanPayment: Math.round(loanPayment), lodging, net: Math.round(market + brands + royalty + merch - overhead - manager - studio - loanPayment - lodging) };
+  return { market: roundCash(market), brands: roundCash(brands), royalty, merch, overhead, manager, studio, studioFund: session?.fromFund ?? (p && p.weeksLeft>0 ? Math.min(fund(state,p),rent(state,p)) : 0), loanPayment, lodging, net: roundCash(market + brands + royalty + merch - overhead - manager - studio - loanPayment - lodging) };
+}
+
+/** Full weeks affordable on booked receipts and current fixed commitments.
+ * Includes reserved rent after the next session. Future discretionary work is excluded. */
+export function cashRunway(state: GameState) {
+  const next = forecastRecurringEconomy(state);
+  const loan = state.activeLoan && {...state.activeLoan};
+  const p = state.project;
+  let remainingFund = p ? Math.max(0,fund(state,p)-next.studioFund) : 0;
+  let cash = state.money;
+  if (cash < 0) return 0;
+  for (let i=1; i<=52; i++) {
+    const receipts = state.finance
+      ? state.finance.due.reduce((sum,d)=>sum+(Math.max(1,d.week-state.week)===i ? dollars(d.amount) : 0),0)
+      : next.market + next.royalty + state.activeBrandDeals.reduce((sum,d)=>
+          sum+(d.weeksLeft>=i ? Math.floor(d.weeklyIncome*(state.currentManager?.brandDealBoost??1)) : 0),0);
+    const payment = loan ? getLoanDue(loan) : 0;
+    if (loan) {
+      loan.remainingBalance -= payment;
+      loan.arrears = 0;
+      loan.paymentsDue++;
+    }
+    let studio = next.studio;
+    if (i>1) {
+      const rental = p?.production ? (i<=p.production.reserved ? p.production.rate : 0)
+        : p && i<=p.weeksLeft ? rent(state,p) : 0;
+      const covered = Math.min(remainingFund,rental);
+      remainingFund -= covered;
+      studio = rental-covered;
+    }
+    cash = roundCash(cash + receipts + next.merch - next.overhead - next.manager
+      - next.lodging - payment - studio);
+    if (cash < 0) return i-1;
+  }
+  return 52;
 }
 
 /** Builds a reconciled settlement entry without changing any gameplay formulas. */
@@ -110,7 +149,7 @@ export function buildWeeklyEconomyLedger(before: GameState, after: GameState, ba
 
   const knownNet = Object.values(income).reduce((sum, amount) => sum + amount, 0) - Object.values(costs).reduce((sum, amount) => sum + amount, 0);
   const remainder = roundCash(after.money - before.money - knownNet);
-  if (remainder >= 0) add(income, "Other income", remainder); else add(costs, "Other costs", -remainder);
+  if (remainder >= 0) add(income, "Unclassified income", remainder); else add(costs, "Unclassified costs", -remainder);
 
-  return { ...entryBase, openingCash: roundCash(before.money), closingCash: roundCash(after.money), incomeByCategory: income, costByCategory: costs };
+  return { ...entryBase, unclassifiedCash: remainder, openingCash: roundCash(before.money), closingCash: roundCash(after.money), incomeByCategory: income, costByCategory: costs };
 }

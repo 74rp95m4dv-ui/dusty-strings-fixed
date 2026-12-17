@@ -996,7 +996,7 @@ function milestone(me: string, title: string, body: string): NewspaperStory {
      const automaticRepDelta = stories.reduce((total, story) =>
        total + (story.reputation?.type === "automatic" ? story.reputation.repDelta ?? 0 : 0), 0);
 
-     const chart = buildChart(s.catalog, s.week);
+     const chart = buildChart(s.catalog, s.week, s.regularFans===undefined ? undefined : s.rivals);
      const playerAtNumberOne = chart.some(entry => entry.isMe && entry.pos === 1);
      const justSignedLabel = !!s.currentLabel && s.week - s.currentLabel.signedAtWeek <= 1;
      const firstReleaseWindow = s.totalReleases === 1 && s.weeksSinceRelease <= 1;

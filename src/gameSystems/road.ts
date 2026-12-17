@@ -67,7 +67,7 @@ const products:[string,number,number,number][]=[
 ];
 function merch(s:GameState,b:Booking,seats:number,genre:number,variance:number) {
   const loyal=Math.min(1,(s.superfans??0)/Math.max(1,s.fans));
-  const units=Math.min(seats,Math.round(seats*(.08+.27*loyal)*(b.home?1.25:1)*(1+s.fame/250)*variance));
+  const units=Math.min(seats,Math.round(seats*(.08+.27*loyal+.09*Math.min(1,(s.regularFans??0)/Math.max(1,s.fans)))*(b.home?1.25:1)*(1+s.fame/250)*variance));
   const items=products.filter(([name])=>name==="Cassette"?b.year<2005&&b.vinyl:name==="Vinyl"||name==="CD"?b.vinyl:true);
   let weight=items.reduce((a,p)=>a+p[3],0), remaining=units;
   const rows=items.map(([name,price,cost,w])=>{

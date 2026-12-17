@@ -1,4 +1,4 @@
-// Run with node scripts/economy.mjs [number of matched pairs].
+// Run with node scripts/economy.mjs [number of matched career sets].
 // Scripted stress test, not a model of typical player decisions.
 import {buildSync} from "esbuild";
 import {Worker,isMainThread,parentPort,workerData} from "node:worker_threads";
@@ -17,11 +17,11 @@ if(isMainThread){
   const worker=new Worker(new URL(import.meta.url),{workerData:{bundle,count,start,threads}});
   worker.once("message",resolve);worker.once("error",reject);
  })));
- for(const model of ["existing","new"]){
+ for(const model of ["existing","previous","new"]){
   const rows=runs.flat().filter(row=>row.model===model);
   for(const year of [1,5,10]){
    const values=rows.map(row=>row[year]).sort((a,b)=>a-b);
-   console.log({model,year,count:rows.length,median:values[Math.floor(values.length/2)],negative:values.filter(v=>v<0).length});
+   console.log({model,year,count:rows.length,median:(values[Math.floor((values.length-1)/2)]+values[Math.floor(values.length/2)])/2,negative:values.filter(v=>v<0).length,unclassifiedWeeks:rows.reduce((sum,r)=>sum+r["unknown"+year],0)});
   }
  }
 } else {
@@ -30,19 +30,19 @@ if(isMainThread){
  new Function("module","require",bundle)(module,createRequire(import.meta.url));
  const g=module.exports;
  const rows=[];
- for(let i=start;i<count;i+=threads)for(const model of ["existing","new"]){
+ for(let i=start;i<count;i+=threads)for(const model of ["existing","previous","new"]){
   let s=structuredClone(g.INITIAL_STATE);
-  const row={model};
+  const row={model,unknown:0};
   const year=[1990,2005,2018,2025][i%4];
   const arch=Object.values(g.ARCHETYPES)[i%12];
   Object.assign(s,{screen:"game",simulation:g.createSimulation(i+1),balanceProfile:"progression_v2",overheadModel:"gentle_ramp",
    city:"Nashville, TN",archetype:arch.id,genre:arch.genre,artistName:"Road test",currentYear:year,week:1+(year-1990)*52,
-   finance:model==="new"?g.newFinance():undefined});
+   regularFans:model==="new"?0:undefined, finance:model!=="existing"?g.newFinance():undefined});
   s.weeklyExpenses=g.calculateWeeklyOverhead(s);
   for(let k=1;k<=520;k++){
    // One active catalog title, refreshed annually. Vary audience and touring frequency by seed.
    if(k%52===1){
-    s.catalog=[{id:String(k),title:"Test",type:"Single",genre:s.genre,quality:65,appeal:65,tracks:[{name:"Test",development:g.createTrackDevelopment()}],
+    s.catalog=[{id:String(k),title:"Test",type:"Single",genre:s.genre,quality:65,appeal:6.5,tracks:[{name:"Test",development:g.createTrackDevelopment()}],
      lifecycle:"Normal",outcome:"Moderate",releasedWeek:s.week,peakStreams:5000*(1+i%17),weeklyStreams:5000*(1+i%17),totalStreams:0,
      streamFloor:100,decayRate:.97,format:g.getMarketEra(s.currentYear).formats[0],weeksActive:0,hasMusicVideo:false,comebackCooldown:0}];
     s.totalReleases++;s.weeksSinceRelease=0;
@@ -60,10 +60,11 @@ if(isMainThread){
    s=g.advanceWithSimulation(s);
    if(s.week!==previousWeek+1)throw Error("Simulation stalled at week "+previousWeek);
    const e=s.weeklyLedger[0];
+   if(e.unclassifiedCash) row.unknown++;
    const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
    if(!Number.isFinite(s.money)||Math.abs(e.openingCash+sum(e.incomeByCategory)-sum(e.costByCategory)-e.closingCash)>.005)
      throw Error(JSON.stringify({i,k,model,e}));
-   if([52,260,520].includes(k))row[k/52]=Math.round(s.money);
+   if([52,260,520].includes(k)){row[k/52]=Math.round(s.money);row["unknown"+k/52]=row.unknown;}
    // Trim presentation history between weeks to bound cloning costs.
    s.weeklyLedger.length=Math.min(3,s.weeklyLedger.length);s.cashJournal=[];s.log.length=Math.min(s.log.length,5);
    s.tourHistory=s.tourHistory.slice(0,3);

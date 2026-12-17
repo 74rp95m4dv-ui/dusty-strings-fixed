@@ -107,7 +107,7 @@ describe("road settlements",()=>{
     expect(wrap.grossRevenue-wrap.totalExpenses).toBeCloseTo(wrap.netProfit);
     const e=next.weeklyLedger[0];
     expect(e.openingCash!+sum(e.incomeByCategory!)-sum(e.costByCategory!)).toBeCloseTo(next.money);
-    expect(e.costByCategory!["Other costs"]??0).toBe(0);
+    expect(e.costByCategory!["Unclassified costs"]??0).toBe(0);
   });
 });
 

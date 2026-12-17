@@ -22,15 +22,17 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
   const readiness = getCareerReadiness(state);
   const legacy = getLegacySummary(state);
   const superfans = state.superfans ?? 0;
-  const casuals = Math.max(0, state.fans - superfans);
+  const regulars = Math.min(state.regularFans??0, Math.max(0,state.fans-superfans));
+  const casuals = Math.max(0, state.fans - superfans - regulars);
+  const regularPct = state.fans ? Math.round(regulars/state.fans*100) : 0;
   const superfanPct = state.fans > 0 ? Math.round((superfans / state.fans) * 100) : 0;
   const topRegions = Object.entries(state.regional ?? {})
     .filter(([, count]) => count > 0)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5);
-  const churnRisk = state.weeksSinceRelease > 8 && !state.tourActive;
+  const churnRisk = Math.min(state.weeksSinceRelease,state.week-(state.calendar?.visibleWeek??-1000)) > 16 && !state.tourActive && !state.tourHistory.some(h=>h.week===state.week);
   const chartHistory = (state.chartHistory ?? []).slice(-16);
-  const chartingSongs = buildChart(state.catalog, state.week).filter(entry => entry.isMe).length;
+  const chartingSongs = buildChart(state.catalog, state.week, state.regularFans===undefined ? undefined : state.rivals).filter(entry => entry.isMe).length;
   const phaseGoals = readiness.phase === "foundation"
     ? [
         { label: "Releases", current: state.totalReleases, target: 3 },
@@ -116,7 +118,8 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
           <section className="card" aria-label="Fanbase snapshot">
             <div className="card-title">Fanbase</div>
             <div className="fanbase-split">
-              <div><span>Casuals</span><strong>{fmt(casuals)}</strong><small>{100 - superfanPct}%</small></div>
+              <div><span>Casuals</span><strong>{fmt(casuals)}</strong><small>{Math.max(0,100 - superfanPct - regularPct)}%</small></div>
+              {state.regularFans!==undefined && <div><span>Regulars</span><strong>{fmt(regulars)}</strong><small>{regularPct}%</small></div>}
               <div><span>Superfans</span><strong>{fmt(superfans)}</strong><small>{superfanPct}%</small></div>
             </div>
             {topRegions.length > 0 && <div className="fanbase-regions">
@@ -162,7 +165,8 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
           <section className="card" aria-label="Fanbase">
             <div className="card-title">Fanbase</div>
             <div className="fanbase-split">
-              <div><span>Casuals</span><strong>{fmt(casuals)}</strong><small>{100 - superfanPct}%</small></div>
+              <div><span>Casuals</span><strong>{fmt(casuals)}</strong><small>{Math.max(0,100 - superfanPct - regularPct)}%</small></div>
+              {state.regularFans!==undefined && <div><span>Regulars</span><strong>{fmt(regulars)}</strong><small>{regularPct}%</small></div>}
               <div><span>Superfans</span><strong>{fmt(superfans)}</strong><small>{superfanPct}%</small></div>
             </div>
             {topRegions.length > 0 ? <div className="fanbase-regions">
@@ -170,7 +174,7 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
               {topRegions.map(([region, count]) => <span className="tag" key={region}>{region} · {count} shows</span>)}
             </div> : <p className="tip-text">No regional touring data yet.</p>}
             {churnRisk && <div className="tip-text text-rust" style={{ marginTop: 8 }}>Casuals are drifting. Release something or tour to keep them engaged.</div>}
-            <p className="tip-text" style={{ marginTop: 8 }}>Superfans spend more on merch. Live shows convert casuals into superfans.</p>
+            <p className="tip-text" style={{ marginTop: 8 }}>{state.regularFans===undefined ? "Superfans spend more on merch. Live shows convert casuals into superfans." : "Releases and shows turn casual fans into regulars. Loyal fans return for shows, buy more records and keep songs in rotation."}</p>
           </section>
 
           <ScenePanel state={state} doSceneAction={doSceneAction} doClaimScenePerk={doClaimScenePerk} />

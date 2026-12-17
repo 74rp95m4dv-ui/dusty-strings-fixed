@@ -24,7 +24,7 @@ export default function MusicTab(game: MusicTabProps) {
   const [releaseTarget, setReleaseTarget] = useState<UnreleasedProject | null>(null);
   const weeklyStreams = state.catalog.reduce((sum, item) => sum + (item.weeklyStreams || 0), 0);
   const weeklyRevenue = state.catalog.reduce((sum, item) => sum + (item.weeklyRevenue || 0), 0);
-  const chart = buildChart(state.catalog, state.week);
+  const chart = buildChart(state.catalog, state.week, state.regularFans===undefined ? undefined : state.rivals);
   const mySongs = chart.filter((item) => item.isMe);
   const label = state.currentLabel;
   const era = getMarketEra(state.currentYear);
@@ -135,7 +135,7 @@ export default function MusicTab(game: MusicTabProps) {
           <div className="text-muted">Gross market: {fmtMoney(sales.physical)} physical{era.revenueMix.download > 0 && <> · {fmtMoney(sales.download)} downloads</>}{streaming && <> · {fmtMoney(sales.streaming)} streaming</>}</div>
           {lead && <div className="tip-text">Lead: <b>{lead.name}</b></div>}
           {lead?.origin && <div className="song-origin-line"><span>{lead.origin.label}</span><p>{lead.origin.text}</p><small>{formatOriginEffect(lead.origin)}</small></div>}
-          <details className="music-nested-detail"><summary>Songs and origins</summary><div className="music-origin-list">{activeCatalog.tracks.map(track => <div key={track.name}><b>{track.name}</b><small>{track.origin?.label ?? "No story recorded"}{track.heat ? ` · ${fmt(track.heat)} heat` : ""}</small></div>)}</div></details>
+          <details className="music-nested-detail"><summary>Songs and origins</summary><div className="music-origin-list">{activeCatalog.tracks.map(track => <div key={track.name}><b>{track.name}</b><small>{track.origin?.label ?? "No story recorded"}{track.weeklyReach!==undefined ? ` · ${fmt(track.weeklyReach)} this week` : ""}{track.heat ? ` · ${fmt(track.heat)} heat` : ""}</small></div>)}</div></details>
           {state.pendingReissue?.releaseId === activeCatalog.id && <div className="text-sage">Reissue arrives next week.</div>}
           {activeCatalog.campaign && <div className="text-muted">Campaign: {activeCatalog.campaign.allocation.streaming}% {streaming ? 'streaming' : 'retail'} · {activeCatalog.campaign.allocation.radio}% radio · {activeCatalog.campaign.allocation.press}% press · {activeCatalog.campaign.allocation.live}% live {activeCatalog.campaign.approvalOverride ? "· overridden label notes" : ""}</div>}
           {streaming && (activeCatalog.streamStats?.totalStreams ?? 0) < SPOTIFY_MIN_STREAMS && <div className="text-rust">{fmt(SPOTIFY_MIN_STREAMS - (activeCatalog.streamStats?.totalStreams ?? 0))} to streaming threshold</div>}

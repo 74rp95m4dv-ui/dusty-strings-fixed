@@ -62,6 +62,7 @@ export function normalizeGameState(state: GameState): GameState {
   state.money = finite(state.money, 0);
   state.fans = wholeAtLeast(state.fans, 0);
   state.superfans = Math.min(state.fans, wholeAtLeast(state.superfans, 0));
+  if (state.regularFans !== undefined) state.regularFans = Math.min(state.fans-state.superfans, wholeAtLeast(state.regularFans,0));
   state.totalStreams = wholeAtLeast(state.totalStreams, 0);
   state.totalEarned = Math.max(0,Math.round(finite(state.totalEarned,0)*100)/100);
   state.chartPosition = typeof state.chartPosition === "number" && Number.isInteger(state.chartPosition) && state.chartPosition > 0 ? state.chartPosition : null;

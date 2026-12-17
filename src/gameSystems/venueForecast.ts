@@ -12,6 +12,7 @@ import {
 } from "../gameLogic";
 import { getLiveCatalogMultiplier, getRegionalDemand } from "./careerDepth";
 import { getSetlistSlots, getSavedSetlist } from "./setlist";
+import { liveAffinity, discoveryShare } from "./audience";
 import { computeShowFill, computeShowFillBand, computeShowTicket, SHOW_DEMAND_VARIANCE } from "./liveDemand";
 import {
   getBestOpenVenue,
@@ -146,7 +147,7 @@ function buildForecast(
     genre: state.genre,
     decayIndex,
     balanceProfile: state.balanceProfile,
-    regionalMultiplier: regional.multiplier,
+    regionalMultiplier: regional.multiplier * liveAffinity(state,ticketMultiplier),
     liveCatalogMultiplier: live,
     campaignMultiplier: campaign,
     identityMultiplier: identity,
@@ -207,6 +208,10 @@ function buildForecast(
   if (campaign > 1) factors.push({ label: "Campaign", value: signedPercent(campaign), tone: "up" });
   if (identity > 1) factors.push({ label: "Road warrior", value: signedPercent(identity), tone: "up" });
   if (scene.claimedPerks.includes("regulars_due")) factors.push({ label: "Regular's Due", value: "+1 rep", tone: "up" });
+  if (state.regularFans!==undefined) {
+    const affinity = liveAffinity(state,ticketMultiplier);
+    factors.push({label:"Audience loyalty & price",value:signedPercent(affinity),tone:toneFor(affinity)});
+  }
   if (scene.claimedPerks.includes("key_to_city")) factors.push({ label: "Key to the City", value: "+10% tickets", tone: "up" });
 
   const warnings: string[] = [];
@@ -320,12 +325,18 @@ export function forecastRoute(state: GameState): RouteForecast {
   // advance once the week's dates are used up.
   const dates = itinerary(state).flatMap(w=>w.dates.map(d=>({...d,week:w.week})));
 
+  const projected = {...state, cityLastPlayed:{...state.cityLastPlayed}};
   for (const [i,stop] of stops.entries()) {
     week=dates[i]?.week??week;
-    const forecast = forecastStopInternal(state, stop, { fans, rep, burnout, decayIndex, week });
+    const forecast = forecastStopInternal(projected, stop, { fans, rep, burnout, decayIndex, week });
     if (!forecast) continue;
     result.push(forecast);
-    fans += Math.floor(forecast.seats * 0.3);
+    const regional = getRegionalDemand(projected,stop.cityName,week);
+    fans += Math.floor(forecast.seats * 0.3 * discoveryShare(projected,regional.returnPenalty));
+    if (state.regularFans!==undefined) {
+      projected.cityLastPlayed[stop.cityName] = week;
+      projected.fans = fans;
+    }
     rep = clamp(rep + (forecast.fillPct >= 70 ? 3 : forecast.fillPct >= 40 ? 1 : -2) + (forecast.venueStatus === "thriving" ? 1 : 0), 0, 100);
     burnout = clamp(burnout + 4, 0, 100);
     decayIndex += 1;

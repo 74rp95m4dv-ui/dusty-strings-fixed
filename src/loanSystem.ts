@@ -23,8 +23,16 @@ export function getLoanOffer(id: string) {
 
 export function getLoanEligibility(state: GameState, offer: LoanOffer) {
   if (state.activeLoan) return { eligible: false, reason: "Pay off your active loan before applying again." };
+  if(state.career && offer.principal>creditLimit(state)){
+    return {eligible:false,reason:"Credit limit $"+creditLimit(state).toLocaleString()+". Smaller loans build credit."};
+  }
   if (!offer.isEligible(state)) return { eligible: false, reason: offer.eligibility };
   return { eligible: true, reason: "" };
+}
+
+export function creditLimit(state:GameState){
+  const score=state.career?.credit??100;
+  return score>=65?6000:score>=45?3000:1500;
 }
 
 export function createLoan(offer: LoanOffer, week: number): ActiveLoan {
@@ -62,6 +70,7 @@ export function collectLoanPayment(state: GameState): number {
   if (loan.paymentsDue < loan.termWeeks) loan.paymentsDue += 1;
   loan.arrears = Math.max(0, due - paid);
 
+  if(state.career)state.career.credit=Math.min(100,Math.max(0,state.career.credit+(loan.arrears>0?-6:paid>0?1:0)));
   if (loan.arrears > 0) {
     state.rep = Math.max(0, state.rep - 1);
     state.log.unshift({ week: state.week, msg: `${loan.lenderName} payment fell short by $${Math.round(loan.arrears).toLocaleString()}. Your account is now past due.`, type: "bad" });

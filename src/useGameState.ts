@@ -6,12 +6,14 @@ import {studioProject,cancelBooking,cohesion,runStudio,syncStudio,note,refundPro
 import { chooseGear, micQuote, type StudioAction } from "./gameSystems/studioGear";
 import { quote, routeBookings, settle } from "./gameSystems/road";
 import { cents, dollars, roundCash, prices, studioRate, ticketPrice } from "./gameSystems/prices";
+import { newCareer, liveRecognition, managerTerms, reputationReward, fade, addMomentum, visibility, comeback, settleTaxes, type Lifestyle } from "./gameSystems/career";
+import { sponsorQuote, sponsorWeek } from "./gameSystems/sponsors";
 import { newFinance, commission, actionEntry, accrue, billMaster, masterTerms, payInvoices, bookWeek, updateAccount, restructure, forfeit } from "./gameSystems/books";
 import { useState, useCallback } from "react";
 import {
   GameState, Genre, ReleaseType, SongLifecycle,
   INITIAL_STATE, ARCHETYPES, CITIES, PRODUCERS, FEATURES, getFeature, getFeatureEffectiveCost, generateFeatureRequest,
-  GRIND_ACTIONS, BRAND_DEALS, AWARDS, CRITIC_REVIEWS,
+  GRIND_ACTIONS, AWARDS, CRITIC_REVIEWS,
   ScenarioEffect, CatalogEntry, TourStop,
   RIVALS, RivalState, STORY_ARCS, SCENARIO_STORIES, getStoryArc, ArcInstance, StoryArc,
   Award, TourWrapPresentation, SigningPresentation, AwardPresentation, CareerMilestonePresentation,
@@ -78,7 +80,7 @@ import {
   settleLabelShare, syncPayoutFor,
   type PublishingOffer, type SyncOffer,
   // Brand deals v2
-  BRAND_DEALS_V2, getBrandDealSellout,
+  getBrandDealSellout,
 } from "./gameLogic";
 import { generateNashvilleTimes } from "./nashvilleTimes";
 import { clearGameState, loadGameState, replaceGameState, restoreBackupToPrimary, saveGameState } from "./persistence";
@@ -440,7 +442,7 @@ function calcMarketRevenue(s: GameState, labelCut: number) {
     const channelBoost = (channel: "physical" | "download" | "streaming") => channel === primaryChannel ? formatInfo.launchMult * availability : availability;
     const attention = t.weeklyStreams;
     const streamingRate = !hasStreaming(s.currentYear) ? 0 : s.balanceProfile === "progression_v2"
-      ? effectiveStreamingRate(t.platformMix ?? s.platformMix, t.geoDist ?? s.geoDist, t.premiumRatio ?? s.premiumRatio)
+      ? effectiveStreamingRate(t.platformMix ?? s.platformMix, t.geoDist ?? s.geoDist, t.premiumRatio ?? s.premiumRatio) * (s.career ? .9+.15*Math.min(1,s.superfans/Math.max(1,s.fans))+.1*era.revenueMix.streaming : 1)
       : 0.00272;
     const breakdown = {
       physical: roundCash(attention * (1 + audience(s).loyalty*.6) * era.revenueMix.physical * 0.008 * channelBoost("physical")),
@@ -489,13 +491,19 @@ function classifyLifecycle(quality:number, outcome:string, mkt:number, score:num
 
 function runAwardCheck(s:GameState): Award|null {
   if (!getCareerReadiness(s).canAccessIndustry) return null;
+  if(s.career && s.week%13!==0)return null;
   for (const award of AWARDS) {
+    if(s.career && award.id==="critics_choice" && !s.catalog.some(t=>t.type==="Album"&&t.quality>=78))continue;
     if (s.awardsWon.includes(award.id)) continue;
-    if (s.fame>=award.fameReq && s.rep>=award.repReq && Math.random()<0.08) {
+    if (s.fame>=award.fameReq && s.rep>=award.repReq && Math.random()<(s.career ? .08+s.career.momentum*.002 : .08)) {
       s.awardsWon.push(award.id);
-      s.money += award.money; s.totalEarned += award.money; s.fame=clamp(s.fame+award.famePerk,0,100); s.rep=clamp(s.rep+award.repPerk,0,100);
+      const won=s.career?{...award,famePerk:Math.ceil(award.famePerk*.3),repPerk:Math.ceil(award.repPerk*.2)}:award;
+      s.money += won.money; s.totalEarned += won.money;
+      s.fame=clamp(s.fame+won.famePerk,0,100);
+      s.rep=clamp(s.rep+won.repPerk,0,100);
+      addMomentum(s,12);
       s.log.unshift({week:s.week,msg:`WON: ${award.name} — ${fmtMoney(award.money)}`,type:"great"});
-      return award;
+      return won;
     }
   }
   return null;
@@ -517,7 +525,7 @@ function saveToDisk(s:GameState) {
 }
 
 // ─── RIVALS / ARCS HELPERS ─────────────────────────────────
-function seedRivals(playerFame: number): RivalState[] {
+export function seedRivals(playerFame: number): RivalState[] {
   return RIVALS.map(r => ({
     id: r.id,
     fame: clamp(playerFame + r.startFameOffset, 0, 100),
@@ -600,7 +608,7 @@ function tickRivals(s: GameState): void {
 function refreshInboundOffers(s: GameState): void {
   if (!s.currentManager && (!s.pendingManagerOffers || s.pendingManagerOffers.length === 0)) {
     const offers = generateManagerOffers(s);
-    if(s.finance) for(const offer of offers) {
+    if(s.finance && !s.career) for(const offer of offers) {
       offer.weeklyFee=0;
       offer.showRevPct=offer.showRevPct>=.2?.2:.15;
     }
@@ -834,6 +842,7 @@ function resolveTourShow(
   const encore=room.encore ? room.song : null;
   const reception=Math.min(1.12,Math.max(.88,1+(response-65)*.004));
   const ticket = ticketPrice(computeShowTicket({
+    marketPricing:!!s.career,
     venueTier: show.venueTier,
     fame: s.fame,
     rep: s.rep,
@@ -868,7 +877,9 @@ function resolveTourShow(
   addIdentityScore(s, "road_warrior", fill >= 0.7 ? 2 : 1);
   activeTour.demandDecayIndex++;
   const repG=fill>=0.7?(archHas(s.archetype,"showRepBonus")?archVal(s.archetype)*3:3):fill>=0.4?1:-2;
-  s.rep=clamp(s.rep+repG+venueRepMod+setlistRepBonus+(response>=77?.5:response<45?-.5:0)+sceneCtx.repBonus,0,100);
+  const baseRep=repG+venueRepMod+setlistRepBonus+(response>=77?.5:response<45?-.5:0)+sceneCtx.repBonus;
+  s.rep=clamp(s.rep+reputationReward(s,show.cityName,show.venueTier,response,baseRep),0,100);
+  addMomentum(s,fill>=.7?2+show.venueTier:fill<.4?-3:1);
 
   // ── Update Venue Reputation ──
   if (!s.venueReputations) s.venueReputations = {};
@@ -971,6 +982,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     fameBySource[source] = Number(((fameBySource[source] ?? 0) + amount).toFixed(1));
   };
   s.pendingEvent = null; s.modal = null;
+  s.peakFans=Math.max(s.peakFans??0,s.fans);
   s.week++; s.weeksSinceRelease++;
   if(s.tourActive && !s.tourActive.results) {
     const tour=s.tourActive;
@@ -986,6 +998,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   const road = prev.tourActive ? itinerary(prev)[0] : undefined;
   const studioSlots = s.project?.production ? runStudio(s, accounting,prev) : 0;
   payInvoices(s);
+  accounting.taxPayment=settleTaxes(s,prev);
   // Street Circuit shows are chosen during the week and settle alongside the
   // rest of the week's income, so the ledger stays fully reconciled.
   if (s.streetHustle?.pendingPerformance) {
@@ -1046,7 +1059,12 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   if ((s.vacationCooldown ?? 0) > 0) s.vacationCooldown--;
   s.marketSaturation = Math.max(0, (s.marketSaturation??0) - 5);
   s.hype   = Math.max(0,   s.hype-5);
-  if (quietWeeks > 16 && !s.tourActive) {
+  if(s.career){
+    const prior=s.fame;
+    fade(s,quietWeeks);
+    addMomentum(s,Math.max(0,s.fame-fameBeforePromotion)*1.5);
+    addFame("Career decay",s.fame-prior);
+  } else if (quietWeeks > 16 && !s.tourActive) {
     const fameBeforeDecay = s.fame;
     const decayed = computeFameDecay(s.fame, s.rep, s.balanceProfile);
     s.fame = decayed.fame;
@@ -1111,7 +1129,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   // Immediate actions debit energy before the tick. Studio and promotion settle above.
   // Rest still offsets lodging costs, so a broke artist can recover on the couch.
   if (!studioSlots && !commitments(prev,s.week) && !prev.spentEnergyThisWeek && s.energy >= prev.energy && !s.tourActive && !s.finance?.dayJob) {
-    s.energy = Math.min(100, s.energy + REST_ENERGY);
+    s.energy = Math.min(100, s.energy + REST_ENERGY + (s.career?.lifestyle==='premium'?5:s.career?.lifestyle==='lean'?-3:0));
     if (s.project?.production) syncStudio(s);
   }
   delete s.spentEnergyThisWeek;
@@ -1288,7 +1306,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
       s.rep = Math.max(0, s.rep - 0.2);
     }
     if (s.currentManager.repPerWeek > 0) {
-      s.rep = clamp(s.rep + s.currentManager.repPerWeek * clashPenalty, 0, 100);
+      s.rep = clamp(s.rep + s.currentManager.repPerWeek * clashPenalty * (s.career?Math.max(0,1-s.rep/75):1), 0, 100);
     }
   }
 
@@ -1328,30 +1346,11 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   collectLabelShare(s, labelPublishingShare, accounting);
 
   // Brand deals
-  const brandMult = s.currentManager?.brandDealBoost ?? 1.0;
-  let brandInc=0;
-  s.activeBrandDeals = s.activeBrandDeals.map(d=>({...d,weeksLeft:d.weeksLeft-1})).filter(d=>{
-    if(d.weeksLeft>=0){brandInc+=Math.floor(d.weeklyIncome * brandMult);return true;}
-    s.log.unshift({week:s.week,msg:`Brand deal ended: ${d.name}`,type:"neutral"});
-    return false;
-  });
+  const brandInc=sponsorWeek(s);
   if(s.finance) {
     s.finance.weekly.gross+=cents(brandInc);
     accrue(s,"Sponsorship",brandInc,4,1);
   } else {s.money+=brandInc; s.totalEarned+=brandInc;}
-
-  // ── Sellout Score ──
-  if (s.selloutScore === undefined) s.selloutScore = 0;
-  s.selloutScore = Math.max(0, s.selloutScore - 0.5);
-  for (const deal of s.activeBrandDeals) {
-    const selloutHit = getBrandDealSellout(deal.id);
-    if (selloutHit > 0) {
-      s.selloutScore = Math.min(100, s.selloutScore + (selloutHit / deal.weeksLeft));
-    }
-  }
-  if (s.selloutScore > 60) {
-    s.rep = Math.max(0, s.rep - 0.3);
-  }
 
   // Tour show
   let notifMsg:string|null=null, notifType="norm";
@@ -1429,6 +1428,9 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
         calendar(s).strain=2;
         s.log.unshift({week:s.week,msg:"Vocal strain after "+night.run+" nights. Rest to protect your voice.",type:"bad"});
       }
+      const recognition=liveRecognition(s,show.venueTier,result.fillPct/100);
+      s.fame+=recognition;
+      addFame("Live shows",recognition);
       playedThisWeek++;
       weekTotals.net += result.net;
       weekTotals.seats += result.seats;
@@ -1639,7 +1641,9 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     s.currentTrendTheme = pickTrendTheme(s.currentTrendTheme);
     try {
       const issue = generateNashvilleTimes(s);
-      const automaticRepDelta = issue.automaticRepDelta ?? 0;
+      const press=issue.automaticRepDelta??0;
+      const automaticRepDelta=s.career && press>0 ? roundCash(press*Math.exp(-s.rep/23)) : press;
+      issue.automaticRepDelta=automaticRepDelta;
       if (automaticRepDelta !== 0) {
         s.rep = clamp(s.rep + automaticRepDelta, 0, 100);
         s.log.unshift({ week: s.week, msg: `Nashville Times coverage: ${automaticRepDelta > 0 ? "+" : ""}${automaticRepDelta} reputation.`, type: automaticRepDelta > 0 ? "good" : "bad" });
@@ -1708,13 +1712,16 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     if(s.finance && priorNegativeWeeks===1 && !s.pendingEvent) s.pendingEvent={msg:"Two weeks in the red. Review expenses and repayment options in Office → Finances.",type:"bad"};
     if (s.finance && priorNegativeWeeks >= 3 && !s.finance.dayJob) {
       s.finance.dayJob=true;
+      if(s.career && s.weeklyExpenses>=Math.round(480*prices(s.currentYear))){
+        s.career.lifestyle="lean";
+        s.log.unshift({week:s.week,msg:"Switched to lean living and cut fan support expenses during day work.",type:"neutral"});
+      }
       s.rep=clamp(s.rep-2,0,100);
       s.pendingEvent={msg:"Four weeks overdrawn. You picked up day work until you have two weeks of bills saved. Each working week costs 20 energy.",type:"bad"};
     }
     if (!s.finance && priorNegativeWeeks >= 3 && (s.cooldowns["financial_crisis"] ?? 0) <= 0) {
       const relief = 1000;
       s.money += relief;
-      s.totalEarned += relief;
       s.energy = clamp(s.energy - 20, 0, 100);
       s.rep = clamp(s.rep - 2, 0, 100);
       s.cooldowns ??= {};
@@ -1731,7 +1738,6 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     if (s.money<reserve) {
       const pay=Math.round(560*prices(s.currentYear));
       s.money+=pay;
-      s.totalEarned+=pay;
       accounting.emergencyIncome=pay;
       s.energy=clamp(s.energy-20,0,100);
       s.log.unshift({week:s.week,msg:"Day work · +"+fmtMoney(pay)+" · -20 energy",type:"neutral"});
@@ -2081,7 +2087,7 @@ export function useGameState() {
 
   const startNewGame = useCallback((name:string,genre:Genre,city:string,archetype:string,origin:"standard"|"street_hustle"="standard")=>{
     const s:GameState={...INITIAL_STATE,screen:"game",hasSave:false,balanceProfile:"progression_v2",overheadModel:"gentle_ramp",artistName:name,genre,city,archetype, simulation:createSimulation(), weeklyLedger:[],
-      regularFans:0,finance:newFinance(),cashJournal:[],studioKit:{},
+      career:newCareer(),regularFans:0,finance:newFinance(),cashJournal:[],studioKit:{},
       qualityBase:archHas(archetype,"acousticQBonus")?35+archVal(archetype):35,
       trends:{Country:1,Blues:1},
       themeCounts:{},
@@ -2117,9 +2123,12 @@ export function useGameState() {
 
   const changeSession=useCallback((action:(s:GameState,p:NonNullable<GameState["project"]>)=>void)=>upd(s=>{if(s.project?.production)action(s,s.project);return s}),[upd]);
   const doStudioGear=useCallback((action:StudioAction)=>upd(s=>{chooseGear(s,action);return s}),[upd]);
-  const doFinancialChoice=useCallback((choice:"agent"|"business"|"lawyer"|"restructure"|"deal",deal?:import("./gameSystems/road").Deal)=>upd(s=>{
+  const doFinancialChoice=useCallback((choice:Lifestyle|"agent"|"business"|"lawyer"|"restructure"|"deal",deal?:import("./gameSystems/road").Deal)=>upd(s=>{
     if(!s.finance)return s;
-    if(choice==="restructure") restructure(s);
+    if(choice==="lean"||choice==="standard"||choice==="premium"){
+      if(s.career){s.career.lifestyle=choice;s.weeklyExpenses=calculateWeeklyOverhead(s);}
+    }
+    else if(choice==="restructure") restructure(s);
     else if(choice==="deal") s.finance.deal=deal??null;
     else s.finance[choice]=!s.finance[choice];
     return s;
@@ -2910,11 +2919,10 @@ export function useGameState() {
     return s;
   }),[upd]);
 
-  const doSignBrandDeal = useCallback((id:string)=>upd(s=>{
-    const b=BRAND_DEALS.find(x=>x.id===id); if(!b) return s;
-    if (!getCareerReadiness(s).canAccessIndustry) { s.pendingEvent={msg:"Brands want a proven regional act. Build your catalog, live record, and audience first.",type:"bad"}; return s; }
-    if (s.activeBrandDeals.some(deal => deal.id === b.id)) { s.pendingEvent={msg:`${b.name} is already an active deal.`,type:"bad"}; return s; }
-    s.activeBrandDeals.push({id:b.id,name:b.name,weeklyIncome:b.weeklyIncome,weeksLeft:b.duration});
+  const doSignBrandDeal = useCallback((id:string,premium=false)=>upd(s=>{
+    const b=sponsorQuote(s,id,premium);
+    if(!b){s.pendingEvent={msg:"That sponsor is unavailable. Check your current offers.",type:"bad"};return s;}
+    s.activeBrandDeals.push({id:b.id,name:b.name,weeklyIncome:b.weeklyIncome,weeksLeft:b.duration,energyCost:s.career?(premium?6:2):0});
     if(b.rep)s.rep=clamp(s.rep+Math.floor(b.rep*0.5),0,100); if(b.famePerk)s.fame=clamp(s.fame+Math.floor(b.famePerk*0.5),0,100);
     const selloutHit = getBrandDealSellout(id);
     if (selloutHit > 0) s.selloutScore = Math.min(100, (s.selloutScore || 0) + selloutHit);
@@ -2933,7 +2941,7 @@ export function useGameState() {
     const legalFee=s.finance?.lawyer ? roundCash(offer.advance*.05) : 0;
     if(s.finance) s.finance.weekly.fees+=cents(legalFee);
     s.money += offer.advance-legalFee;
-    s.fame = clamp(s.fame + 10, 0, 100);
+    s.fame = clamp(s.fame + (s.career?2:10), 0, 100);
     s.currentLabel = {
       labelId: L.id, name: L.name, exec: L.exec, type: L.type,
       terms:offer.terms,
@@ -3012,10 +3020,11 @@ export function useGameState() {
   }), [upd]);
 
   // Accept / reject a queued manager offer.
-  const doAcceptManagerOffer = useCallback((managerId:string)=>upd(s=>{
+  const doAcceptManagerOffer = useCallback((managerId:string,incentive=false)=>upd(s=>{
     if (s.currentManager) { s.pendingEvent={msg:"Part ways with the current manager before signing another.",type:"bad"}; return s; }
-    const offer = s.pendingManagerOffers.find(o => o.managerId === managerId);
-    if (!offer) return s;
+    const pending = s.pendingManagerOffers.find(o => o.managerId === managerId);
+    if (!pending) return s;
+    const offer=managerTerms(s,pending,incentive);
     const M = getManager(managerId);
     if (!M) return s;
     s.currentManager = {
@@ -3025,7 +3034,7 @@ export function useGameState() {
       signedAtWeek: s.week,
     };
     s.hasManager = true;
-    s.rep = clamp(s.rep + 5, 0, 100);
+    s.rep = clamp(s.rep + (s.career?1:5), 0, 100);
     s.pendingManagerOffers = [];
     s.log.unshift({week:s.week,msg:`Signed with ${M.name} as manager.`,type:"great"});
     // Build signing presentation
@@ -3656,10 +3665,12 @@ function launchRecord(s:GameState,{id,lead:leadTrackIndex,allocation:campaign,ov
     const radioMult=archHas(s.archetype,"radioBonus")?archVal(s.archetype):1;
     const bStr={Single:500,EP:1500,Album:5000,"Live Album":1200}[p.type]??500;
     const peakStr=Math.floor(
-      bStr*(score/50)*roll(0.8,1.3)*labelMktBoost*launchPush*radioMult*fanMult*writingMix.streamMult *
+      bStr*visibility(s)*comeback(s)*(score/50)*roll(0.8,1.3)*labelMktBoost*launchPush*radioMult*fanMult*writingMix.streamMult *
       (s.balanceProfile === "progression_v2" ? computeReachMultiplier(s.fans, s.superfans ?? 0) : 1)
     );
-    const famD=Number(computeReleaseFameGain(s, outcome, peakStr, fansG).toFixed(1));
+    const fameGain=computeReleaseFameGain(s,outcome,peakStr,fansG);
+    const breakthrough=comeback(s);
+    const famD=Number((fameGain*(s.career && fameGain>0 ? breakthrough*(.45+.55*readiness.releaseMultiplier) : 1)).toFixed(1));
     const lifecycle=classifyLifecycle(q,outcome,p.marketingBudget,score,s.archetype);
 
     // Increase saturation after release
@@ -3755,7 +3766,12 @@ function launchRecord(s:GameState,{id,lead:leadTrackIndex,allocation:campaign,ov
       const sfConv = Math.floor(casualsAvail * (sfRate + sfBonus + liveConversionBonus));
       if (sfConv > 0) s.superfans = sfPrior + sfConv;
     }
-    s.fame=clamp(s.fame+famD+radioFameBonus,0,100); s.rep=clamp(s.rep+repD+Math.floor(repFromCritic*0.7),0,100);
+    const fameBefore=s.fame, repBefore=s.rep;
+    s.fame=clamp(s.fame+famD+radioFameBonus,0,100);
+    const review=repD+Math.floor(repFromCritic*.7);
+    s.rep=clamp(s.rep+review*(s.career&&review>0?Math.max(.02,(1-s.rep/100)**2):1),0,100);
+    addMomentum(s,({Flop:-6,Moderate:6,Hit:18,Viral:32})[outcome]*breakthrough);
+    if(breakthrough>1 && outcome!=="Flop")s.log.unshift({week:s.week,msg:"Comeback · returning listeners boosted launch reach by "+Math.round((breakthrough-1)*100)+"%.",type:"good"});
     s.hype=Math.max(0,s.hype-15); s.weeksSinceRelease=0; s.totalReleases++;
     if (p.diyDemo && s.streetHustle) {
       s.streetHustle.diyReleased = true;
@@ -3765,7 +3781,7 @@ function launchRecord(s:GameState,{id,lead:leadTrackIndex,allocation:campaign,ov
     if (avgAppeal >= 7 || writingMix.streamMult > 1) addIdentityScore(s, "radio_favorite", avgAppeal >= 8 ? 3 : 1);
     if (p.tracks.some(track => track.featId)) addIdentityScore(s, "crossover_act", 2);
     if (!label || p.producerId === "self") addIdentityScore(s, "independent_spirit", 2);
-    s.discography.push({id:cid,type:p.type,title:p.title,genre:p.genre,themeId:p.themeId,tracks:p.tracks,avgQuality:q,outcome,revenue,fansGained:fansG,fameDelta:famD,repDelta:repD+repFromCritic,releasedWeek:s.week,peakStreams:peakStr,criticHeadline:headline,lifecycle,hasMusicVideo:false,format,releasedEraId:era.id});
+    s.discography.push({id:cid,type:p.type,title:p.title,genre:p.genre,themeId:p.themeId,tracks:p.tracks,avgQuality:q,outcome,revenue,fansGained:fansG,fameDelta:roundCash(s.fame-fameBefore),repDelta:roundCash(s.rep-repBefore),releasedWeek:s.week,peakStreams:peakStr,criticHeadline:headline,lifecycle,hasMusicVideo:false,format,releasedEraId:era.id});
     s.activePromotion = { releaseId:cid, releaseTitle:p.title, focusSinceWeek:s.week,
       followUpTrackIndex:null, actionsUsed:[], actionHistory:[], pendingAction:null, actionTakenWeek:null };
     s.log.unshift({ week:s.week, msg:`"${p.title}" is ready for a release push. Open Promote to plan the week.`, type:"good" });
@@ -3816,7 +3832,7 @@ function launchRecord(s:GameState,{id,lead:leadTrackIndex,allocation:campaign,ov
     s.pendingEvent = null;
     s.releasePresentation = {
       title: p.title, type: p.type, outcome, quality: q, appeal: avgAppeal, leadTrackIndex, leadTrackName: lead.name, revenue,
-      fansGained: fansG, fameDelta: famD, repDelta: repD+repFromCritic,
+      fansGained: fansG, fameDelta: roundCash(s.fame-fameBefore), repDelta: roundCash(s.rep-repBefore),
       peakStreams: peakStr, criticHeadline: headline, lifecycle,
       week: s.week, genre: p.genre, tracks: p.tracks,
       fanReviews: genFanReviews(outcome),

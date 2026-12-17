@@ -71,11 +71,14 @@ export function payInvoices(s:GameState) {
   const f=s.finance;
   if(!f)return;
   f.weekly=emptyWeek();
+  let royalties=0;
   f.due=f.due.filter(d=>{
     if(d.week>s.week)return true;
+    if(d.source!=="Sponsorship") royalties+=d.amount;
     f.weekly.received+=d.amount;
     return false;
   });
+  if(s.career)s.career.royalties=[...s.career.royalties,royalties].slice(-52);
   s.money=roundCash(s.money+dollars(f.weekly.received));
   s.totalEarned=roundCash(s.totalEarned+dollars(f.weekly.received));
 }
@@ -147,6 +150,7 @@ function post(s:GameState,memo:string,cash:number,profit:number,gross:number) {
   if(f){
     if(f.annual.year!==s.currentYear) f.annual={year:s.currentYear,gross:0,profit:0};
     f.annual.gross+=gross;f.annual.profit+=profit;
+    if(s.career)s.career.taxable+=profit;
   }
   s.cashJournal=[{week:s.week,memo,cash,profit,closing:cents(s.money)},...(s.cashJournal??[])].slice(0,156);
 }
@@ -182,7 +186,10 @@ export function bookWeek(s:GameState,entry:WeeklyLedgerEntry,loan:GameState['act
   const cash=cents(entry.cashDelta);
   const profit=cash-credit+(f?f.weekly.earned-f.weekly.received-f.weekly.losses:0)+principalPaid(loan,entry.loanPayment??0);
   const other=Object.entries(entry.incomeByCategory??{}).filter(([k])=>!["Tour net","Receivables"].includes(k)).reduce((a,[,v])=>a+cents(v),0);
-  post(s,"Weekly settlement",cash,profit,sales+other+(f?.weekly.gross??0));
+  const refund=cents(entry.incomeByCategory?.["Tax refund"]??0);
+  post(s,"Weekly settlement",cash,profit,sales+other-refund+(f?.weekly.gross??0));
+  // Prior-quarter payments and refunds do not change this year's tax base.
+  if(s.career)s.career.taxable+=cents(entry.costByCategory?.["Estimated taxes"]??0)-refund;
 }
 export function restructure(s:GameState) {
   const loan=s.activeLoan;
@@ -191,4 +198,5 @@ export function restructure(s:GameState) {
   loan.termWeeks=loan.paymentsDue+Math.ceil(remaining*1.5);
   loan.weeklyPayment=Math.ceil(loan.remainingBalance/(loan.termWeeks-loan.paymentsDue));
   loan.arrears=0;loan.restructured=true;
+  if(s.career)s.career.credit=Math.max(0,s.career.credit-8);
 }

@@ -61,6 +61,18 @@ export function normalizeGameState(state: GameState): GameState {
   state.currentYear = wholeAtLeast(state.currentYear, 1990);
   state.money = finite(state.money, 0);
   state.fans = wholeAtLeast(state.fans, 0);
+  state.peakFans = Math.max(state.fans,wholeAtLeast(state.peakFans,0));
+  const c=state.career;
+  if(c){
+    c.momentum=bounded(c.momentum,0,100);
+    c.recognition=bounded(c.recognition,0,60);
+    c.credit=bounded(c.credit,0,100);
+    c.taxable=Math.round(finite(c.taxable,0));
+    c.paid=wholeAtLeast(c.paid,0);
+    if(!["lean","standard","premium"].includes(c.lifestyle))c.lifestyle="standard";
+    c.royalties=Array.isArray(c.royalties)?c.royalties.slice(-52).map(n=>wholeAtLeast(n,0)):[];
+    c.renewals??={};
+  }
   state.superfans = Math.min(state.fans, wholeAtLeast(state.superfans, 0));
   if (state.regularFans !== undefined) state.regularFans = Math.min(state.fans-state.superfans, wholeAtLeast(state.regularFans,0));
   state.totalStreams = wholeAtLeast(state.totalStreams, 0);
@@ -71,6 +83,15 @@ export function normalizeGameState(state: GameState): GameState {
   state.energy = bounded(state.energy, 0, 100);
   state.fame = bounded(state.fame, 0, 100);
   state.rep = bounded(state.rep, 0, 100);
+  state.selloutScore=bounded(state.selloutScore,0,100);
+  // A pre-milestone save may already have lost fans. Preserve the phase
+  // evidenced by its stats without adjusting current audience size.
+  if(!state.career && state.balanceProfile==="progression_v2"){
+    if(state.totalReleases>=6 && state.totalShows>=10 && (state.fame>25 || state.rep>35))
+      state.peakFans=Math.max(state.peakFans,2500);
+    else if(state.totalReleases>=3 && state.totalShows>=4 && (state.fame>10 || state.rep>15))
+      state.peakFans=Math.max(state.peakFans,500);
+  }
   state.hype = bounded(state.hype, 0, 100);
   state.burnout = bounded(state.burnout, 0, 100);
   state.marketSaturation = bounded(state.marketSaturation, 0, 100);

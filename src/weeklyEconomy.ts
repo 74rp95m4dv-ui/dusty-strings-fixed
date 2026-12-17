@@ -1,3 +1,4 @@
+import { livingAdjustment, taxDue, liability } from "./gameSystems/career";
 import { fund, rent, schedule } from "./production";
 import { dollars, prices, roundCash } from "./gameSystems/prices";
 import { getLoanDue } from "./loanSystem";
@@ -10,6 +11,7 @@ const add = (bucket: WeeklyFinanceCategories, key: string, amount: number) => {
 
 /** In-tick cash flows captured so the weekly ledger can name them instead of using "Other". */
 export interface WeeklyLedgerExtras {
+  taxPayment?: number;
   studioRent?: number;
   sessionCost?: number;
   promotionCost?: number;
@@ -24,8 +26,11 @@ export interface WeeklyLedgerExtras {
   emergencyIncome?: number;
 }
 
-export function calculateWeeklyOverhead(state: Pick<GameState, "fans" | "fame" | "totalShows"> & Partial<Pick<GameState, "overheadModel" | "totalReleases" | "currentYear" | "finance" | "streetHustle">>): number {
-  if(state.finance) return livingExpenses(state.currentYear??1990, !!state.streetHustle&&!state.streetHustle.graduated).total;
+export function calculateWeeklyOverhead(state: Pick<GameState, "fans" | "fame" | "totalShows"> & Partial<Pick<GameState, "overheadModel" | "totalReleases" | "currentYear" | "finance" | "streetHustle" | "career">>): number {
+  if(state.finance) {
+    const base=livingExpenses(state.currentYear??1990, !!state.streetHustle&&!state.streetHustle.graduated).total;
+    return base+livingAdjustment({...state,currentYear:state.currentYear??1990,streetHustle:state.streetHustle??null},base);
+  }
   const scalingCosts = state.fans * 0.008 + state.fame * 6 + state.totalShows * 0.12;
   if (state.overheadModel !== "gentle_ramp") return Math.max(380, Math.round(340 + scalingCosts));
 
@@ -58,7 +63,8 @@ export function forecastRecurringEconomy(state: GameState) {
     : p && p.weeksLeft > 0 ? Math.max(0, rent(state,p) - fund(state,p)) : 0;
   const overhead = state.weeklyExpenses;
   const lodging = state.streetHustle && !state.streetHustle.graduated ? ({ couch: 0, room: 75, motel: 160 }[state.streetHustle.lodging] ?? 0) : 0;
-  return { market: roundCash(market), brands: roundCash(brands), royalty, merch, overhead, manager, studio, studioFund: session?.fromFund ?? (p && p.weeksLeft>0 ? Math.min(fund(state,p),rent(state,p)) : 0), loanPayment, lodging, net: roundCash(market + brands + royalty + merch - overhead - manager - studio - loanPayment - lodging) };
+  const tax=taxDue(state);
+  return { tax, market: roundCash(market), brands: roundCash(brands), royalty, merch, overhead, manager, studio, studioFund: session?.fromFund ?? (p && p.weeksLeft>0 ? Math.min(fund(state,p),rent(state,p)) : 0), loanPayment, lodging, net: roundCash(market - tax + brands + royalty + merch - overhead - manager - studio - loanPayment - lodging) };
 }
 
 /** Full weeks affordable on booked receipts and current fixed commitments.
@@ -89,7 +95,8 @@ export function cashRunway(state: GameState) {
       remainingFund -= covered;
       studio = rental-covered;
     }
-    cash = roundCash(cash + receipts + next.merch - next.overhead - next.manager
+    const dueTax=state.career && i===1+(13-state.week%13)%13 ? dollars(liability(state)-state.career.paid) : 0;
+    cash = roundCash(cash - dueTax + receipts + next.merch - next.overhead - next.manager
       - next.lodging - payment - studio);
     if (cash < 0) return i-1;
   }
@@ -99,6 +106,7 @@ export function cashRunway(state: GameState) {
 /** Builds a reconciled settlement entry without changing any gameplay formulas. */
 export function buildWeeklyEconomyLedger(before: GameState, after: GameState, base: Omit<WeeklyLedgerEntry, "openingCash" | "closingCash" | "incomeByCategory" | "costByCategory"> & WeeklyLedgerExtras): WeeklyLedgerEntry {
   const {
+    taxPayment = 0,
     studioRent = 0,
     sessionCost = 0,
     promotionCost = 0,
@@ -135,6 +143,8 @@ export function buildWeeklyEconomyLedger(before: GameState, after: GameState, ba
   add(income, "Label royalty", royaltyIncome);
   add(income, "Story events", storyIncome);
   add(income, "Emergency work", emergencyIncome);
+  if(taxPayment<0)add(income,"Tax refund",-taxPayment);
+  else add(costs,"Estimated taxes",taxPayment);
   add(costs, "Recurring overhead", before.weeklyExpenses);
   add(costs, "Manager", before.currentManager?.weeklyFee ?? 0);
   add(costs, "Loan payment", base.loanPayment ?? 0);

@@ -1,7 +1,10 @@
+import { getBrandDealV2 } from "../gameLogic";
+import { sponsorOffers, sponsorQuote } from "../gameSystems/sponsors";
+import { managerTerms } from "../gameSystems/career";
 import { Accounts, TermsNote } from "./Accounts";
 import { useState } from "react";
 import {
-  BRAND_DEALS, fmtMoney, fmtPercent,
+  fmtMoney, fmtPercent,
   recoupProgress, get360Summary, getRiskLabel, getLabel, getManager, getLabelDeliverySummary, syncPayoutFor,
   MANAGERS, CAREER_IDENTITIES, labelMerchRoyalty, weeklyLabelMerchRoyalty, weeklyLabelMerchBreakdown, type GameState, type LabelOffer,
 } from "../gameLogic";
@@ -29,6 +32,7 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
     doTakeLoan, doPayOffLoan,
   } = game;
 
+  const offers=sponsorOffers(state);
   const [subTab, setSubTab] = useState<OfficeSubtab>(game.initialView??"deals");
   // Dropping a label removes the Merch tab; fall back to Deals instead of a blank pane.
   const sub: OfficeSubtab = subTab === "merch" && !state.currentLabel ? "deals" : subTab;
@@ -67,7 +71,7 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
               <div>
                 <div style={{ fontSize: 14, fontWeight: 700 }}>{state.currentManager.name}</div>
                 <div className="tip-text" style={{ marginTop: 2 }}>
-                  {state.finance ? fmtPercent(state.currentManager.showRevPct)+" commission" : fmtMoney(state.currentManager.weeklyFee)+"/wk • +"+fmtPercent(state.currentManager.showRevPct)+" shows"}
+                  {state.finance ? fmtPercent(state.currentManager.showRevPct)+" commission · "+fmtMoney(state.currentManager.weeklyFee)+"/wk" : fmtMoney(state.currentManager.weeklyFee)+"/wk • +"+fmtPercent(state.currentManager.showRevPct)+" shows"}
                 </div>
                 <button className="btn btn-sm btn-danger" style={{ marginTop: 8 }} onClick={doDropManager}>
                   Part Ways
@@ -77,14 +81,16 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
               <div>
                 {state.pendingManagerOffers.map((offer) => {
                   const M = getManager(offer.managerId);
+                  const alt=managerTerms(state,offer,true);
                   return (
                     <div className="pick-card" key={offer.managerId}>
                       <div>
                         <div className="pick-name">{M?.name}</div>
-                        <div className="pick-meta">{state.finance?fmtPercent(offer.showRevPct)+" commission":fmtMoney(offer.weeklyFee)+"/wk • +"+fmtPercent(offer.showRevPct)+" show bonus"}</div>
+                        <div className="pick-meta">{state.finance?fmtPercent(offer.showRevPct)+" commission · "+fmtMoney(offer.weeklyFee)+"/wk":fmtMoney(offer.weeklyFee)+"/wk • +"+fmtPercent(offer.showRevPct)+" show bonus"}</div>
                       </div>
-                      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                      <div style={{ display: "flex", flexWrap:"wrap", gap: 8, marginTop: 8 }}>
                         <button className="btn btn-sm btn-lime" onClick={() => doAcceptManagerOffer(offer.managerId)}>Sign</button>
+                        {state.career&&<button className="btn btn-sm btn-ghost" onClick={()=>doAcceptManagerOffer(offer.managerId,true)}>Sign for {fmtMoney(alt.weeklyFee)}/wk + {fmtPercent(alt.showRevPct)}</button>}
                         <button className="btn btn-sm btn-ghost" onClick={doDismissManagerOffers}>Decline</button>
                       </div>
                     </div>
@@ -99,27 +105,22 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
           {/* Brand Deals */}
           <div className="card">
             <div className="card-title">Brand Deals</div>
-            {BRAND_DEALS.filter(
-              (b) =>
-                state.fame >= b.fameReq &&
-                state.rep >= b.repReq &&
-                !state.activeBrandDeals.find((d) => d.id === b.id)
-            ).map((b) => (
-              <ActionCard key={b.id} onClick={() => doSignBrandDeal(b.id)} aria-label={`Sign ${b.name} brand deal`}>
-                <div>
-                  <div className="pick-name">{b.name}</div>
-                  <div className="pick-meta">{fmtMoney(b.weeklyIncome)}/wk • {b.duration}wk • {b.desc}</div>
-                </div>
-              </ActionCard>
-            ))}
-            {BRAND_DEALS.filter(
-              (b) =>
-                state.fame >= b.fameReq &&
-                state.rep >= b.repReq &&
-                !state.activeBrandDeals.find((d) => d.id === b.id)
-            ).length === 0 && (
-              <div className="tip-text">No deals available right now.</div>
-            )}
+            {state.career && <p className="tip-text">Rates reflect reach, audience mix, momentum and authenticity. Two sponsors maximum, one per category. Renewals open eight weeks after expiry. Miss a commitment and lose that week’s pay and 1 reputation.</p>}
+            {state.career&&Object.entries(state.career.renewals).filter(([,week])=>week>state.week).map(([id,week])=><p key={id} className="tip-text">{getBrandDealV2(id)?.name} · renewal in {week-state.week} weeks</p>)}
+            {state.activeBrandDeals.map(d=><p key={d.id}>{d.name} · {d.weeksLeft} weeks left · {fmtMoney(d.weeklyIncome)}/wk{d.energyCost ? " · "+d.energyCost+" energy/wk":""}</p>)}
+            {offers.map(b=>{
+              const premium=state.career && sponsorQuote(state,b.id,true);
+              return <div key={b.id}>
+                <ActionCard onClick={()=>doSignBrandDeal(b.id)} aria-label={`Sign ${b.name} brand deal`}>
+                  <div><div className="pick-name">{b.name}</div>
+                    <div className="pick-meta">{fmtMoney(b.weeklyIncome)}/wk · {b.duration} weeks · {b.desc}</div>
+                    {premium&&<div className="pick-meta">{b.category} · 2 energy/wk · −{b.selloutHit} authenticity at signing</div>}
+                  </div>
+                </ActionCard>
+                {premium&&<button className="btn btn-sm btn-ghost" onClick={()=>doSignBrandDeal(b.id,true)}>Sign extended campaign · {fmtMoney(premium.weeklyIncome)}/wk · 6 energy/wk · double ongoing authenticity cost</button>}
+              </div>;
+            })}
+            {!offers.length&&<p className="tip-text">No available offers. Sponsors consider career phase, fame, reputation and existing contracts.</p>}
           </div>
 
           {/* Publishing */}
@@ -253,6 +254,10 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
                 {fmtMoney(recurringForecast.manager)}
               </span>
             </div>
+            {!!recurringForecast.tax && <div className="finance-row">
+              <span className="finance-label">{recurringForecast.tax>0?"Estimated tax":"Tax refund"}</span>
+              <span className="finance-value">{fmtMoney(-recurringForecast.tax)}</span>
+            </div>}
             <div className="finance-row">
               <span className="finance-label">Loan payment</span>
               <span className="finance-value text-rust">

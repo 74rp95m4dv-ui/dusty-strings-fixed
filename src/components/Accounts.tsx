@@ -5,6 +5,8 @@ import type { GameController } from "../useGameState";
 import {cashText, dollars, cents} from "../gameSystems/prices";
 import {deals, routeBookings, settle, sum, type Deal, type Receipt} from "../gameSystems/road";
 import {forecastRoute} from "../gameSystems/venueForecast";
+import { liability, wealth, livingAdjustment } from "../gameSystems/career";
+import { creditLimit } from "../loanSystem";
 import {livingExpenses,cashRunway} from "../weeklyEconomy";
 
 type Choice = GameController["doFinancialChoice"];
@@ -93,6 +95,7 @@ export function Accounts({state:s,choose}:{state:GameState;choose:Choice}) {
   const costs=livingExpenses(s.currentYear,!!s.streetHustle&&!s.streetHustle.graduated);
   const outstanding=f?.due.reduce((a,d)=>a+d.amount,0)??0;
   const cashWeeks=cashRunway(s);
+  const assets=s.career?wealth(s):null;
   return <section className="card accounts">
     <h2>Artist's ledger · {s.currentYear}</h2>
     <Rows lines={{Bank:Math.round(s.money*100),"Personal debt":Math.round((loan?.remainingBalance??0)*100),
@@ -102,13 +105,28 @@ export function Accounts({state:s,choose}:{state:GameState;choose:Choice}) {
     {f&&<>
       {f.dayJob&&<p>Day work is active. It costs 20 energy per week until you save two weeks of living expenses.</p>}
       <Rows lines={{"Rights earned after fees":f.weekly.earned,"Payments collected":f.weekly.received,"Recouped this week":f.weekly.withheld,"Commissions outside headline tours":f.weekly.fees}}/>
+      {assets && s.career && <>
+        <details><summary>Net worth · {cashText(assets.net)}</summary>
+          <Rows lines={{"Owned masters (estimate)":cents(assets.catalog),"Accrued tax less payments":cents(assets.tax),"Borrowing limit":cents(creditLimit(s))}}/>
+          <p>Net worth combines cash, invoices and estimated resale value, less debt and unpaid tax. Owned masters use two years of average artist earnings. Credit is {s.career.credit}/100. Late payments cost 6 points and restructuring costs 8.</p>
+        </details>
+        <details><summary>Tax &amp; retirement outlook</summary>
+          <Rows lines={{"Annual taxable result":s.career.taxable,"Estimated annual tax":liability(s),"Paid this year":s.career.paid,"Royalties collected (up to 52 weeks)":cents(assets.passive),"Annual basic costs":cents(52*s.weeklyExpenses)}}/>
+          <p>Next settlement in {1+(13-s.week%13)%13} weeks. The game settles estimated tax quarterly and refunds overpayments. Rates rise from 12% to 22% above inflation-adjusted thresholds.</p>
+          <p>Past royalties cover {Math.floor(100*assets.passive/Math.max(1,52*s.weeklyExpenses))}% of a year’s basic expenses before taxes, debt and management. Future royalties can decline.</p>
+        </details>
+        {(!s.streetHustle || s.streetHustle.graduated) && <details><summary>Lifestyle · {s.career.lifestyle}</summary>
+          <p>Fan support costs grow after 5,000 fans. Lean living limits fan services, cuts basic costs by 18% and rest recovery by 3 energy. Premium adds 55% and restores 5 extra energy.</p>
+          {(["lean","standard","premium"] as const).map(level=><button className="btn btn-block" key={level} aria-pressed={s.career!.lifestyle===level} onClick={()=>choose(level)}>{level} · {cashText(costs.total+livingAdjustment({...s,career:{...s.career!,lifestyle:level}},costs.total))}/wk</button>)}
+        </details>}
+      </>}
       <details><summary>Team &amp; commissions</summary>
         {([["agent","Booking agent · 10% of performance fees, negotiates 15% higher guarantees"],["business","Business manager · 5% of eligible receipts, saves 10% on room hire"],["lawyer","Lawyer · 5% of new advances, improves label counteroffers"]] as const).map(([id,title])=>
           <button key={id} className="btn btn-block" aria-pressed={f[id]} onClick={()=>choose(id)}>{f[id]?"Release":"Hire"} {title}</button>)}
         <p>Management takes {percent(s.currentManager?.showRevPct??0)} of performance fees and payable master, publishing, sync and brand income. Booking terms lock at launch.</p>
         {s.currentLabel&&<TermsNote contract={s.currentLabel}/>}
       </details>
-      <details><summary>Living expenses</summary><Rows lines={{Housing:costs.housing*100,Food:costs.food*100,Transport:costs.transport*100,Insurance:costs.insurance*100}}/></details>
+      <details><summary>Living expenses</summary><Rows lines={{Housing:costs.housing*100,Food:costs.food*100,Transport:costs.transport*100,Insurance:costs.insurance*100,...(s.career?{"Lifestyle & fan support":cents(s.weeklyExpenses-costs.total)}:{})}}/></details>
       <details><summary>Invoices · {money(outstanding)}</summary>
         {!f.due.length&&<p>No outstanding payments.</p>}
         {[...f.due].sort((a,b)=>a.week-b.week).map(d=><p key={d.source+d.week}>Week {d.week} · {d.source} · {money(d.amount)}</p>)}
@@ -123,7 +141,7 @@ export function Accounts({state:s,choose}:{state:GameState;choose:Choice}) {
         </details>)}
         {Object.entries(f.accounts).map(([id,n])=><p key={id}>{id} · unrecouped {money(n)}</p>)}
       </details>
-      {loan&&!loan.restructured&&<button className="btn" onClick={()=>choose("restructure")}>Restructure once · spread balance over {Math.ceil(Math.max(1,loan.termWeeks-loan.paymentsDue)*1.5)} weeks</button>}
+      {loan&&!loan.restructured&&<button className="btn" onClick={()=>choose("restructure")}>Restructure once {s.career?"(−8 credit)":""} · spread balance over {Math.ceil(Math.max(1,loan.termWeeks-loan.paymentsDue)*1.5)} weeks</button>}
     </>}
     <details><summary>Tour &amp; merchandise statements</summary>
       {!s.tourHistory.some(h=>h.receipt)&&<p>No new settlements.</p>}

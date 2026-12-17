@@ -597,7 +597,7 @@ export function ManagerOfferModal({ state, doAcceptManagerOffer, doDismissManage
         <div style={{ fontSize: 14, lineHeight: 1.6 }}>
           <b>{offer.name || offer.managerName || "A manager"}</b> wants to manage you.
           <div className="tip-text" style={{ marginTop: 8 }}>
-            {state.finance?Math.round(offer.showRevPct*100)+"% commission on eligible income":fmtMoney(offer.weeklyFee || 0)+"/wk • +"+Math.round((offer.showRevPct || 0) * 100)+"% show bonus"}
+            {state.finance?Math.round(offer.showRevPct*100)+"% commission on eligible income · "+fmtMoney(offer.weeklyFee || 0)+"/wk":fmtMoney(offer.weeklyFee || 0)+"/wk • +"+Math.round((offer.showRevPct || 0) * 100)+"% show bonus"}
           </div>
         </div>
         <div className="modal-footer">

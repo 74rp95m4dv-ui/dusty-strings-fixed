@@ -19,11 +19,12 @@ export function updateAudience(s: GameState, quietWeeks: number) {
   if (quietWeeks>16 && !played && !s.tourActive) {
     // Regulars lose interest before leaving. Long absences accelerate casual churn.
     s.regularFans = regular - Math.round(regular*.008);
-    s.fans -= Math.floor(casual*Math.min(.015,.005+(quietWeeks-16)*.00025));
+    s.fans -= Math.floor(casual*(s.career?1+s.selloutScore*.005:1)*Math.min(.015,.005+(quietWeeks-16)*.00025));
     return;
   }
-  const engagement = (played ? .05 : 0) + (s.weeksSinceRelease<=4 ? .025 : 0)
-    + (s.catalog.some(t=>!t.foldedInto && t.weeklyStreams>t.streamFloor) ? .004 : 0);
+  const trust=s.career?1-s.selloutScore*.007:1;
+  const engagement = trust*((played ? .05 : 0) + (s.weeksSinceRelease<=4 ? .025 : 0)
+    + (s.catalog.some(t=>!t.foldedInto && t.weeklyStreams>t.streamFloor) ? .004 : 0));
   const promoted = Math.round(regular*engagement*.2);
   s.regularFans = regular + Math.round(casual*engagement) - promoted;
   s.superfans += promoted;

@@ -24,11 +24,37 @@ A release can gain reach during its first four weeks. Quality, loyalty and lifec
 
 The ledger estimates up to 52 weeks of cash coverage using current recurring bills, scheduled loan repayments, projected storefront royalties, next week’s session and remaining booked rent. In finance careers, outstanding invoices enter cash only on their collection dates. Future shows, additional sessions and new invoices are excluded. A signed `unclassifiedCash` value records any difference between categorized transactions and the actual weekly balance change.
 
-## Calibration and testing
+## Career progression and income
+
+New games store a career record. Older saves keep their existing cost and award rules. All saves track peak fans for industry milestones, expire sponsorships immediately after their last payment and exclude future emergency wages from legacy earnings. Previously lost stats and historical day-job earnings cannot be reconstructed.
+
+In Career, recognition cushions fame loss. Momentum fades weekly, responds to recent work and helps new releases, booking guarantees and radio pitches. Successful shows earn less reputation in familiar cities and when the room is small for the artist's standing. Awards are checked quarterly. The first release after a 26-week absence can draw on accumulated recognition.
+
+Office offers two manager packages with different retainers and commission rates. Sponsorships are limited to two at once and one per category. Standard campaigns use two energy a week. Extended campaigns pay about 25% more, use six energy and double the ongoing authenticity cost. Missing a commitment costs one reputation and that week's installment. Renewals open eight weeks after expiry.
+
+Office → Finances shows credit, estimated net worth, lifestyle and a retirement outlook. The outlook compares the last 52 weeks of master and publishing collections with annual basic expenses. The catalog estimate uses two years of average owned master earnings with a minimum one-year averaging period. It is an estimate of future value and cannot be spent. Late payments cost six credit points, on-time payments restore one and restructuring costs eight. Borrowing limits are $1,500 below 45, $3,000 below 65 and $6,000 otherwise, subject to lender requirements.
+
+The simulated tax uses annual operating profit before tax. Marginal rates are 0% up to $10,000, 12% above that and 22% above $80,000 in 2025 game dollars. Thresholds follow the game's price index. Every 13 weeks the next settlement collects or refunds the difference between estimated liability and prior payments. Week 52 closes the tax year. The game excludes loan principal and contract advances from operating profit. Emergency wages still count toward cash and operating results.
+
+## Thirty-year comparison
+
+Run `node scripts/economy.mjs 32 --long`. The two groups use the same 32 seeds, starting eras, annual free singles, rival artists and attempts to book one stop every two to six weeks in two cities. Each group uses the launch and weekly settlement code. The comparison group uses the earlier audience model with the shared bug fixes. Neither group signs sponsors, managers or labels. The simulation skips recording costs, trims display histories and uses nominal dollars. It tests consistency under a single strategy.
+
+| Year | Earlier median cash | New median cash | Earlier mean fame / rep | New mean fame / rep | New overdrawn |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | $9,719.50 | $1,272 | 0 / 15 | 3 / 14 | 10 |
+| 5 | $90,023.50 | $41,642 | 5 / 35 | 13 / 46 | 0 |
+| 10 | $11,096,051 | $2,513,054.50 | 100 / 100 | 46 / 78 | 0 |
+| 20 | $65,688,099.50 | $16,727,557 | 100 / 100 | 60 / 95 | 0 |
+| 30 | $145,726,965.50 | $36,508,569.50 | 100 / 100 | 61 / 95 | 0 |
+
+All 99,840 weekly entries reconciled with zero unclassified cash. The new model still permits high long-term wealth and reputation. Early debt was more common. Treat these as calibration results for the scripted strategy.
+
+## Earlier ten-year calibration
 
 The US price and fuel series in src/gameSystems/prices.ts use historical references through 2025 with estimates for missing years and 2.5% annual growth thereafter. Mileage approximates road distance from city coordinates. The ticket curves, taxes, contract rates, professional benefits, sales mixes, work pay and payment schedules are gameplay assumptions. Actual costs and deals vary.
 
-Run `node scripts/economy.mjs 32` for the matched stress test. Each set shares a starting seed, era and strategy. The script gives an independent artist one replacement single per year at no recording cost, attempts a one-stop booking every two to six weeks when affordable and skips discretionary actions. It checks that each week advances and the category totals reconcile to the closing balance. Display histories are shortened for performance.
+Run `node scripts/economy.mjs 32` for the earlier matched stress test. The new column in this older comparison refers to the audience model before the career record was added. Each set shares a starting seed, era and strategy. The script gives an independent artist one replacement single per year at no recording cost, attempts a one-stop booking every two to six weeks when affordable and skips discretionary actions. It checks that each week advances and the category totals reconcile to the closing balance. Display histories are shortened for performance.
 
 | Year | Legacy median | Previous finance median | New career median | Previous overdrawn | New overdrawn |
 | --- | ---: | ---: | ---: | ---: | ---: |

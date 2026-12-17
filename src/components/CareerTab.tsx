@@ -37,13 +37,13 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
     ? [
         { label: "Releases", current: state.totalReleases, target: 3 },
         { label: "Shows", current: state.totalShows, target: 4 },
-        { label: "Fans", current: state.fans, target: 500 },
+        { label: "Peak fans", current: Math.max(state.peakFans??0,state.fans), target: 500 },
       ]
     : readiness.phase === "building"
       ? [
           { label: "Releases", current: state.totalReleases, target: 6 },
           { label: "Shows", current: state.totalShows, target: 10 },
-          { label: "Fans", current: state.fans, target: 2_500 },
+          { label: "Peak fans", current: Math.max(state.peakFans??0,state.fans), target: 2_500 },
         ]
       : [];
   const newspaperIssues = (state.newspaperArchive ?? []).flatMap((json, index) => {
@@ -93,6 +93,15 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
             <div><span>Career reach</span><strong>{fmt(state.totalStreams)}</strong></div>
           </div>
 
+          {state.career&&<section className="card">
+            <div className="card-title">Public standing</div>
+            <div className="career-hub-stats">
+              <div><span>Momentum</span><strong>{Math.round(state.career.momentum)}</strong></div>
+              <div><span>Authenticity</span><strong>{Math.round(100-state.selloutScore)}</strong></div>
+              <div><span>Recognition</span><strong>{Math.round(state.career.recognition)}</strong></div>
+            </div>
+            <p className="tip-text">Momentum helps radio, booking guarantees and new releases. Sponsorships can erode authenticity and merch sales. Recognition protects fame during a break. After 26 weeks away, returning listeners boost your next release.</p>
+          </section>}
           <section className="card career-phase-card" aria-label="Career phase goals">
             <div className="card-title">
               Career phase · {readiness.phase === "foundation" ? "Foundation" : readiness.phase === "building" ? "Building" : "Established"}

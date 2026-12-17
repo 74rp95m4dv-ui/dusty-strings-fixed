@@ -1,3 +1,4 @@
+import { leverage, type Career } from "./gameSystems/career";
 import { configureOffer, type Terms, type Finance, type Master } from "./gameSystems/books";
 import type { Booking, Receipt } from "./gameSystems/road";
 // ============================================================
@@ -917,13 +918,14 @@ export function generateLabelOffers(s: GameState): LabelOffer[] {
   const picks = scored.slice(0, Math.min(3, scored.length));
 
   return picks.map(({ L }) => {
-    const adv = Math.floor(L.advanceMin + Math.random() * (L.advanceMax - L.advanceMin));
+    const projection = s.career ? .7*leverage(s)+.3*Math.random() : Math.random();
+    const adv = Math.floor(L.advanceMin + projection * (L.advanceMax - L.advanceMin));
     const recFund = Math.floor(L.recordingFundMin + Math.random() * (L.recordingFundMax - L.recordingFundMin));
     const mkCommit = Math.floor(L.marketingCommitmentMin + Math.random() * (L.marketingCommitmentMax - L.marketingCommitmentMin));
 
     // Slight variance on cuts based on player leverage (fame/rep)
-    const leverage = clamp((s.fame + s.rep * 2) / 100, 0, 1); // 0..1
-    const cutDiscount = leverage * 0.04; // up to 4% better cuts
+    const influence = clamp((s.fame + s.rep * 2) / 100, 0, 1); // 0..1
+    const cutDiscount = influence * 0.04; // up to 4% better cuts
 
     const offer: LabelOffer = {
       labelId: L.id,
@@ -986,12 +988,12 @@ export function counterLabelOffer(offer: LabelOffer, state: GameState, focus: La
   if (offer.counterUsed) {
     return { accepted: false, offer, message: "You already countered this offer." };
   }
-  const leverage = clamp(
+  const bargainingPower = state.career ? leverage(state) : clamp(
     (state.fame + state.rep * 2 + Math.min(20, Math.log10(1 + Math.max(0, state.fans ?? 0)) * 4)) / 140,
     0,
     1,
   );
-  const accepted = Math.random() < clamp(0.2 + leverage * 0.6 + (state.finance?.lawyer ? .1 : 0) + (state.finance ? Math.min(.12,(state.pendingLabelOffers.length-1)*.04) : 0), 0.2, 0.8);
+  const accepted = Math.random() < clamp(0.2 + bargainingPower * 0.6 + (state.finance?.lawyer ? .1 : 0) + (state.finance ? Math.min(.12,(state.pendingLabelOffers.length-1)*.04) : 0), 0.2, 0.8);
   const next: LabelOffer = { ...offer, counterUsed: true };
 
   if (!accepted) {
@@ -4622,6 +4624,7 @@ export interface ShowResult {
 }
 
 export interface ActiveBrandDeal {
+  energyCost?:number;
   id: string; name: string; weeklyIncome: number; weeksLeft: number;
 }
 
@@ -5071,6 +5074,8 @@ export function getStoryArc(id: string): StoryArc | undefined {
 }
 
 export interface GameState {
+  career?: Career;
+  peakFans?: number;
   showMode?: import("./gameSystems/concert").Mode;
   featuredStop?: number;
   spotlightSongs?: string[];
@@ -5293,18 +5298,19 @@ export interface CareerReadiness {
   canAccessIndustry: boolean;
 }
 
-export function getCareerReadiness(state: Pick<GameState, "balanceProfile" | "totalReleases" | "totalShows" | "fans">): CareerReadiness {
+export function getCareerReadiness(state: Pick<GameState, "balanceProfile" | "totalReleases" | "totalShows" | "fans" | "peakFans" | "career">): CareerReadiness {
   if (state.balanceProfile !== "progression_v2") {
     return { phase:"established", releaseMultiplier:1, outcomeCap:"Viral", fameCap:100, repCap:100, canAccessIndustry:true };
   }
   const releases = state.totalReleases ?? 0;
   const shows = state.totalShows ?? 0;
-  const fans = state.fans ?? 0;
+  const fans = Math.max(state.fans??0,state.peakFans??0);
+  const soft = !!state.career;
   if (releases < 3 || shows < 4 || fans < 500) {
-    return { phase:"foundation", releaseMultiplier:0.4, outcomeCap:"Moderate", fameCap:10, repCap:15, canAccessIndustry:false };
+    return { phase:"foundation", releaseMultiplier:0.4, outcomeCap:"Moderate", fameCap:soft?100:10, repCap:soft?100:15, canAccessIndustry:false };
   }
   if (releases < 6 || shows < 10 || fans < 2500) {
-    return { phase:"building", releaseMultiplier:0.65, outcomeCap:"Hit", fameCap:25, repCap:35, canAccessIndustry:false };
+    return { phase:"building", releaseMultiplier:0.65, outcomeCap:"Hit", fameCap:soft?100:25, repCap:soft?100:35, canAccessIndustry:false };
   }
   return { phase:"established", releaseMultiplier:1, outcomeCap:"Viral", fameCap:100, repCap:100, canAccessIndustry:true };
 }
@@ -5349,6 +5355,7 @@ export function getLegacySummary(state: Pick<GameState, "fame" | "rep" | "awards
 }
 
 export function applyCareerProgressionCaps(state: GameState): void {
+  state.peakFans=Math.max(state.peakFans??0,state.fans);
   const readiness = getCareerReadiness(state);
   if (state.fame > readiness.fameCap) {
     const overflow = state.fame - readiness.fameCap;

@@ -12,6 +12,7 @@ import {
 } from "../gameLogic";
 import { getLiveCatalogMultiplier, getRegionalDemand } from "./careerDepth";
 import { getSetlistSlots, getSavedSetlist } from "./setlist";
+import { liveRecognition, reputationReward } from "./career";
 import { liveAffinity, discoveryShare } from "./audience";
 import { computeShowFill, computeShowFillBand, computeShowTicket, SHOW_DEMAND_VARIANCE } from "./liveDemand";
 import {
@@ -175,6 +176,7 @@ function buildForecast(
   const highSeats = Math.floor(highFill * economy.capacity);
 
   const ticket = ticketPrice(computeShowTicket({
+    marketPricing:!!state.career,
     venueTier: venue.tier,
     fame: state.fame ?? 0,
     rep,
@@ -336,8 +338,10 @@ export function forecastRoute(state: GameState): RouteForecast {
     if (state.regularFans!==undefined) {
       projected.cityLastPlayed[stop.cityName] = week;
       projected.fans = fans;
+      projected.fame+=liveRecognition(projected,stop.venueTier,forecast.fillPct/100);
     }
-    rep = clamp(rep + (forecast.fillPct >= 70 ? 3 : forecast.fillPct >= 40 ? 1 : -2) + (forecast.venueStatus === "thriving" ? 1 : 0), 0, 100);
+    const baseRep=(forecast.fillPct>=70?3:forecast.fillPct>=40?1:-2)+(forecast.venueStatus==="thriving"?1:0);
+    rep=clamp(rep+reputationReward({...projected,rep},stop.cityName,stop.venueTier,70,baseRep,week),0,100);
     burnout = clamp(burnout + 4, 0, 100);
     decayIndex += 1;
     if(dates[i]?.run>=3) burnout=clamp(burnout+2,0,100);

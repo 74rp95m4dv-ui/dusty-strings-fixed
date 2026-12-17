@@ -309,7 +309,7 @@ export default function DashboardTab(props: DashboardProps) {
             <p className="ds-caption">{burn.desc}</p>
             <details className="ds-note">
               <summary>How fame works</summary>
-              <p>Fame grows from releases, radio, festivals, awards, and story moments. It decays after a stretch without a release. Early-career caps convert extra fame into hype.</p>
+              <p>Fame grows from releases, radio, festivals, awards, and story moments. It decays after a stretch without a release. {s.career?"Recognition cushions that decline. Strong live performances in new markets build reputation.":"Early-career caps convert extra fame into hype."}</p>
             </details>
           </Section>
         </div>

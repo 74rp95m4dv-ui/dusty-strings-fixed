@@ -216,7 +216,7 @@ export function resolvePromotionWeek(state: GameState, random: () => number, awa
       if (state.money < 1_000) { outcome = "Radio push could not be funded; the team held steady."; logType = "bad"; break; }
       state.money -= 1_000;
       applied = true;
-      const chance = clamp(0.28 + appeal * 0.045 + (state.currentCareerIdentity === "radio_favorite" ? 0.14 : 0) + (state.campaignRadioBoostWeeks > 0 ? state.campaignRadioBoost : 0), 0.15, 0.88);
+      const chance = clamp(0.28 + (state.career?.momentum??0)*.001 + appeal * 0.045 + (state.currentCareerIdentity === "radio_favorite" ? 0.14 : 0) + (state.campaignRadioBoostWeeks > 0 ? state.campaignRadioBoost : 0), 0.15, 0.88);
       const name = focusTrack?.name ?? release.title;
       if (random() < chance) {
         boostStreams(1.6, 500);

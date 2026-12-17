@@ -28,6 +28,7 @@ export function quote(s:GameState,q:TourStop,from:string,micro=false) {
   const travel=f ? cents((distance*vehicles*(gasoline(year)/[26,15,12,7,6,6,6][i]+.12*index)+12*index)*discount) : cents(q.travelCost);
   const venue=f ? cents(q.venueCost*index*discount*(f.business ? .9 : 1)) : cents(q.venueCost);
   const costs:Lines=f ? {
+    ...(s.career?{"Equipment maintenance":daily(Math.min(350,s.totalShows*.3))}:{}),
     "Fuel, tolls & wear":travel, "Band, crew & drivers":payroll,
     "Fleet rental":daily([0,140,220,1400,2300,4600,9200][i]),
     "Hotel rooms":cents(nights*Math.ceil(people/2)*115*index*discount*(drivers ? .35 : 1)),
@@ -43,7 +44,7 @@ export function quote(s:GameState,q:TourStop,from:string,micro=false) {
   const prepaid=f ? travelPaid+(micro?0:Math.round(payroll*.25))+(deal==="Self-promoted"?Math.round(venue*.3):0)
     : cents(Math.floor((q.travelCost+Math.floor(q.venueCost*.3)+(micro?0:Math.floor(crewRates[i]*.5)))*discount));
   const rate=s.currentManager?.showRevPct ?? (s.hasManager?.15:0);
-  const guarantee=cents(Math.min(q.venueCap*(2+Math.min(8,s.fame*.11)),80+s.fans*.8+s.rep*8)*index*(s.currentManager?1.12:1)*(f?.agent ? 1.15 : 1));
+  const guarantee=cents((1+(s.career?.momentum??0)*.001)*Math.min(q.venueCap*(2+Math.min(8,s.fame*.11)),80+s.fans*.8+s.rep*8)*index*(s.currentManager?1.12:1)*(f?.agent ? 1.15 : 1));
   return {year,modern:!!f,deal,people,vehicle:vehicleNames[i],distance,days,guarantee,local,costs,prepaid,travelPaid,
     agent:f?.agent?.1:0, business:f?.business?.05:0, manager:rate,
     artistBonus:s.archetype==="chicago_blues" && q.region==="Midwest"?.2:0,
@@ -67,7 +68,7 @@ const products:[string,number,number,number][]=[
 ];
 function merch(s:GameState,b:Booking,seats:number,genre:number,variance:number) {
   const loyal=Math.min(1,(s.superfans??0)/Math.max(1,s.fans));
-  const units=Math.min(seats,Math.round(seats*(.08+.27*loyal+.09*Math.min(1,(s.regularFans??0)/Math.max(1,s.fans)))*(b.home?1.25:1)*(1+s.fame/250)*variance));
+  const units=Math.min(seats,Math.round(seats*(.08+.27*loyal+.09*Math.min(1,(s.regularFans??0)/Math.max(1,s.fans)))*(s.career?1-s.selloutScore*.004:1)*(b.home?1.25:1)*(1+s.fame/250)*variance));
   const items=products.filter(([name])=>name==="Cassette"?b.year<2005&&b.vinyl:name==="Vinyl"||name==="CD"?b.vinyl:true);
   let weight=items.reduce((a,p)=>a+p[3],0), remaining=units;
   const rows=items.map(([name,price,cost,w])=>{

@@ -105,6 +105,7 @@ export function computeShowFillBand(input: ShowFillInput): { low: number; high: 
 }
 
 export interface ShowTicketInput {
+  marketPricing?:boolean;
   venueTier: number;
   fame: number;
   rep: number;
@@ -119,6 +120,10 @@ export function computeShowTicket(input: ShowTicketInput): number {
   const tierBase = baseTicketByTier[Math.min(input.venueTier - 1, 6)] || 10;
   const famePrem = computeFameTicketPremium(input.fame, input.venueTier, input.balanceProfile);
   const repPrem = Math.floor(input.rep * 0.15);
+  if(input.marketPricing) {
+    const premium=1+input.fame*.006+input.rep*.0015;
+    return Math.max(1,Math.floor(tierBase*premium*input.ticketMultiplier*(input.venueTicketMod??1)));
+  }
   return Math.max(
     tierBase,
     Math.floor((tierBase + famePrem + repPrem) * input.ticketMultiplier * (input.venueTicketMod ?? 1)),

@@ -4,6 +4,7 @@ import {finishBroadcast, type Response as RadioResponse} from "./gameSystems/onA
 import {calendar, commitments, itinerary, editRoute, outlook, performanceCost, type RouteEdit, type Launch} from "./calendar";
 import {studioProject,cancelBooking,cohesion,runStudio,syncStudio,note,refundProducer} from "./production";
 import { chooseGear, micQuote, type StudioAction } from "./gameSystems/studioGear";
+import {creditCrew,type Operations} from "./gameSystems/tourOperations";
 import {productionDraw, sellable, type Production} from "./gameSystems/tourBudget";
 import { quote, routeBookings, settle, stockOrder, consumeStock } from "./gameSystems/road";
 import { cents, dollars, roundCash, prices, studioRate, ticketPrice } from "./gameSystems/prices";
@@ -859,7 +860,7 @@ function resolveTourShow(
   const legacyFee=booking.modern ? 0 : show.venueTier<=2 ? Math.floor(roll(120,350))
     : show.venueTier===3 ? Math.floor(roll(200,600)) : -Math.floor(show.venueTier*180*venueCostMod*liveVenueCostMod);
   const stock=booking.terms && s.finance?.order ? s.finance.stock : undefined;
-  const receipt=settle(s,show,booking,seats,ticket,legacyFee,booking.modern?roll(.85,1.15)*reception:1,stock);
+  const receipt=settle(s,show,booking,seats,ticket,legacyFee,booking.modern?roll(.85,1.15)*reception:1,stock,liveVenueCap);
   if(stock)consumeStock(stock,receipt);
   if(receipt.deferred && s.finance) {
     const week=s.week+receipt.delay;
@@ -886,6 +887,7 @@ function resolveTourShow(
   const sfG = Math.min(casualsAvail, Math.floor(seats * 0.08 * discoveryShare(s,regionalDemand.returnPenalty) * Math.max(0.4, fill) * (.7+room.bond*.005)));
   s.superfans = (s.superfans ?? 0) + sfG;
   s.energy = Math.max(0, s.energy - room.cost);
+  creditCrew(s,show);
   s.totalShows++; s.tourFatigue=fatigueAfterShow(s, tourDate.distance, tourDate.run);
   addIdentityScore(s, "road_warrior", fill >= 0.7 ? 2 : 1);
   activeTour.demandDecayIndex++;
@@ -2139,13 +2141,16 @@ export function useGameState() {
 
   const changeSession=useCallback((action:(s:GameState,p:NonNullable<GameState["project"]>)=>void)=>upd(s=>{if(s.project?.production)action(s,s.project);return s}),[upd]);
   const doStudioGear=useCallback((action:StudioAction)=>upd(s=>{chooseGear(s,action);return s}),[upd]);
-  const doFinancialChoice=useCallback((choice:Lifestyle|"agent"|"business"|"lawyer"|"restructure"|"deal"|"production"|"order",deal?:import("./gameSystems/road").Deal|Production|number)=>upd(s=>{
+  const doFinancialChoice=useCallback((choice:Lifestyle|"agent"|"business"|"lawyer"|"restructure"|"deal"|"production"|"order"|"operations",deal?:import("./gameSystems/road").Deal|Production|number|Operations)=>upd(s=>{
     if(!s.finance)return s;
     if(choice==="lean"||choice==="standard"||choice==="premium"){
       if(s.career){s.career.lifestyle=choice;s.weeklyExpenses=calculateWeeklyOverhead(s);}
     }
     else if(choice==="restructure") restructure(s);
     else if(choice==="deal") s.finance.deal=(deal as import("./gameSystems/road").Deal)??null;
+    else if(choice==="operations"){
+      if(s.career && !s.tourActive && typeof deal==="object" && deal)s.finance.operations=deal;
+    }
     else if(choice==="production"){if(!s.tourActive)s.finance.production=deal as Production;}
     else if(choice==="order"){if(!s.tourActive && typeof deal==="number" && [-1,0,50,200,500,2000].includes(deal))s.finance.order=deal;}
     else s.finance[choice]=!s.finance[choice];

@@ -10,6 +10,9 @@ import {newCareer,wealth} from "./career";
 import {cents,dollars,ticketPrice} from "./prices";
 import {routeStatement,breakEven} from "./routeStatement";
 import {performanceFee,routeBookings,launchCost,stockOrder,consumeStock,settle,sum,deals,extraDeals} from "./road";
+import {candidate,defaults,positions,operations,creditCrew,grades,vehicles,modes,hotels} from "./tourOperations";
+import {makeNight} from "./concert";
+import {normalizeGameState} from "../stateIntegrity";
 import {productions,sellable,ticketMix} from "./tourBudget";
 
 function stop(city=0,index=2):TourStop {
@@ -23,6 +26,83 @@ function artist():GameState {
     fans:12000,fame:35,rep:44,regularFans:2100,superfans:500,energy:100,
     career:newCareer(),finance:newFinance(),tourQueue:[stop()]};
 }
+describe("Tour operations",()=>{
+  it("keeps management automatic until explicitly overridden",()=>{
+    const s=artist(),f=s.finance!;
+    const base=routeBookings(s)[0];
+    f.operations={...defaults,vehicle:"Sleeper bus",grade:"Veteran",hires:{band0:"Vacant"}};
+    expect(routeBookings(s)[0]).toEqual(base);
+    f.operations.mode="Assisted";
+    const premium=routeBookings(s)[0];
+    expect(premium.terms!.operations.team.missing).toBe(0);
+    expect(premium.terms!.operations.team.quality).toBeGreaterThan(0);
+    expect(premium.terms!.payroll).toBeGreaterThan(base.terms!.payroll);
+    expect(premium.terms!.drivers).toBe(1);
+    f.operations.mode="Manual";
+    expect(routeBookings(s)[0].terms!.operations.team.missing).toBe(1);
+  });
+  it("prices individual choices and applies the booked lineup to the actual performance",()=>{
+    const s=artist(),q=s.tourQueue[0];
+    s.finance!.operations={...defaults,mode:"Manual",hires:{band0:"Veteran",crew0:"Veteran"}};
+    const booked=routeBookings(s)[0];
+    s.finance!.operations.hires={band0:"Vacant",crew0:"Vacant"};
+    const reduced=routeBookings(s)[0];
+    const quality=(booking:typeof booked)=>makeNight(s,{...q,booking},200,500).quality;
+    expect(quality(booked)).toBeGreaterThan(quality(reduced));
+    expect(booked.people-reduced.people).toBe(2);
+    const plan=booked.terms!.operations;
+    expect(plan.daily).toBe(plan.team.people.reduce((a,p)=>a+p.daily,0));
+    const r=settle(s,q,booked,495,40,0,1,undefined,495);
+    expect(r.costs["Sellout bonus"]).toBe(Math.round(plan.daily*.05));
+    expect(r.net).toBe(r.cash+r.deferred-r.prepaid);
+    expect(settle(s,q,booked,494,40,0,1,undefined,495).costs["Sellout bonus"]).toBeUndefined();
+  });
+  it("charges for private rooms, automatically sizes vehicles and observes payroll minimums",()=>{
+    const s=artist();
+    s.finance!.operations={...defaults,mode:"Assisted",vehicle:"Sprinter"};
+    const shared=operations(s,3,7,6,5,1,300,0);
+    expect(shared.wages).toBe(5*shared.daily);
+    expect(shared.overtime).toBeGreaterThan(0);
+    s.finance!.operations.rooms="Private";
+    const single=operations(s,3,7,6,5,1,300,0);
+    expect(single.lodging).toBeGreaterThan(shared.lodging);
+    expect(single.rest).toBeGreaterThan(shared.rest);
+    const full=operations(s,6,1,0,0,1,0,0);
+    expect(full.vehicles).toBe(10);
+    expect(full.lodging).toBe(0);
+    s.finance!.operations.vehicle="Car";
+    expect(operations(s,6,1,0,0,1,0,0).selected).toBe("Sleeper bus");
+  });
+  it("locks daily rates and credits completed dates only, including after reload",()=>{
+    const s=artist();
+    const b=routeBookings(s)[0],stop={...s.tourQueue[0],booking:b};
+    const member=b.terms!.operations.team.people[0];
+    s.tourActive={shows:[stop],progress:0,ticketMult:1,demandDecayIndex:0};
+    s.tourQueue=[];
+    const cancelled=structuredClone(s);
+    forfeit(cancelled,1,false);
+    expect(cancelled.finance!.crewShows).toBeUndefined();
+    const saved=normalizeGameState(JSON.parse(JSON.stringify(s)));
+    const next=advanceWithSimulation(saved);
+    expect(next.finance!.crewShows![member.id]).toBe(1);
+    for(let i=0;i<3;i++)creditCrew(next,stop);
+    const trained=candidate(next,positions(b.terms!.level)[0],member.grade);
+    expect(trained.shows).toBe(4);
+    expect(trained.skill).toBe(member.skill+1);
+    expect(trained.daily).toBeGreaterThan(member.daily);
+    expect(saved.tourActive!.shows[0].booking!.terms!.operations.team.people[0]).toEqual(member);
+  });
+  it("renders named hires and travel controls in manual mode without modifying the roster",()=>{
+    const s=artist();
+    s.finance!.operations={...defaults,mode:"Manual",hires:{crew0:"Veteran"}};
+    const before=structuredClone(s);
+    const html=renderToStaticMarkup(createElement(RouteBudget,{state:s,choose:()=>undefined}));
+    for(const text of ["Tour management","Room sharing","Sound engineer","Hire band and crew","Transportation","Leave vacant"])
+      expect(html).toContain(text);
+    expect(s).toEqual(before);
+  });
+});
+
 describe("Tour accounting",()=>{
   it("reproduces the reported Los Campesinos! versus payment using the implied profit pool",()=>{
     // $21,743.80 / 80% = $27,179.75. The inferred pool tests the payout rule,
@@ -131,6 +211,9 @@ describe("Tour accounting",()=>{
     for(let i=0;i<10000;i++){
       s.currentYear=[1990,2005,2018,2025,2040][i%5];
       s.finance!.production=productions[i%productions.length];
+      s.finance!.operations={...defaults,mode:modes[i%3],vehicle:vehicles[Math.floor(i/11)%vehicles.length],
+        grade:grades[Math.floor(i/7)%3],hotel:hotels[Math.floor(i/5)%3],rooms:i%2?"Private":"Shared",
+        hires:{band0:"Veteran",crew0:"Vacant"}};
       s.finance!.deal=agreements[i%agreements.length];
       s.fans=100+(i*137)%90000;
       s.tourQueue=Array.from({length:2+i%3},(_,j)=>stop((i+j)%CITIES.length,Math.floor(i/7)+j));
@@ -140,7 +223,7 @@ describe("Tour accounting",()=>{
       for(const [j,b] of quotes.entries()){
         const q=s.tourQueue[j],cap=sellable(q.venueCap,b.terms!.level);
         const seats=Math.floor(cap*((i+j)%11)/10);
-        const r=settle(s,q,b,seats,ticketPrice([8,12,18,25,35,55,85][q.venueTier-1],q.venueTier,s.currentYear));
+        const r=settle(s,q,b,seats,ticketPrice([8,12,18,25,35,55,85][q.venueTier-1],q.venueTier,s.currentYear),0,1,undefined,cap);
         profit+=r.revenue-sum(r.costs)-sum(r.goods.expenses);
         cash+=r.cash+r.deferred-b.prepaid;
         if(seats===cap&&r.net<0)selloutLosses++;

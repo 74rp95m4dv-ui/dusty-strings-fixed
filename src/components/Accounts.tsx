@@ -1,4 +1,5 @@
 import "../styles/ledger.css";
+import {TourOperations} from "./TourOperations";
 import type { GameState, LabelOffer, SignedLabel } from "../gameLogic";
 import {getLabelRecoupmentRemaining} from "../gameLogic";
 import type { GameController } from "../useGameState";
@@ -84,7 +85,8 @@ export function RouteBudget({state:s,choose}:{state:GameState;choose:Choice}) {
           {productions.map(p=><option key={p}>{p}</option>)}
         </select>
       </label>
-      <p>{productions[quotes[0].terms?.level??0]} · {quotes[0].people} traveling · {quotes[0].vehicle} · {miles.toLocaleString()} miles including return · {days} days</p>
+      <p>{productions[quotes[0].terms?.level??0]} · {quotes[0].people} traveling · {quotes[0].vehicle} · {miles.toLocaleString()} miles including return · {days} {days===1?"day":"days"}</p>
+      <TourOperations state={s} quotes={quotes} choose={choose}/>
       <label>Merchandise supply
         <select value={s.finance.order??0} onChange={e=>choose("order",Number(e.target.value))}>
           <option value={0}>Pay per sale</option><option value={-1}>Use existing stock only</option>

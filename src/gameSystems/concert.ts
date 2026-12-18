@@ -88,7 +88,7 @@ export function makeNight(s: GameState, stop: TourStop, seats: number, capacity:
   const master = s.unreleased[0];
   const debut = master?.tracks[0] ? recording(master.tracks[0], master.id + "-0", "Unreleased") : undefined;
   const quality = bound(
-    58 + score * 0.27 + Math.min(8, s.totalShows / 2) - s.burnout * 0.22 - Math.max(0, 26 - s.energy) * 0.85,
+    58 + (stop.booking?.terms?.operations?.quality ?? 0) + score * 0.27 + Math.min(8, s.totalShows / 2) - s.burnout * 0.22 - Math.max(0, 26 - s.energy) * 0.85,
   );
   return {
     index,

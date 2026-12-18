@@ -1,4 +1,5 @@
 import type {GameState, TourStop} from "../gameLogic";
+import {operations} from "./tourOperations";
 import {itinerary} from "../calendar";
 import {cents, gasoline, miles, prices, ticketPrice} from "./prices";
 
@@ -50,26 +51,22 @@ export function budget(s:GameState,q:TourStop,distance:number,route?:Routing) {
   const discount=s.archetype==="honky_tonk"?.8:1;
   const labor=index**.91;
   const money=(n:number)=>cents(n*index*discount);
-  const musicians=[0,0,1,3,4,6,8][level];
-  const crew=[0,0,0,1,4,12,30][level];
-  const buses=[0,0,0,0,1,2,4][level], trucks=[0,0,0,0,0,2,6][level];
-  const drivers=buses+trucks;
-  const people=1+musicians+crew+drivers;
-  const vehicle=buses ? buses+" bus(es) + "+trucks+" truck(s)" : ["","Car","Van","Van + trailer"][level];
-  const fuel=milesDriven*gasoline(s.currentYear)*(drivers?buses/7+trucks/6:1/[1,26,15,11][level]);
   const overnight=q.cityName===s.city ? Math.floor(distance/480) :
     Math.max(0,days-(homeMiles>0?1:0));
-  const rooms=buses ? drivers+Math.ceil(Math.max(0,people-drivers-10*buses)/2) : Math.ceil(people/2);
-  const payroll=cents((musicians*250+crew*320+drivers*400)*(days-.35*idle)*labor*discount);
+  const plan=operations(s,level,days,idle,overnight,city,distance,homeMiles);
+  const {musicians,crew,drivers,people,rooms,vehicle}=plan;
+  const fuel=plan.gallons*gasoline(s.currentYear);
+  const payroll=plan.wages+plan.overtime;
   const prep=money([0,0,80,500,3500,18000,85000][level]);
   const count=route?.count??1;
   const allocation=Math.floor(prep/count)+((route?.position??0)<prep%count?1:0);
   const costs:Lines={
     "Fuel":cents(fuel*discount),
-    "Tolls, parking & wear":money(milesDriven*.14*Math.max(1,drivers)+[6,15,25,55,140,350,750][size]),
-    "Band, crew & drivers":payroll,
-    "Vehicle hire":money(days*(buses*1450+trucks*950+[0,0,125,235,0,0,0][level])),
-    "Hotel rooms":cents(overnight*rooms*115*city*index**1.1*discount),
+    "Tolls, parking & wear":money(milesDriven*.14*plan.vehicles+[6,15,25,55,140,350,750][size]),
+    "Band, crew & drivers":plan.wages,
+    "Overtime":plan.overtime,
+    "Vehicle hire":money(days*plan.rent),
+    "Hotel rooms":plan.lodging,
     "Meals & per diems":money(days*people*(milesDriven||q.cityName!==s.city?48:18)),
     "Touring equipment":money(days*[0,4,20,100,550,2900,9500][level]),
     "Rehearsals & setup":allocation,
@@ -99,7 +96,7 @@ export function budget(s:GameState,q:TourStop,distance:number,route?:Routing) {
   const share=Math.min(.9,Math.max(.7,.8+(s.finance?.agent ? .025 : 0)+.01*sellouts
     +Math.floor(s.rep/25)*.01-Math.min(.08,cancellations*.02)));
   const guarantee=Math.round(Math.max(0,cents(draw*face*.92)-Object.values(local).reduce((a,b)=>a+b,0))*leverage);
-  return {level,people,vehicle,days,homeMiles,costs,local,guarantee,payroll,allocation,share,musicians,crew,drivers,rooms,overnight,
+  return {level,operations:plan,people,vehicle,days,homeMiles,costs,local,guarantee,payroll,allocation,share,musicians,crew,drivers,rooms,overnight,
     taxRate:[.055,.06,.065][Math.min(2,Math.floor(size/2))],
     facility:cents([0,.5,1,2,3,4,5][size]*index),
     security:cents(4*53*city*labor),staff:cents(4*24*city*labor),size,

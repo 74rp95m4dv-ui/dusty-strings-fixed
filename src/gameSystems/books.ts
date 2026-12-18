@@ -13,6 +13,8 @@ type Source="Tour settlement"|"Masters"|"Publishing"|"Sponsorship";
 export interface Entry {week:number; memo:string; cash:number; profit:number; closing:number}
 export interface Finance {
   cancellations?:number[];
+  operations?:import("./tourOperations").Operations;
+  crewShows?:Record<string,number>;
   production?:import("./tourBudget").Production;
   order?:number;
   stock?:import("./tourBudget").Stock;

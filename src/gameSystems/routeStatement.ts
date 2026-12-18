@@ -5,7 +5,7 @@ import {forecastRoute} from "./venueForecast";
 // Labor and seller fees jump at attendance thresholds. Search each interval
 // separately so a staffing step doesn't hide an earlier profitable turnout.
 export function breakEven(cap:number,profit:(seats:number)=>number) {
-  const edges=new Set([0,1,351,1500,cap+1]);
+  const edges=new Set([0,1,351,1500,cap,cap+1]);
   for(const step of [250,350,5000]) for(let n=step+1;n<=cap;n+=step)edges.add(n);
   const sorted=[...edges].filter(n=>n<=cap+1).sort((a,b)=>a-b);
   for(let i=1;i<sorted.length;i++){
@@ -33,10 +33,10 @@ export function routeStatement(s:GameState) {
     const q=s.tourQueue[i], forecast=projections[i];
     if(!forecast || forecast.cityName!==q.cityName)return null;
     const legacy=q.venueTier<3?235:q.venueTier===3?400:-180*q.venueTier;
-    const calc=(n:number)=>settle(s,q,b,n,forecast.ticket,legacy,1,stock);
+    const calc=(n:number)=>settle(s,q,b,n,forecast.ticket,legacy,1,stock,forecast.capacity);
     const expected=calc(forecast.seats);
-    const low=settle(s,q,b,forecast.lowSeats,forecast.ticket,legacy,b.terms ? .85 : 1,light);
-    const high=settle(s,q,b,forecast.highSeats,forecast.ticket,legacy,b.terms?1.15:1,full);
+    const low=settle(s,q,b,forecast.lowSeats,forecast.ticket,legacy,b.terms ? .85 : 1,light,forecast.capacity);
+    const high=settle(s,q,b,forecast.highSeats,forecast.ticket,legacy,b.terms?1.15:1,full,forecast.capacity);
     const threshold=breakEven(forecast.capacity,n=>calc(n).net);
     if(stock)consumeStock(stock,expected);
     if(light)consumeStock(light,low);

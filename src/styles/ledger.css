@@ -24,6 +24,13 @@
 }
 .book-note :is(p,label), .accounts p, .book-slip p {font: 14px/1.55 var(--font); margin: 7px 0}
 .book-note select {width: 100%; margin: 8px 0; min-height: 44px}
+.tour-operations {border-block: 1px solid var(--border2); padding-block: 8px; margin-block: 12px}
+.tour-operations label {display:block; min-width:0}
+.road-options {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr)); gap:0 12px}
+.tour-team {min-width:0; overflow-wrap:anywhere; border-top:1px dashed var(--border2)}
+.tour-team summary {cursor:pointer; padding-block:12px; color:var(--turquoise); font:600 15px/1.4 var(--paint)}
+.tour-team select {max-width:100%; text-overflow:ellipsis}
+.tour-team .book-lines dd {flex-shrink:0}
 .accounts details {border-top: 1px solid var(--border2)}
 .accounts summary, .book-slip summary {
   cursor: pointer;

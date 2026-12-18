@@ -2,6 +2,18 @@
 
 New bookings in saves with both career and finance records use detailed tour budgets. Previously booked dates retain their saved terms. Saves without both records keep their older calculations. Loading a save never replays historical shows.
 
+## Hiring for a tour
+
+Add a stop under Live. Tour production sets the recommended positions and equipment. Tour management determines who fills them.
+
+- Automatic hires experienced personnel and picks transport and shared standard lodging. This is the default for existing careers with detailed tour budgets.
+- Assisted lets you set the hire grade, vehicle, hotel and room sharing. The vehicle count scales with the party. Sleeper buses house the touring party while drivers get private rooms.
+- Manual adds named hires under Musicians and Technicians and crew. Leave a position vacant, select a particular person or use the grade default. Optional hires add to the payroll. Manual choices return when switching back from another mode.
+
+The traveling party summary shows daily pay, previous shows and skill at booking. Each four completed gigs add one skill point up to 99 and increase the next contract's base pay by 1.5% of the initial rate, for up to twelve increases. Canceled dates give no experience. Skill, missing roles and travel comfort affect concert quality. Active contracts keep their original roster and pricing across reloads.
+
+Road days pay the full rate. Idle days pay 65%, with a five-day wage minimum per complete seven days in each booked leg. The game estimates overtime from show-day driving beyond four hours. A sellout pays an extra 5% of one day's band and crew wages. Drivers are assigned with hired buses and trucks. Rate, skill and travel assumptions are game balance settings.
+
 ## Reading a show statement
 
 Open Live and add a stop. Automatic production sizes the traveling party for the largest scheduled room. Pick a different production to trade vehicle, crew and equipment costs against audience draw and stage holds. Booking freezes the costs for that itinerary, including scheduled breaks and the final trip home. Rehearsals and setup are purchased once and divided across dates. Later schedule edits do not renegotiate those amounts.

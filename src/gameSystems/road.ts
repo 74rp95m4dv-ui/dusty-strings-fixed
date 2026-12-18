@@ -177,7 +177,7 @@ export function performanceFee(deal:Deal, guarantee:number, share:number, box:nu
 
 // All amounts in a booking/receipt are integer cents. Cash includes the
 // credit for money already paid, whereas profit includes the full cost.
-export function settle(s:GameState,q:TourStop,b:Booking,seats:number,ticket:number,legacyFee=0,variance=1,stock?:Stock) {
+export function settle(s:GameState,q:TourStop,b:Booking,seats:number,ticket:number,legacyFee=0,variance=1,stock?:Stock,capacity=q.venueCap) {
   const terms=b.terms;
   const tickets=terms?ticketMix(seats,ticket,audience(s).loyalty,terms.level):undefined;
   const gross=tickets?.gross??cents(ticket*seats);
@@ -191,6 +191,9 @@ export function settle(s:GameState,q:TourStop,b:Booking,seats:number,ticket:numb
   const performance=fee+Math.round(fee*b.artistBonus);
   const goods=merch(s,b,seats,q.genreMod[s.genre]??1,variance,ticket,stock);
   const costs:Lines={...b.costs};
+  if(terms?.operations && capacity>0 && seats>=capacity) {
+    costs["Sellout bonus"]=Math.round(terms.operations.team.people.reduce((n,p)=>n+p.daily,0)*.05);
+  }
   if (!b.modern) costs["Room charge"]=cents(Math.max(0,-legacyFee));
   if (b.modern && b.deal==="Self-promoted") Object.assign(costs,local);
   const bonus=b.modern?0:Math.round(Math.max(0,performance+goods.net-sum(costs))*b.manager);

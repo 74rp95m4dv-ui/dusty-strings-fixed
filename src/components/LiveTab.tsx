@@ -1,6 +1,7 @@
 import {ShowControls,stageArt} from "./Concert";
 import {RouteCalendar,WeekReport} from "./CareerCalendar";
 import {liveSongs} from "../gameSystems/concert";
+import {TeamSheet} from "./TourOperations";
 import { RouteBudget, ShowSlip } from "./Accounts";
 import { useMemo, useState } from "react";
 import {
@@ -120,6 +121,7 @@ export default function LiveTab(game: LiveTabProps) {
                   </button>
                 ))}
               </div>
+              {activeStop?.booking&&<TeamSheet booking={activeStop.booking}/>}
               <RouteCalendar s={state} edit={doEditRoute}/>
               {activeForecast && (
                 <div className="scene-forecast">

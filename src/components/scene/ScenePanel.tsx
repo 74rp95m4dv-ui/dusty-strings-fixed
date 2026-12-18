@@ -140,7 +140,7 @@ export default function ScenePanel({ state, doSceneAction, doClaimScenePerk }: S
                   <span className={statusClass(status)}>{venueStatusLabel(status)}</span>
                 </div>
                 <div className="tip-text">
-                  Tier {venue.tier} · {fmt(economy?.capacity ?? venue.cap)} cap · {venue.tier <= 2 ? "house pays you" : `book ${fmtMoney(forecast?.bookingCost ?? venue.tier * 180)}`}
+                  Tier {venue.tier} · {fmt(forecast?.capacity ?? economy?.capacity ?? venue.cap)} cap · {state.career && state.finance ? "See tour budget for terms" : venue.tier <= 2 ? "house pays you" : `book ${fmtMoney(forecast?.bookingCost ?? venue.tier * 180)}`}
                   {playCount > 0 ? ` · you've played it ${playCount}×` : ""}
                 </div>
                 {status === "closed" ? (

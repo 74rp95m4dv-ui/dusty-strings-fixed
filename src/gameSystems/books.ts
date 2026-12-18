@@ -9,9 +9,13 @@ export interface Master {
   physicalCarry?:number; pendingWriting?:number; gross:number; units:number; retail:number; manufacturing:number; returns:number; distribution:number;
   produced:number; recouped:number; artist:number; publishing:number;
 }
-type Source="Masters"|"Publishing"|"Sponsorship";
+type Source="Tour settlement"|"Masters"|"Publishing"|"Sponsorship";
 export interface Entry {week:number; memo:string; cash:number; profit:number; closing:number}
 export interface Finance {
+  cancellations?:number[];
+  production?:import("./tourBudget").Production;
+  order?:number;
+  stock?:import("./tourBudget").Stock;
   version:1; dayJob?:boolean; agent:boolean; business:boolean; lawyer:boolean; deal:Deal|null;
   accounts:Record<string,number>;
   due:{week:number; source:Source; amount:number}[];
@@ -71,16 +75,17 @@ export function payInvoices(s:GameState) {
   const f=s.finance;
   if(!f)return;
   f.weekly=emptyWeek();
-  let royalties=0;
+  let royalties=0, tour=0;
   f.due=f.due.filter(d=>{
     if(d.week>s.week)return true;
-    if(d.source!=="Sponsorship") royalties+=d.amount;
+    if(d.source==="Tour settlement")tour+=d.amount;
+    else if(d.source!=="Sponsorship") royalties+=d.amount;
     f.weekly.received+=d.amount;
     return false;
   });
   if(s.career)s.career.royalties=[...s.career.royalties,royalties].slice(-52);
   s.money=roundCash(s.money+dollars(f.weekly.received));
-  s.totalEarned=roundCash(s.totalEarned+dollars(f.weekly.received));
+  s.totalEarned=roundCash(s.totalEarned+dollars(f.weekly.received-tour));
 }
 
 export function masterTerms(s:GameState,tracks:CatalogEntry["tracks"],producer=true):Master {
@@ -137,6 +142,11 @@ export function forfeit(s:GameState,count:number,abort:boolean) {
     const b=q.booking??quote(s,q,s.city);
     const refund=abort?b.travelPaid:0;
     lost+=b.prepaid-refund;
+    if(s.finance && b.terms){
+      const history=s.finance.cancellations??=[];
+      history.push(s.week);
+      s.finance.cancellations=history.slice(-4);
+    }
     s.money=roundCash(s.money+dollars(refund));
     tour.progress++;
   }
@@ -184,7 +194,8 @@ export function bookWeek(s:GameState,entry:WeeklyLedgerEntry,loan:GameState['act
   const credit=receipts.reduce((a,r)=>a+(r?.prepaid??0),0);
   const sales=receipts.reduce((a,r)=>a+(r?.revenue??0),0);
   const cash=cents(entry.cashDelta);
-  const profit=cash-credit+(f?f.weekly.earned-f.weekly.received-f.weekly.losses:0)+principalPaid(loan,entry.loanPayment??0);
+  const deferred=receipts.reduce((a,r)=>a+(r?.deferred??0),0);
+  const profit=cash-credit+deferred+(f?f.weekly.earned-f.weekly.received-f.weekly.losses:0)+principalPaid(loan,entry.loanPayment??0);
   const other=Object.entries(entry.incomeByCategory??{}).filter(([k])=>!["Tour net","Receivables"].includes(k)).reduce((a,[,v])=>a+cents(v),0);
   const refund=cents(entry.incomeByCategory?.["Tax refund"]??0);
   post(s,"Weekly settlement",cash,profit,sales+other-refund+(f?.weekly.gross??0));

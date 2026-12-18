@@ -4,7 +4,8 @@ import {finishBroadcast, type Response as RadioResponse} from "./gameSystems/onA
 import {calendar, commitments, itinerary, editRoute, outlook, performanceCost, type RouteEdit, type Launch} from "./calendar";
 import {studioProject,cancelBooking,cohesion,runStudio,syncStudio,note,refundProducer} from "./production";
 import { chooseGear, micQuote, type StudioAction } from "./gameSystems/studioGear";
-import { quote, routeBookings, settle } from "./gameSystems/road";
+import {productionDraw, sellable, type Production} from "./gameSystems/tourBudget";
+import { quote, routeBookings, settle, stockOrder, consumeStock } from "./gameSystems/road";
 import { cents, dollars, roundCash, prices, studioRate, ticketPrice } from "./gameSystems/prices";
 import { newCareer, liveRecognition, managerTerms, reputationReward, fade, addMomentum, visibility, comeback, settleTaxes, type Lifestyle } from "./gameSystems/career";
 import { sponsorQuote, sponsorWeek } from "./gameSystems/sponsors";
@@ -784,7 +785,8 @@ function resolveTourShow(
       s.log.unshift({ week:s.week, msg:`${bookedVenue} was dark, so the ${show.cityName} date moved to ${show.venueName}.`, type:"neutral" });
     }
   }
-  const liveVenueCap = Math.max(1, sceneCtx.capacity);
+  const level=show.booking?.terms?.level;
+  const liveVenueCap = level?sellable(sceneCtx.capacity,level):Math.max(1,sceneCtx.capacity);
   const liveVenueCostMod = sceneCtx.costMod;
 
   const regionalDemand = getRegionalDemand(s, show.cityName);
@@ -826,7 +828,7 @@ function resolveTourShow(
     decayIndex: activeTour.demandDecayIndex,
     balanceProfile: s.balanceProfile,
     regionalMultiplier: regionalDemand.multiplier * liveAffinity(s,activeTour.ticketMult),
-    liveCatalogMultiplier: getLiveCatalogMultiplier(s),
+    liveCatalogMultiplier: getLiveCatalogMultiplier(s)*(level?productionDraw(level,show.venueCap):1),
     campaignMultiplier: s.campaignLiveBoostWeeks > 0 ? 1 + s.campaignLiveBoost : 1,
     identityMultiplier: s.currentCareerIdentity === "road_warrior" ? 1.08 : 1,
     capacity: liveVenueCap,
@@ -856,7 +858,15 @@ function resolveTourShow(
   const booking=show.booking ?? quote(s,show,s.city);
   const legacyFee=booking.modern ? 0 : show.venueTier<=2 ? Math.floor(roll(120,350))
     : show.venueTier===3 ? Math.floor(roll(200,600)) : -Math.floor(show.venueTier*180*venueCostMod*liveVenueCostMod);
-  const receipt=settle(s,show,booking,seats,ticket,legacyFee,booking.modern?roll(.85,1.15)*reception:1);
+  const stock=booking.terms && s.finance?.order ? s.finance.stock : undefined;
+  const receipt=settle(s,show,booking,seats,ticket,legacyFee,booking.modern?roll(.85,1.15)*reception:1,stock);
+  if(stock)consumeStock(stock,receipt);
+  if(receipt.deferred && s.finance) {
+    const week=s.week+receipt.delay;
+    const existing=s.finance.due.find(d=>d.source==="Tour settlement" && d.week===week);
+    if(existing) existing.amount+=receipt.deferred;
+    else s.finance.due.push({source:"Tour settlement",amount:receipt.deferred,week});
+  }
   const doorGross=dollars(receipt.gross), labelCut=dollars(receipt.cut), net=dollars(receipt.net);
   const crew=dollars(receipt.costs.Crew??receipt.costs["Band, crew & drivers"]??0);
   s.money=roundCash(s.money+dollars(receipt.cash));
@@ -2129,13 +2139,15 @@ export function useGameState() {
 
   const changeSession=useCallback((action:(s:GameState,p:NonNullable<GameState["project"]>)=>void)=>upd(s=>{if(s.project?.production)action(s,s.project);return s}),[upd]);
   const doStudioGear=useCallback((action:StudioAction)=>upd(s=>{chooseGear(s,action);return s}),[upd]);
-  const doFinancialChoice=useCallback((choice:Lifestyle|"agent"|"business"|"lawyer"|"restructure"|"deal",deal?:import("./gameSystems/road").Deal)=>upd(s=>{
+  const doFinancialChoice=useCallback((choice:Lifestyle|"agent"|"business"|"lawyer"|"restructure"|"deal"|"production"|"order",deal?:import("./gameSystems/road").Deal|Production|number)=>upd(s=>{
     if(!s.finance)return s;
     if(choice==="lean"||choice==="standard"||choice==="premium"){
       if(s.career){s.career.lifestyle=choice;s.weeklyExpenses=calculateWeeklyOverhead(s);}
     }
     else if(choice==="restructure") restructure(s);
-    else if(choice==="deal") s.finance.deal=deal??null;
+    else if(choice==="deal") s.finance.deal=(deal as import("./gameSystems/road").Deal)??null;
+    else if(choice==="production"){if(!s.tourActive)s.finance.production=deal as Production;}
+    else if(choice==="order"){if(!s.tourActive && typeof deal==="number" && [-1,0,50,200,500,2000].includes(deal))s.finance.order=deal;}
     else s.finance[choice]=!s.finance[choice];
     return s;
   }),[upd]);
@@ -2837,9 +2849,14 @@ export function useGameState() {
     if (setlistIssue) { s.pendingEvent = { msg: setlistIssue, type: "bad" }; return s; }
     const booked=routeBookings(s);
     const usingMicroRoute = !!s.streetHustle?.microRouteReady && !s.streetHustle.microRouteUsed && s.tourQueue.length <= 3;
-    const upfront=dollars(booked.reduce((a,b)=>a+b.prepaid,0));
+    const order=stockOrder(s);
+    const upfront=dollars(booked.reduce((a,b)=>a+b.prepaid,0)+order.cost);
     if(s.money<upfront){s.pendingEvent={msg:`Need ${fmtMoney(upfront)} upfront.`,type:"bad"};return s;}
-    s.money-=upfront;
+    s.money=roundCash(s.money-upfront);
+    if(order.stock && s.finance){
+      s.finance.stock=order.stock;
+      s.finance.order=-1; // Carry inventory forward without reordering automatically.
+    }
     s.tourActive={results:[],shows:s.tourQueue.map((stop,i) => ({ ...stop,booking:booked[i] })),progress:0,ticketMult:s.tourTicketMult,demandDecayIndex:0,showsPerWeek:s.tourPace};
     // Stamp the number the player was shown. This is what the post-show log
     // compares against, so the receipt is honest even if the world drifts.

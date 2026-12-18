@@ -57,9 +57,9 @@ export default function TourPlannerDrawer({ state, doToggleTourCity, doSetVenueT
         <div className="card" style={{ marginBottom: 10 }}>
           <div className="card-title">Route Snapshot</div>
           <div className="tip-text">{route.stops} stops · {fmt(route.seats)} seats · base door {fmtMoney(route.soldOutDoor)}</div>
-          <div className="tip-text">Launch {fmtMoney(route.launchCost)} · projected fatigue +{route.fatigue} · ≈{route.weeks} week{route.weeks === 1 ? "" : "s"} at this pace</div>
+          <div className="tip-text">Launch {fmtMoney(route.launchCost)} · projected fatigue {route.fatigue>=0?"+":""}{route.fatigue} · ≈{route.weeks} week{route.weeks === 1 ? "" : "s"} at this pace</div>
           {routeForecast.stops.length > 0 && (
-            <div className="tip-text">Projected {routeForecast.lowFillPct}–{routeForecast.highFillPct}% full · {fmt(routeForecast.lowSeats)}–{fmt(routeForecast.highSeats)} tickets · {fmtMoney(routeForecast.lowDoor)}–{fmtMoney(routeForecast.highDoor)} door</div>
+            <div className="tip-text">Projected {routeForecast.lowFillPct}–{routeForecast.highFillPct}% full · {fmt(routeForecast.lowSeats)}–{fmt(routeForecast.highSeats)} attendees · {fmtMoney(routeForecast.lowDoor)}–{fmtMoney(routeForecast.highDoor)} door</div>
           )}
         </div>
 

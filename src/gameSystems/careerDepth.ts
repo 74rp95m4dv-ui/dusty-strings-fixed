@@ -1,4 +1,7 @@
 import {ticketPrice} from "./prices";
+import {fatigueAfterShow} from "./liveDemand";
+import {productionLevel,scale,sellable,ticketMix} from "./tourBudget";
+import {audience} from "./audience";
 import { launchCost } from "./road";
 import { CITIES, clamp, getTrackDevelopment, type GameState, type ProjectDirection, type RecordingProject, type SongStrengths, type TrackEntry } from "../gameLogic";
 
@@ -72,7 +75,14 @@ export interface TourRouteSnapshot {
 import {itinerary} from '../calendar';
 export function getTourRouteSnapshot(state: GameState): TourRouteSnapshot {
   const stops = state.tourQueue.length;
-  const seats = state.tourQueue.reduce((sum, stop) => sum + stop.venueCap, 0);
+  const level=state.career && state.finance ? productionLevel(state,scale(Math.max(0,...state.tourQueue.map(q=>q.venueCap)))) : 0;
+  const seats = state.tourQueue.reduce((sum, stop) => sum + (level?sellable(stop.venueCap,level):stop.venueCap), 0);
+  const schedule=itinerary(state);
+  let fatigue=state.tourFatigue;
+  for(const week of schedule) {
+    if(week.rest)fatigue=Math.max(0,fatigue-20);
+    for(const night of week.dates)fatigue=fatigueAfterShow({...state,tourFatigue:fatigue},night.distance,night.run);
+  }
   const travel = state.tourQueue.reduce((sum, stop) => sum + stop.travelCost, 0);
   const venue = state.tourQueue.reduce((sum, stop) => sum + stop.venueCost, 0);
   const baseTicketByTier = [8, 12, 18, 25, 35, 55, 85];
@@ -84,9 +94,12 @@ export function getTourRouteSnapshot(state: GameState): TourRouteSnapshot {
     travel,
     venue,
     launchCost: launchCost(state),
-    fatigue: stops * 10,
-    soldOutDoor: state.finance ? state.tourQueue.reduce((a,q)=>a+q.venueCap*ticketPrice(Math.floor(baseTicketByTier[q.venueTier-1]*Math.max(1,state.tourTicketMult)),q.venueTier,state.currentYear),0):Math.floor(seats * tierBase * state.tourTicketMult),
-    weeks: stops > 0 ? itinerary(state).length : 0,
+    fatigue: level?fatigue-state.tourFatigue:stops * 10,
+    soldOutDoor: level ? state.tourQueue.reduce((a,q)=>{
+      const ticket=ticketPrice(Math.max(1,Math.floor(baseTicketByTier[q.venueTier-1]*state.tourTicketMult)),q.venueTier,state.currentYear);
+      return a+ticketMix(sellable(q.venueCap,level),ticket,audience(state).loyalty,level).gross/100;
+    },0) : state.finance ? state.tourQueue.reduce((a,q)=>a+q.venueCap*ticketPrice(Math.floor(baseTicketByTier[q.venueTier-1]*Math.max(1,state.tourTicketMult)),q.venueTier,state.currentYear),0):Math.floor(seats * tierBase * state.tourTicketMult),
+    weeks: stops > 0 ? schedule.length : 0,
   };
 }
 

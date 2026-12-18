@@ -64,7 +64,8 @@ export function forecastRecurringEconomy(state: GameState) {
   const overhead = state.weeklyExpenses;
   const lodging = state.streetHustle && !state.streetHustle.graduated ? ({ couch: 0, room: 75, motel: 160 }[state.streetHustle.lodging] ?? 0) : 0;
   const tax=taxDue(state);
-  return { tax, market: roundCash(market), brands: roundCash(brands), royalty, merch, overhead, manager, studio, studioFund: session?.fromFund ?? (p && p.weeksLeft>0 ? Math.min(fund(state,p),rent(state,p)) : 0), loanPayment, lodging, net: roundCash(market - tax + brands + royalty + merch - overhead - manager - studio - loanPayment - lodging) };
+  const tourPayments=due("Tour settlement");
+  return { tax, tourPayments, market: roundCash(market), brands: roundCash(brands), royalty, merch, overhead, manager, studio, studioFund: session?.fromFund ?? (p && p.weeksLeft>0 ? Math.min(fund(state,p),rent(state,p)) : 0), loanPayment, lodging, net: roundCash(market + tourPayments - tax + brands + royalty + merch - overhead - manager - studio - loanPayment - lodging) };
 }
 
 /** Full weeks affordable on booked receipts and current fixed commitments.

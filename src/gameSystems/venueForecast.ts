@@ -1,3 +1,5 @@
+import {productionLevel,productionDraw,scale,sellable,ticketMix} from "./tourBudget";
+import {audience} from "./audience";
 import {miles, ticketPrice} from "./prices";
 import {
   CITIES,
@@ -63,6 +65,8 @@ export interface VenueFillForecast {
   ticket: number;
   bookingCost: number;
   projectedDoor: number;
+  lowDoor: number;
+  highDoor: number;
   rating: ForecastRating;
   factors: VenueForecastFactor[];
   warnings: string[];
@@ -116,6 +120,10 @@ function buildForecast(
   const economy = getVenueEconomy(state, cityName, venueName);
   if (!economy) return null;
 
+  const level=state.tourActive ? state.tourActive.shows[overrides.night?.index??state.tourActive.progress]?.booking?.terms?.level
+    : state.career && state.finance ? productionLevel(state,scale(Math.max(venue.cap,...state.tourQueue.map(q=>q.venueCap)))) : undefined;
+  const capacity=level?sellable(economy.capacity,level):economy.capacity;
+  const production=level?productionDraw(level,venue.cap):1;
   const week = overrides.week ?? ((state.week ?? 1) + 1);
   const fans = Math.max(0, overrides.fans ?? state.fans ?? 0);
   const rep = clamp(overrides.rep ?? state.rep ?? 0, 0, 100);
@@ -154,10 +162,10 @@ function buildForecast(
     decayIndex,
     balanceProfile: state.balanceProfile,
     regionalMultiplier: regional.multiplier * liveAffinity(state,ticketMultiplier),
-    liveCatalogMultiplier: live,
+    liveCatalogMultiplier: live*production,
     campaignMultiplier: campaign,
     identityMultiplier: identity,
-    capacity: economy.capacity,
+    capacity,
     ticketMultiplier,
     burnoutMultiplier,
     setlistMultiplier,
@@ -177,8 +185,8 @@ function buildForecast(
   const highFill = Math.max(demandBand.high, highScene, result.fill);
   const lowPct = Math.floor(lowFill * 100);
   const highPct = Math.floor(highFill * 100);
-  const lowSeats = Math.floor(lowFill * economy.capacity);
-  const highSeats = Math.floor(highFill * economy.capacity);
+  const lowSeats = Math.floor(lowFill * capacity);
+  const highSeats = Math.floor(highFill * capacity);
 
   const ticket = ticketPrice(computeShowTicket({
     marketPricing:!!state.career,
@@ -196,7 +204,7 @@ function buildForecast(
   const ticketElasticity = ticketResponse(ticketMultiplier, conditions.priceSensitivity);
 
   const factors: VenueForecastFactor[] = [
-    { label: "Demand", value: `${fmt(result.demand)} tickets`, tone: result.demand >= economy.capacity ? "up" : "flat" },
+    { label: "Demand", value: `${fmt(result.demand)} tickets`, tone: result.demand >= capacity ? "up" : "flat" },
     { label: "Regional demand", value: signedPercent(regional.multiplier), tone: toneFor(regional.multiplier) },
     { label: "Live repertoire", value: signedPercent(live), tone: toneFor(live) },
     {
@@ -204,13 +212,14 @@ function buildForecast(
       value: `${signedPercent(scene.multiplier)} · ${scene.standingTierLabel}`,
       tone: toneFor(scene.multiplier),
     },
-    { label: "Room", value: `${venueStatusLabel(scene.status)} · ${fmt(economy.capacity)} cap`, tone: scene.status === "thriving" ? "up" : scene.status === "struggling" ? "down" : "flat" },
+    { label: "Room", value: `${venueStatusLabel(scene.status)} · ${fmt(capacity)} cap`, tone: scene.status === "thriving" ? "up" : scene.status === "struggling" ? "down" : "flat" },
     { label: "Ticket price", value: `×${ticketMultiplier.toFixed(1)} · ${ticketElasticity >= 1 ? "+" : ""}${Math.round((ticketElasticity - 1) * 100)}% demand`, tone: toneFor(ticketElasticity) },
     { label: "Night-to-night", value: `±${Math.round((conditions.variance ?? SHOW_DEMAND_VARIANCE) * 100)}% demand`, tone: "flat" },
   ];
   if (setlist) factors.push({ label: "Setlist", value: `${setlist.label} · ${Math.round((setlistMultiplier - 1) * 100)}%`, tone: toneFor(setlistMultiplier) });
   if (burnoutMultiplier < 0.999) factors.push({ label: "Burnout", value: signedPercent(burnoutMultiplier), tone: "down" });
   if (campaign > 1) factors.push({ label: "Campaign", value: signedPercent(campaign), tone: "up" });
+  if(level) factors.push({label:"Production",value:signedPercent(production)+" · "+(economy.capacity-capacity)+" holds",tone:toneFor(production)});
   if (identity > 1) factors.push({ label: "Road warrior", value: signedPercent(identity), tone: "up" });
   if (scene.claimedPerks.includes("regulars_due")) factors.push({ label: "Regular's Due", value: "+1 rep", tone: "up" });
   if (state.regularFans!==undefined) {
@@ -227,8 +236,9 @@ function buildForecast(
   if (regional.returnPenalty > 0.08) warnings.push("You played here recently. Demand is still recovering.");
   if (!hasSetlist) warnings.push("No saved setlist yet — this assumes a neutral show.");
   if (burnout >= 55) warnings.push("Burnout is cutting into your draw.");
-  if (result.demand > economy.capacity * 1.4) warnings.push("Demand far exceeds this room. A bigger venue would earn more.");
+  if (result.demand > capacity * 1.4) warnings.push("Demand exceeds this room. Compare costs at a larger venue.");
 
+  const boxOffice=(n:number)=>level?ticketMix(n,ticket,audience(state).loyalty,level).gross/100:n*ticket;
   return {
     cityName,
     venueName,
@@ -238,7 +248,7 @@ function buildForecast(
     venueStatus: scene.status,
     bookable: economy.bookable,
     closedUntilWeek: economy.closedUntilWeek,
-    capacity: economy.capacity,
+    capacity,
     demand: result.demand,
     seats: result.seats,
     fillPct,
@@ -248,7 +258,7 @@ function buildForecast(
     highSeats,
     ticket,
     bookingCost,
-    projectedDoor: result.seats * ticket,
+    projectedDoor: boxOffice(result.seats), lowDoor:boxOffice(lowSeats), highDoor:boxOffice(highSeats),
     rating: ratingForBand(lowPct, highPct),
     factors,
     warnings,
@@ -364,8 +374,8 @@ export function forecastRoute(state: GameState): RouteForecast {
   const capacity = result.reduce((sum, stop) => sum + stop.capacity, 0);
   const lowSeats = result.reduce((sum, stop) => sum + stop.lowSeats, 0);
   const highSeats = result.reduce((sum, stop) => sum + stop.highSeats, 0);
-  const lowDoor = result.reduce((sum, stop) => sum + stop.lowSeats * stop.ticket, 0);
-  const highDoor = result.reduce((sum, stop) => sum + stop.highSeats * stop.ticket, 0);
+  const lowDoor = result.reduce((sum, stop) => sum + stop.lowDoor, 0);
+  const highDoor = result.reduce((sum, stop) => sum + stop.highDoor, 0);
   return {
     stops: result,
     seats,

@@ -108,6 +108,7 @@ export function wealth(s:GameState) {
     return sum+dollars(m.artist)*104/Math.max(52,t.weeksActive||0);
   },0);
   const tax=dollars(liability(s)-c.paid);
-  const net=roundCash(s.money+dollars(invoices)+catalog-(s.activeLoan?.remainingBalance??0)-tax);
-  return {net,catalog,passive,tax};
+  const inventory=Object.values(s.finance?.stock??{}).reduce((n,item)=>n+item.cost,0);
+  const net=roundCash(s.money+dollars(invoices+inventory)+catalog-(s.activeLoan?.remainingBalance??0)-tax);
+  return {net,catalog,passive,tax,inventory};
 }

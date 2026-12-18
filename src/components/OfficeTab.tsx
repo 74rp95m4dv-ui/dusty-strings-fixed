@@ -221,6 +221,10 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
                 {fmtMoney(recurringForecast.brands)}
               </span>
             </div>
+            {recurringForecast.tourPayments>0 && <div className="finance-row">
+              <span className="finance-label">Tour settlements</span>
+              <span className="finance-value text-sage">{fmtMoney(recurringForecast.tourPayments)}</span>
+            </div>}
             {state.currentLabel && (
               <>
                 <div className="finance-row">

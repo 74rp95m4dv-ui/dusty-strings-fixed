@@ -3,15 +3,25 @@ import type { GameState, LabelOffer, SignedLabel } from "../gameLogic";
 import {getLabelRecoupmentRemaining} from "../gameLogic";
 import type { GameController } from "../useGameState";
 import {cashText, dollars, cents} from "../gameSystems/prices";
-import {deals, routeBookings, settle, sum, type Deal, type Receipt} from "../gameSystems/road";
-import {forecastRoute} from "../gameSystems/venueForecast";
+import {availableDeals, sum, type Deal, type Receipt} from "../gameSystems/road";
+import {routeStatement} from "../gameSystems/routeStatement";
+import {productions, type Production} from "../gameSystems/tourBudget";
 import { liability, wealth, livingAdjustment } from "../gameSystems/career";
 import { creditLimit } from "../loanSystem";
 import {livingExpenses,cashRunway} from "../weeklyEconomy";
 
 type Choice = GameController["doFinancialChoice"];
 const money=(value:number)=>cashText(dollars(value));
-const percent=(rate:number)=>Math.round(100*rate)+"%";
+const percent=(rate:number)=>Number((100*rate).toFixed(1))+"%";
+function agreement(r:Receipt) {
+  switch(r.contract) {
+    case "Self-promoted":return "Act pays room and production";
+    case "Door split":return percent(r.rate)+" of adjusted box office";
+    case "Guarantee vs split": case "Residency":return "Higher of fee or "+percent(r.rate)+" of adjusted box office";
+    case "Guarantee + backend":return "Fee plus "+percent(r.rate)+" above the backend threshold";
+    default:return "Flat fee";
+  }
+}
 function Rows({lines}:{lines:Record<string,number>}) {
   return <dl className="book-lines">{Object.entries(lines).map(([label,amount])=>
     <div key={label}><dt>{label}</dt><dd>{money(amount)}</dd></div>)}</dl>;
@@ -32,8 +42,18 @@ export function ShowSlip({r}:{r:Receipt}) {
     <summary>{r.contract} · {r.net<0?"Loss":"Profit"} {money(r.net)}</summary>
     {r.contract!=="Legacy" && <>
       <p>{r.distance} miles · {r.vehicle} · {r.people} on the road · {r.days} day(s)</p>
+      {r.level && <p>{productions[r.level]} production · {r.homeMiles} return miles</p>}
+      {r.tickets && <p>{agreement(r)}</p>}
       <h4>Box office</h4>
+      {r.tickets && <>
+        <p>{r.tickets.paid} paid · {r.tickets.comps} complimentary</p>
+        <Rows lines={Object.fromEntries(r.tickets.rows.filter(t=>t.qty).map(t=>[t.qty+" × "+t.name+" at "+money(t.price),t.qty*t.price]))}/>
+        <Rows lines={{"Facility fees":r.facility,"Net box office":r.gross-r.tax-r.facility}}/>
+      </>}
       <Rows lines={{Tickets:r.gross,"Ticket tax":r.tax,...r.local,"Artist fee":r.fee}}/>
+      {r.tickets && <Rows lines={{"Local costs":sum(r.local),
+        ...(r.contract!=="Door split" && r.contract!=="Self-promoted"?{"Guaranteed fee":r.guarantee}:{}),
+        ...(r.promoterAllowance?{"Promoter allowance":r.promoterAllowance,"Backend threshold":sum(r.local)+r.promoterAllowance+r.guarantee}:{})}}/>}
       <p>{r.contract==="Self-promoted"?"Local costs are paid by the act below.":"Promoter covers local costs. These are already reflected in the fee."}</p>
     </>}
     <h4>Artist settlement</h4>
@@ -42,46 +62,57 @@ export function ShowSlip({r}:{r:Receipt}) {
     <h4>Merchandise</h4>
     {r.goods.rows.filter(row=>row.qty).map(row=><p key={row.name}>{row.qty} × {row.name} · {money(row.sales)} sales / {money(row.production)} cost</p>)}
     <Rows lines={{Sales:r.goods.sales,...r.goods.expenses,"Merch profit":r.goods.net}}/>
-    <hr/><Rows lines={{"Artist receipts":r.revenue,"All expenses":r.revenue-r.net,"Net profit":r.net,"Already paid":r.prepaid,"Settlement cash":r.cash}}/>
+    <hr/><Rows lines={{"Artist receipts":r.revenue,"All expenses":r.revenue-r.net,"Performance profit":r.net-r.goods.net,"Net profit":r.net,"Already paid":r.prepaid,...(r.deferred?{["Due in "+r.delay+" week(s)"]:r.deferred}:{}),"Settlement cash":r.cash}}/>
   </details>;
 }
 
 export function RouteBudget({state:s,choose}:{state:GameState;choose:Choice}) {
   if(s.tourActive||!s.tourQueue.length)return null;
-  const quotes=routeBookings(s);
-  const projections=forecastRoute(s).stops;
-  const upfront=quotes.reduce((a,b)=>a+b.prepaid,0);
-  const stops=quotes.map((b,i)=>{
-    const q=s.tourQueue[i], forecast=projections[i];
-    if(!forecast)return null;
-    const calc=(seats:number)=>settle(s,q,b,seats,forecast.ticket,q.venueTier<3?235:q.venueTier===3?400:-180*q.venueTier);
-    const expected=calc(forecast.seats);
-    let low=0,high=forecast.capacity+1;
-    while(low<high){
-      const mid=Math.floor((low+high)/2);
-      if(calc(mid).net>=0) high=mid;else low=mid+1;
-    }
-    return {expected,low:calc(forecast.lowSeats).net,high:calc(forecast.highSeats).net,
-      breakEven:low>forecast.capacity?"Above capacity":low+" tickets"};
-  });
-  const min=stops.reduce((n,p)=>n+(p?Math.min(p.low,p.high,p.expected.net):0),0);
-  const max=stops.reduce((n,p)=>n+(p?Math.max(p.low,p.high,p.expected.net):0),0);
-  const risk=cents(s.money)<upfront||cents(s.money)+min<0?"Severe":max<0?"High":min<0?"Moderate":"Low";
+  const report=routeStatement(s);
+  const {quotes,stops,upfront,min,max,required,net,revenue,goods,days,miles}=report;
+  const risk=cents(s.money)<required||cents(s.money)+min<0?"Severe":max<0?"High":min<0?"Moderate":"Low";
+  const modern=!!s.career&&!!s.finance;
+  const options=availableDeals(s);
   return <section className="book-note">
     {s.finance && <label>Performance agreement
-      <select value={s.finance.deal??""} onChange={e=>choose("deal",(e.target.value||undefined) as Deal|undefined)}>
-        <option value="">Venue default</option>{deals.map(d=><option key={d}>{d}</option>)}
+      <select value={s.finance.deal && options.includes(s.finance.deal)?s.finance.deal:""} onChange={e=>choose("deal",(e.target.value||undefined) as Deal|undefined)}>
+        <option value="">Venue default</option>{options.map(d=><option key={d}>{d}</option>)}
       </select></label>}
+    {modern && s.finance && <>
+      <label>Tour production
+        <select value={s.finance.production??"Automatic"} onChange={e=>choose("production",e.target.value as Production)}>
+          {productions.map(p=><option key={p}>{p}</option>)}
+        </select>
+      </label>
+      <p>{productions[quotes[0].terms?.level??0]} · {quotes[0].people} traveling · {quotes[0].vehicle} · {miles.toLocaleString()} miles including return · {days} days</p>
+      <label>Merchandise supply
+        <select value={s.finance.order??0} onChange={e=>choose("order",Number(e.target.value))}>
+          <option value={0}>Pay per sale</option><option value={-1}>Use existing stock only</option>
+          {[50,200,500,2000].map(n=><option key={n} value={n}>Buy {n} units at {n>=500?20:10}% off</option>)}
+        </select>
+      </label>
+      <p>{Object.values(s.finance.stock??{}).reduce((n,item)=>n+item.qty,0)} units on hand · Order {money(report.purchase)} included at booking. Unsold stock carries over. Bulk orders apply to this tour only.</p>
+      {s.finance.deal && !options.includes(s.finance.deal) && <p>That deal is unavailable for this route. Venue defaults apply.</p>}
+    </>}
     <Rows lines={{"Due at booking":upfront,"Cash left":cents(s.money)-upfront}}/>
     {stops.every(Boolean)?<strong>{risk} risk · Estimated profit {money(min)} to {money(max)}</strong>:<p>Some rooms are unavailable. Recheck the route.</p>}
+    {modern && stops.every(Boolean) && <details className="book-slip">
+      <summary>Expected profit {money(net)} · Cash needed {money(required)}</summary>
+      <Rows lines={{"Guaranteed performance fees":report.guaranteed,"Artist receipts":revenue,"Total expenses":revenue-net,
+        "Performance profit":net-goods,"Merch profit":goods,"Operating profit":net,
+        "Cash change through final show":report.cash,"Still owed after final show":report.pending,
+        "Profit per day":Math.round(net/days),...(miles?{"Profit per mile":Math.round(net/miles)}:{})}}/>
+      <p>{revenue?percent(net/revenue)+" operating margin. ":""}Cash needed covers booking and projected show shortfalls. Personal bills and cancellations are excluded.</p>
+    </details>}
     {stops.map((stop,i)=>{
       if(!stop)return null;
       const b=quotes[i],r=stop.expected;
       return <div key={i}>
-        <p>{s.tourQueue[i].cityName} · Break-even {stop.breakEven}</p>
-        {b.modern&&<p>{b.deal==="Guarantee"?"Flat fee":b.deal==="Door split"?"80% of adjusted box office":b.deal==="Self-promoted"?"Act pays room and production":b.deal==="Guarantee vs split"?"Higher of fee or 85% of adjusted box office":"Fee plus 80% above break-even"}
-          {b.deal.includes("Guarantee")?" · Guarantee "+money(b.guarantee):""}</p>}
+        <p>{s.tourQueue[i].cityName} · Break-even {stop.threshold===null?"Above capacity":stop.threshold+" attendees (est.)"}</p>
+        {b.modern&&<p>{agreement(r)}
+          {b.deal!=="Self-promoted" && b.deal!=="Door split"?" · Guarantee "+money(b.guarantee):""}</p>}
         <p>Deposit &amp; advances {money(b.prepaid)} · Tour cut {money(r.cut)} · Operating costs {money(sum(r.costs)-r.cut)}</p>
+        {b.terms && <p>{b.terms.musicians} musicians · {b.terms.crew} crew · {b.terms.drivers} drivers · {b.terms.overnight*b.terms.rooms} room nights</p>}
         <ShowSlip r={r}/>
       </div>;
     })}
@@ -107,8 +138,8 @@ export function Accounts({state:s,choose}:{state:GameState;choose:Choice}) {
       <Rows lines={{"Rights earned after fees":f.weekly.earned,"Payments collected":f.weekly.received,"Recouped this week":f.weekly.withheld,"Commissions outside headline tours":f.weekly.fees}}/>
       {assets && s.career && <>
         <details><summary>Net worth · {cashText(assets.net)}</summary>
-          <Rows lines={{"Owned masters (estimate)":cents(assets.catalog),"Accrued tax less payments":cents(assets.tax),"Borrowing limit":cents(creditLimit(s))}}/>
-          <p>Net worth combines cash, invoices and estimated resale value, less debt and unpaid tax. Owned masters use two years of average artist earnings. Credit is {s.career.credit}/100. Late payments cost 6 points and restructuring costs 8.</p>
+          <Rows lines={{"Merchandise at cost":assets.inventory,"Owned masters (estimate)":cents(assets.catalog),"Accrued tax less payments":cents(assets.tax),"Borrowing limit":cents(creditLimit(s))}}/>
+          <p>Net worth combines cash, invoices, stock and estimated resale value, less debt and unpaid tax. Owned masters use two years of average artist earnings. Credit is {s.career.credit}/100. Late payments cost 6 points and restructuring costs 8.</p>
         </details>
         <details><summary>Tax &amp; retirement outlook</summary>
           <Rows lines={{"Annual taxable result":s.career.taxable,"Estimated annual tax":liability(s),"Paid this year":s.career.paid,"Royalties collected (up to 52 weeks)":cents(assets.passive),"Annual basic costs":cents(52*s.weeklyExpenses)}}/>
@@ -145,7 +176,7 @@ export function Accounts({state:s,choose}:{state:GameState;choose:Choice}) {
     </>}
     <details><summary>Tour &amp; merchandise statements</summary>
       {!s.tourHistory.some(h=>h.receipt)&&<p>No new settlements.</p>}
-      {s.tourHistory.map((h,i)=>h.receipt&&<div key={i}><p>Week {h.week} · {h.cityName} · {h.seats} × {cashText(h.ticket)}</p><ShowSlip r={h.receipt}/></div>)}
+      {s.tourHistory.map((h,i)=>h.receipt&&<div key={i}><p>Week {h.week} · {h.cityName} · {h.seats} attendees · Base ticket {cashText(h.ticket)}</p><ShowSlip r={h.receipt}/></div>)}
     </details>
     <details><summary>Bank activity &amp; operating result</summary>
       <p>Cash includes advances and principal payments. Operating results count royalties when earned and show costs when settled.</p>

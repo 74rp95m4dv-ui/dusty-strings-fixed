@@ -1,14 +1,32 @@
 # Dusty Strings economy
 
-Existing saves keep their balance rules. Starting a career creates a versioned finance record. Both paths credit booking payments when settling shows and track cash separately from profit. Loading a save never replays historical shows.
+New bookings in saves with both career and finance records use detailed tour budgets. Previously booked dates retain their saved terms. Saves without both records keep their older calculations. Loading a save never replays historical shows.
 
 ## Reading a show statement
 
-Open Live, add a stop and expand the estimate. In a new career, choose a performance agreement or keep the venue default. A guarantee pays the quoted amount. A door deal pays 80% of the positive box office after tax and approved local costs. A versus deal pays the greater of the guarantee or 85% of that pool. A backend deal adds 80% of the excess above the guarantee. A self-promoter receives the post-tax box office and pays local costs directly.
+Open Live and add a stop. Automatic production sizes the traveling party for the largest scheduled room. Pick a different production to trade vehicle, crew and equipment costs against audience draw and stage holds. Booking freezes the costs for that itinerary, including scheduled breaks and the final trip home. Rehearsals and setup are purchased once and divided across dates. Later schedule edits do not renegotiate those amounts.
+
+The box office separates complimentary admissions from early, general, reserved and VIP tickets. Tax and facility charges come out before the split. Only self-promoters pay local bills directly. On other contracts the promoter covers the bills, and the split calculation deducts them once.
+
+- Flat fees, support slots and festival appearances pay the agreed fee. The festival option requires at least 25 fame and all rooms must hold at least 1,000 people.
+- Door deals pay the displayed share of the positive adjusted box office. Versus deals pay the higher of that amount or the guarantee. Residencies require multiple dates in the same room and use a 75% share.
+- A backend deal pays the guarantee plus a share of receipts after local expenses, the guarantee and a promoter allowance of 10% of both. Previous city attendance, local sellouts, agency representation and recent cancellations influence offers. Cancellations expire after 26 weeks.
+
+The projected profit range compares three scenarios for turnout and merch. Cash needed covers the initial outlay and the largest cumulative shortfall through settlement. Rooms above 400 capacity defer 25% of non-self-promoted fees for one week, or two weeks above 3,000 capacity. The office collects that invoice once. Deferred fees are earned on show night and excluded from royalty valuations.
+
+Pay per sale avoids ordering merchandise. Buying a batch instead puts inventory on the books at cost. Each sale consumes the average cost of that product and credits that prepaid amount in settlement. Unused goods remain available after a cancellation or tour end. The next tour defaults to using the remaining stock without ordering more.
 
 The artist pays for travel and the touring party. An agent takes a share of the performance fee. Management and business management also charge on eligible income. Traditional recording deals leave touring alone. A 360 contract can charge on positive performance profit, the artist fee or, in the toughest deals, ticket gross. The last two can cost money on a losing show. Merch has separate production, venue and selling costs.
 
 For example, a $500 artist fee and $120 of merchandise with $400 road costs and $50 merchandise costs give $170 profit before commissions. With $80 already spent at booking and no commissions, the settlement deposits $250. The two cash movements together equal $170.
+
+## Calibration and limits
+
+Rates are game assumptions in 2025 dollars. They are not tariffs for named rooms or jurisdiction-specific tax rules. Venue rents come from the existing city data. The model separates security and stage labor using [Central Piedmont's venue rate sheet](https://www.tix.cpcc.edu/rental-rates/) as a reference for billing units and minimum calls. The [concert settlement examples](https://www.makingitwithchrisg.com/blog/deals) illustrate why the basis and split point matter.
+
+The [Los Campesinos! disclosure](https://ca.rollingstone.com/music/music-features/los-campesinos-explain-costs-touring-north-america/) supplies a check on the versus formula. Its implied profit pool is derived from the reported payment. [Pomplamoose's tour accounts](https://medium.com/@jackconte/pomplamoose-2014-tour-profits-67435851ba37) illustrate how separate travel, production, payroll and commission bills can exceed receipts. Neither tour represents a national average.
+
+Run `npm test -- src/gameSystems/tourBudget.test.ts` for the arithmetic checks and 10,000 deterministic route budgets. These deliberately vary production and turnout independently. The share of profitable routes is not a prediction of typical gameplay.
 
 ## Office and finances
 

@@ -1,6 +1,6 @@
 import {describe,expect,it} from "vitest";
 import {INITIAL_STATE,RIVALS,buildChart,createTrackDevelopment,type CatalogEntry,type RivalState} from "../gameLogic";
-import {audience,discoveryShare,liveAffinity,updateAudience,weeklyReach} from "./audience";
+import {audience,discoveryShare,liveAffinity,updateAudience,weeklyReach,catalogExposure} from "./audience";
 import {distributeReleaseStreams} from "./songbook";
 import {normalizeGameState} from "../stateIntegrity";
 import {advanceWithSimulation} from "../useGameState";
@@ -11,6 +11,23 @@ const career = ()=>({...structuredClone(INITIAL_STATE), regularFans:200, fans:10
   weeksSinceRelease:1, simulation:createSimulation(42),finance:newFinance()});
 
 describe("Audience and market",()=>{
+  it("revives older releases after shows, awards and launches without inflating peaks",()=>{
+    const s=career();
+    s.week=40;
+    const t={quality:80,appeal:8,weeksActive:35,weeklyStreams:200,streamFloor:10,peakStreams:2000,lifecycle:"Hit"} as CatalogEntry;
+    expect(catalogExposure(s)).toBe(0);
+    s.tourHistory=[{week:39,seats:100} as typeof s.tourHistory[number]];
+    expect(catalogExposure(s)).toBeCloseTo(.025);
+    s.lastAwardWeek=39;
+    expect(catalogExposure(s)).toBeCloseTo(.105);
+    s.catalog=[{...t,releasedWeek:39}];
+    expect(catalogExposure(s)).toBe(.12);
+    const reach=weeklyReach(t,.95,.3,catalogExposure(s));
+    expect(reach).toBeGreaterThan(t.weeklyStreams);
+    expect(reach).toBeLessThan(t.peakStreams);
+    s.week++;
+    expect(catalogExposure(s)).toBe(0);
+  });
   it("promotes listeners without inventing fans and loses casuals first",()=>{
     const s=career();
     updateAudience(s,1);

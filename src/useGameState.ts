@@ -99,8 +99,8 @@ import {
   getSongOriginOptions,
 
 } from "./gameSystems/songbook";
-import { audience, discoveryShare, liveAffinity, updateAudience, weeklyReach } from "./gameSystems/audience";
-import { computeShowFill, computeShowTicket, SHOW_DEMAND_VARIANCE } from "./gameSystems/liveDemand";
+import { audience, discoveryShare, liveAffinity, updateAudience, weeklyReach, catalogExposure } from "./gameSystems/audience";
+import { computeShowFill, computeShowTicket, fatigueAfterShow, showConditions, SHOW_DEMAND_VARIANCE } from "./gameSystems/liveDemand";
 import { forecastRoute } from "./gameSystems/venueForecast";
 import {
   claimScenePerk,
@@ -743,6 +743,7 @@ interface TourShowSettlement {
 function resolveTourShow(
   s: GameState,
   show: TourStop,
+  tourDate: import("./calendar").Night,
   setlistSatisfaction: SetlistSatisfaction | null,
   accounting: WeeklyLedgerExtras,
 ): TourShowSettlement {
@@ -814,7 +815,9 @@ function resolveTourShow(
     setlistRepBonus = rewards.rep;
   }
 
+  const conditions = showConditions(s, regionalDemand, venueRep.playCount, tourDate.distance, tourDate.run);
   const fillResult = computeShowFill({
+    ...conditions,
     fans: s.fans,
     fame: s.fame,
     rep: s.rep,
@@ -832,7 +835,7 @@ function resolveTourShow(
     setlistMultiplier: setlistFillMod,
     sceneMultiplier: sceneCtx.multiplier,
     // Night-to-night swing: the forecast shows this band, and the show lands in it.
-    demandMultiplier: 1 + (Math.random() * 2 - 1) * SHOW_DEMAND_VARIANCE,
+    demandMultiplier: 1 + (Math.random() * 2 - 1) * (conditions.variance ?? SHOW_DEMAND_VARIANCE),
   });
   const fill = fillResult.fill;
   const seats = fillResult.seats;
@@ -873,7 +876,7 @@ function resolveTourShow(
   const sfG = Math.min(casualsAvail, Math.floor(seats * 0.08 * discoveryShare(s,regionalDemand.returnPenalty) * Math.max(0.4, fill) * (.7+room.bond*.005)));
   s.superfans = (s.superfans ?? 0) + sfG;
   s.energy = Math.max(0, s.energy - room.cost);
-  s.totalShows++; s.tourFatigue=Math.min(100,s.tourFatigue+(s.currentCareerIdentity === "independent_spirit" ? 8 : 10));
+  s.totalShows++; s.tourFatigue=fatigueAfterShow(s, tourDate.distance, tourDate.run);
   addIdentityScore(s, "road_warrior", fill >= 0.7 ? 2 : 1);
   activeTour.demandDecayIndex++;
   const repG=fill>=0.7?(archHas(s.archetype,"showRepBonus")?archVal(s.archetype)*3:3):fill>=0.4?1:-2;
@@ -1138,6 +1141,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   // Catalog reach and platform activity
   const CBACK = {Normal:0.008,Hit:0.015,Evergreen:0.025};
   const CRESTORE = {Normal:[0.25,0.45],Hit:[0.40,0.70],Evergreen:[0.60,0.90]};
+  const exposure = s.regularFans === undefined ? 0 : catalogExposure(s);
   const signatureReleaseId = s.signatureSong?.releaseId;
   for (const t of s.catalog) {
     if(t.foldedInto){
@@ -1151,7 +1155,8 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
       const ch=(CBACK as any)[t.lifecycle]??0.008;
       if (Math.random()<ch) {
         const [lo,hi]=(CRESTORE as any)[t.lifecycle]??[0.25,0.45];
-        t.weeklyStreams=Math.floor(t.peakStreams*(lo+Math.random()*(hi-lo)));
+        const revived=Math.floor(t.peakStreams*(lo+Math.random()*(hi-lo)));
+        t.weeklyStreams=s.regularFans===undefined ? revived : Math.max(t.weeklyStreams,revived);
         t.comebackCooldown=12;
       }
     }
@@ -1162,7 +1167,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
     const age=Math.max(0.6,1-t.weeksActive*0.005);
     t.weeklyStreams = s.regularFans===undefined
       ? Math.max(t.streamFloor,Math.floor(t.weeklyStreams*effectiveDecay*age))
-      : weeklyReach(t,effectiveDecay,audience(s).loyalty);
+      : weeklyReach(t,effectiveDecay,audience(s).loyalty,exposure);
     if (signatureReleaseId === t.id) t.weeklyStreams = Math.floor(t.weeklyStreams * 1.03);
     t.totalStreams+=t.weeklyStreams; s.totalStreams+=t.weeklyStreams;
     // The songbook remembers where the attention went. Lead singles carry the
@@ -1414,7 +1419,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
       const show = s.tourActive.shows[s.tourActive.progress];
       const night=road.dates[s.tourActive.progress-road.index];
       s.energy=Math.max(0,s.energy-(night.energy-performanceCost(show.venueTier)));
-      const result = resolveTourShow(s, show, setlistSatisfaction, accounting);
+      const result = resolveTourShow(s, show, night, setlistSatisfaction, accounting);
       if (result.cancelled) {
         cancelledThisWeek++;
         lastCancelled = result;
@@ -1660,6 +1665,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   const wonAward=runAwardCheck(s);
   addFame("Awards", s.fame - fameBeforeAwards);
   if (wonAward) {
+    s.lastAwardWeek = s.week;
     accounting.awardsIncome = (accounting.awardsIncome ?? 0) + wonAward.money;
     notifMsg=`Award: ${wonAward.name}`;
     notifType="gold";

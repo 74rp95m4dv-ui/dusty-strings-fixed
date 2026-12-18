@@ -66,13 +66,31 @@ const products:[string,number,number,number][]=[
   ["Shirt",40,10,39],["Hoodie",75,25,9],["Hat",35,12,12],["Poster",20,4,12],
   ["Signed photo",15,3,8],["Vinyl",35,14,9],["CD",15,4,14],["Cassette",12,4,10]
 ];
-function merch(s:GameState,b:Booking,seats:number,genre:number,variance:number) {
+// Ticket spend competes with merchandise for the same budget. Loyal
+// collectors are less price-sensitive and prefer signed and physical goods.
+export function productDemand(name:string, price:number, ticket:number, loyalty:number) {
+  const collector = ["Signed photo","Vinyl","CD","Cassette"].includes(name);
+  const budget = 45 + 40 * loyalty;
+  const pressure = Math.min(4, Math.max(0, ticket - 25) / 110);
+  return (collector ? .85 + loyalty : 1) *
+    Math.exp((32 - price) / (2 * budget) - pressure * price / budget);
+}
+
+function merch(s:GameState,b:Booking,seats:number,genre:number,variance:number,ticket:number) {
   const loyal=Math.min(1,(s.superfans??0)/Math.max(1,s.fans));
-  const units=Math.min(seats,Math.round(seats*(.08+.27*loyal+.09*Math.min(1,(s.regularFans??0)/Math.max(1,s.fans)))*(s.career?1-s.selloutScore*.004:1)*(b.home?1.25:1)*(1+s.fame/250)*variance));
+  const buyers=seats*(.08+.27*loyal+.09*Math.min(1,(s.regularFans??0)/Math.max(1,s.fans)))*(s.career?1-s.selloutScore*.004:1)*(b.home?1.25:1)*(1+s.fame/250)*variance;
   const items=products.filter(([name])=>name==="Cassette"?b.year<2005&&b.vinyl:name==="Vinyl"||name==="CD"?b.vinyl:true);
-  let weight=items.reduce((a,p)=>a+p[3],0), remaining=units;
-  const rows=items.map(([name,price,cost,w])=>{
-    const qty=Math.round(remaining*w/weight);
+  const modern = b.modern && s.regularFans !== undefined;
+  const baseWeight = items.reduce((a,p)=>a+p[3],0);
+  const loyalty = Math.min(1,loyal + .4*(s.regularFans??0)/Math.max(1,s.fans));
+  const weights = items.map(([name,price,,w]) => modern
+    ? w * productDemand(name,price,ticket/prices(b.year),loyalty) : w);
+  let weight = weights.reduce((a,w)=>a+w,0);
+  const units = Math.min(seats, Math.round(buyers * (weight / baseWeight)));
+  let remaining = units;
+  const rows=items.map(([name,price,cost],i)=>{
+    const w = weights[i];
+    const qty=i===items.length-1 ? remaining : Math.round(remaining*w/weight);
     remaining-=qty; weight-=w;
     return {name,qty,sales:qty*cents(Math.round(price*prices(b.year))),production:qty*cents(cost*prices(b.year))};
   });
@@ -98,7 +116,7 @@ export function settle(s:GameState,q:TourStop,b:Booking,seats:number,ticket:numb
     b.deal==="Guarantee vs split"?Math.max(b.guarantee,share):
     b.deal==="Guarantee + backend"?b.guarantee+Math.round(Math.max(0,pool-b.guarantee)*.8):gross-tax;
   const performance=fee+Math.round(fee*b.artistBonus);
-  const goods=merch(s,b,seats,q.genreMod[s.genre]??1,variance);
+  const goods=merch(s,b,seats,q.genreMod[s.genre]??1,variance,ticket);
   const costs:Lines={...b.costs};
   if (!b.modern) costs["Room charge"]=cents(Math.max(0,-legacyFee));
   if (b.modern && b.deal==="Self-promoted") Object.assign(costs,b.local);

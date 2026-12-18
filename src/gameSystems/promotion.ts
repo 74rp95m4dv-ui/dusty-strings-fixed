@@ -13,6 +13,13 @@ import {
 } from "../gameLogic";
 import { getSongStrengths } from "./careerDepth";
 
+// Consecutive pushes overlap. A break resets the streak, while market
+// saturation subsides independently in the weekly simulation.
+export function campaignEfficiency(streak:number, saturation:number, repeats:number) {
+  return (1 - .004 * clamp(saturation, 0, 100)) /
+    (1 + .12 * Math.max(0, streak - 2) + .18 * repeats);
+}
+
 export type PromotionResult = "queued" | "rejected";
 
 type AwardIdentity = (state: GameState, identity: CareerIdentity, amount: number) => void;
@@ -177,8 +184,15 @@ export function resolvePromotionWeek(state: GameState, random: () => number, awa
   const focusTrack = followUp ?? lead;
   const appealOf = (track: typeof lead | null) => track ? (getTrackDevelopment(track).appealRating ?? release.appeal ?? 5) : (release.appeal ?? 5);
   const appeal = appealOf(focusTrack);
+  const modern = state.regularFans !== undefined;
+  const repeats = record.actions.filter(h => h.action === action && state.week - h.week <= 6).length;
+  const efficiency = modern ? campaignEfficiency(momentum.streak, state.marketSaturation ?? 0, repeats) : 1;
+  const newFans = (base:number) => Math.floor(base * efficiency);
   const boostStreams = (mult: number, flat: number) => {
-    const next = Math.floor(release.weeklyStreams * mult * streamMult + flat);
+    const current = release.weeklyStreams;
+    const next = modern
+      ? Math.floor(current + (current * (mult - 1) * streamMult + flat) * efficiency)
+      : Math.floor(current * mult * streamMult + flat);
     // A year-long album campaign must not compound a boost without limit.
     release.weeklyStreams = Math.min(next,Math.max(release.weeklyStreams,release.peakStreams*4,5000));
   };
@@ -196,7 +210,7 @@ export function resolvePromotionWeek(state: GameState, random: () => number, awa
       if (random() < chance) {
         boostStreams(1.22, 0);
         state.hype = clamp(state.hype + 8, 0, 100);
-        const fans = Math.floor(160 + appeal * 90);
+        const fans = newFans(160 + appeal * 90);
         state.fans += fans;
         const tier = appeal >= 8 ? "flagship" : appeal >= 6.5 ? "editorial" : "discovery";
         const rank = { none: 0, discovery: 1, editorial: 2, flagship: 3 } as const;
@@ -244,14 +258,15 @@ export function resolvePromotionWeek(state: GameState, random: () => number, awa
       state.fame = clamp(state.fame + 3, 0, 100);
       state.rep = clamp(state.rep + 2, 0, 100);
       state.hype = clamp(state.hype + 22, 0, 100);
-      state.fans += 900;
+      const fans = newFans(900);
+      state.fans += fans;
       const sfPrior = state.superfans ?? 0;
       const casuals = Math.max(0, state.fans - sfPrior);
       const sfBump = Math.min(casuals, 50 + Math.floor(casuals * 0.02));
       if (sfBump > 0) state.superfans = sfPrior + sfBump;
       const disc = state.discography.find(item => item.id === release.id);
       if (disc) disc.hasMusicVideo = true;
-      outcome = `Music video for "${focusTrack?.name ?? release.title}" landed (+900 fans).`;
+      outcome = `Music video for "${focusTrack?.name ?? release.title}" landed (+${fmt(fans)} fans).`;
       awardIdentity(state, "radio_favorite", 2);
       logType = "great";
       break;
@@ -261,7 +276,7 @@ export function resolvePromotionWeek(state: GameState, random: () => number, awa
       state.energy -= 15;
       applied = true;
       const live = release.tracks.length ? release.tracks.reduce((sum, track) => sum + getSongStrengths(track).live, 0) / release.tracks.length : 5;
-      const fans = Math.floor((state.currentCareerIdentity === "crossover_act" ? 850 : 700) * (1 + (live - 5) * 0.04));
+      const fans = newFans((state.currentCareerIdentity === "crossover_act" ? 850 : 700) * (1 + (live - 5) * 0.04));
       state.fans += fans;
       state.hype = clamp(state.hype + 14, 0, 100);
       state.campaignLiveBoost = Math.max(state.campaignLiveBoost, 0.10);
@@ -308,7 +323,7 @@ export function resolvePromotionWeek(state: GameState, random: () => number, awa
       const followAppeal = appealOf(followUp)*timing.factor;
       boostStreams(1.12 + followAppeal * 0.055, followAppeal * 90);
       const favoriteBonus = getListenerFavorites(state)[0]?.index === promotion.followUpTrackIndex ? 1.15 : 1;
-      const fans = Math.floor((180 + followAppeal * 95) * favoriteBonus * timing.factor);
+      const fans = newFans((180 + followAppeal * 95) * favoriteBonus * timing.factor);
       state.fans += fans;
       outcome = `"${followUp.name}" became the follow-up single (+${fmt(fans)} fans).`;
       awardIdentity(state, "radio_favorite", followAppeal >= 7 ? 2 : 1);
@@ -320,7 +335,7 @@ export function resolvePromotionWeek(state: GameState, random: () => number, awa
       state.money -= 350;
       applied = true;
       const pct = ({ Normal: 0.50, Hit: 0.65, Evergreen: 0.80 } as Record<string, number>)[release.lifecycle] ?? 0.50;
-      release.weeklyStreams = Math.max(release.weeklyStreams, Math.floor(release.peakStreams * pct * streamMult));
+      release.weeklyStreams = Math.max(release.weeklyStreams, Math.floor(release.peakStreams * pct * streamMult * efficiency));
       release.promoted = true;
       if (hasStreaming(state.currentYear) && release.platformMix) {
         release.platformMix.spotify = Math.min(0.65, (release.platformMix.spotify ?? 0.5) + 0.08);

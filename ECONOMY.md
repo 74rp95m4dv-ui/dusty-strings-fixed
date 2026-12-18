@@ -18,6 +18,12 @@ After four consecutive negative weeks a new artist picks up temporary work. It c
 
 ## Audience and charts
 
+Careers with regular fans use a continuous ticket demand curve. Fame, local following and loyalty soften resistance to higher prices. Long drives, consecutive nights and accumulated fatigue reduce demand before the venue capacity limit applies. Rest weeks reduce fatigue by 20 and burnout by 12. Forecasts use the same demand curve and a swing of 5.5% to 19% based on recent performance consistency, reputation, familiarity and fatigue. Later dates can drift as the tour unfolds.
+
+In these careers, itemized merchandise sales reflect the ticket price in constant dollars. Higher ticket spending leaves less room for expensive items. Loyal fans favor signed photos and physical recordings.
+
+Repeating a promotion within six weeks, pushing beyond two consecutive weeks and competing in a saturated market reduce the extra reach and fans gained. Quality, appeal and loyalty slow the loss of repeat listeners. From week eight, releases can win back a fraction of lost listeners the week after an attended show, award or new release. These effects add up to at most 12% of lost reach per week, separate from random comebacks.
+
 New careers store regular fans alongside superfans. Casual listeners make up the rest. Shows and recent releases build regular audiences. Long absences move regulars back to casual listening, and some casual listeners leave. Loyal listeners buy more physical records and merchandise and tolerate higher ticket prices. Repeated visits attract fewer new fans. Older saves without a regular fan count retain the previous audience and chart rules.
 
 A release can gain reach during its first four weeks. Quality, loyalty and lifecycle affect how long listeners stay. Each track receives a share of the release’s weekly reach, with appeal and lead placement strongest at launch and quality and live performances carrying more weight later. New careers compete against 100 background songs plus each active rival’s latest release for up to 26 weeks.

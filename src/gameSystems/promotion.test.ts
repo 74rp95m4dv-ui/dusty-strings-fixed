@@ -36,6 +36,23 @@ function promotionState(type: ReleaseType = "Single", age = 0): GameState {
 }
 
 describe("release push system", () => {
+  it("reduces incremental reach and recruits when repeating a saturated pitch", () => {
+    const pitch = (saturation:number, repeat:boolean) => {
+      const s = promotionState();
+      s.regularFans=100;
+      s.marketSaturation=saturation;
+      if (repeat) s.catalog[0].promotion!.actions.push({week:WEEK-1,action:"playlist_pitch",outcome:"featured"});
+      queuePromotionAction(s,"playlist_pitch");
+      resolvePromotionWeek(s,()=>0,()=>undefined);
+      return [s.fans-10000,s.catalog[0].weeklyStreams-1000];
+    };
+    const fresh=pitch(0,false), repeated=pitch(0,true), crowded=pitch(80,true);
+    for (const i of [0,1]) {
+      expect(fresh[i]).toBeGreaterThan(repeated[i]);
+      expect(repeated[i]).toBeGreaterThan(crowded[i]);
+      expect(crowded[i]).toBeGreaterThan(0);
+    }
+  });
   it("queues exactly one weekly move and blocks a second", () => {
     const state = promotionState("Single");
     expect(queuePromotionAction(state, "playlist_pitch")).toBe("queued");

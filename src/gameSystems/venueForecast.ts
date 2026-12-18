@@ -1,4 +1,4 @@
-import {ticketPrice} from "./prices";
+import {miles, ticketPrice} from "./prices";
 import {
   CITIES,
   burnoutShowMult,
@@ -14,7 +14,7 @@ import { getLiveCatalogMultiplier, getRegionalDemand } from "./careerDepth";
 import { getSetlistSlots, getSavedSetlist } from "./setlist";
 import { liveRecognition, reputationReward } from "./career";
 import { liveAffinity, discoveryShare } from "./audience";
-import { computeShowFill, computeShowFillBand, computeShowTicket, SHOW_DEMAND_VARIANCE } from "./liveDemand";
+import { computeShowFill, computeShowFillBand, computeShowTicket, fatigueAfterShow, showConditions, ticketResponse, SHOW_DEMAND_VARIANCE } from "./liveDemand";
 import {
   getBestOpenVenue,
   getSceneShowContext,
@@ -73,6 +73,7 @@ export interface ForecastOverrides {
   rep?: number;
   burnout?: number;
   decayIndex?: number;
+  night?: import("../calendar").Night;
   week?: number;
 }
 
@@ -140,7 +141,11 @@ function buildForecast(
   const setlistMultiplier = setlist ? 0.7 + (setlist.score / 100) * 0.6 : 1;
   const burnoutMultiplier = burnoutShowMult(burnout);
 
+  const night = overrides.night;
+  const conditions = showConditions(state, regional, venueRep.playCount,
+    night?.distance ?? miles(state.city, cityName), night?.run ?? 1, rep);
   const fillInput = {
+    ...conditions,
     fans,
     fame: state.fame ?? 0,
     rep,
@@ -188,9 +193,7 @@ function buildForecast(
     ? 0
     : Math.max(0, Math.floor(venue.tier * 180 * (venuePerk?.effect.moneyMod ?? 1) * scene.costMod));
 
-  const ticketElasticity = ticketMultiplier <= 0.7
-    ? 1.15
-    : 1 - Math.max(0, ticketMultiplier - 1) * 0.2;
+  const ticketElasticity = ticketResponse(ticketMultiplier, conditions.priceSensitivity);
 
   const factors: VenueForecastFactor[] = [
     { label: "Demand", value: `${fmt(result.demand)} tickets`, tone: result.demand >= economy.capacity ? "up" : "flat" },
@@ -203,7 +206,7 @@ function buildForecast(
     },
     { label: "Room", value: `${venueStatusLabel(scene.status)} · ${fmt(economy.capacity)} cap`, tone: scene.status === "thriving" ? "up" : scene.status === "struggling" ? "down" : "flat" },
     { label: "Ticket price", value: `×${ticketMultiplier.toFixed(1)} · ${ticketElasticity >= 1 ? "+" : ""}${Math.round((ticketElasticity - 1) * 100)}% demand`, tone: toneFor(ticketElasticity) },
-    { label: "Night-to-night", value: `±${Math.round(SHOW_DEMAND_VARIANCE * 100)}% demand`, tone: "flat" },
+    { label: "Night-to-night", value: `±${Math.round((conditions.variance ?? SHOW_DEMAND_VARIANCE) * 100)}% demand`, tone: "flat" },
   ];
   if (setlist) factors.push({ label: "Setlist", value: `${setlist.label} · ${Math.round((setlistMultiplier - 1) * 100)}%`, tone: toneFor(setlistMultiplier) });
   if (burnoutMultiplier < 0.999) factors.push({ label: "Burnout", value: signedPercent(burnoutMultiplier), tone: "down" });
@@ -214,6 +217,8 @@ function buildForecast(
     const affinity = liveAffinity(state,ticketMultiplier);
     factors.push({label:"Audience loyalty & price",value:signedPercent(affinity),tone:toneFor(affinity)});
   }
+  if (conditions.roadMultiplier !== undefined && conditions.roadMultiplier < 1)
+    factors.push({label:"Travel and consecutive nights",value:signedPercent(conditions.roadMultiplier),tone:"down"});
   if (scene.claimedPerks.includes("key_to_city")) factors.push({ label: "Key to the City", value: "+10% tickets", tone: "up" });
 
   const warnings: string[] = [];
@@ -325,17 +330,25 @@ export function forecastRoute(state: GameState): RouteForecast {
   let week = (state.week ?? 1) + 1;
   // Stops pack into weeks at the route's pace; the projected week should only
   // advance once the week's dates are used up.
-  const dates = itinerary(state).flatMap(w=>w.dates.map(d=>({...d,week:w.week})));
+  const schedule = itinerary(state);
+  const breaks = new Set(schedule.filter(w => w.rest).map(w => w.index));
+  const dates = schedule.flatMap(w=>w.dates.map(d=>({...d,week:w.week})));
 
-  const projected = {...state, cityLastPlayed:{...state.cityLastPlayed}};
+  const projected = {...state, regional:{...state.regional}, cityLastPlayed:{...state.cityLastPlayed}};
   for (const [i,stop] of stops.entries()) {
     week=dates[i]?.week??week;
-    const forecast = forecastStopInternal(projected, stop, { fans, rep, burnout, decayIndex, week });
+    if (state.regularFans !== undefined && dates[i] && breaks.has(dates[i].index)) {
+      projected.tourFatigue = Math.max(0, projected.tourFatigue - 20);
+      burnout = Math.max(0, burnout - 12);
+    }
+    const forecast = forecastStopInternal(projected, stop, { fans, rep, burnout, decayIndex, week, night: dates[i] });
     if (!forecast) continue;
     result.push(forecast);
     const regional = getRegionalDemand(projected,stop.cityName,week);
     fans += Math.floor(forecast.seats * 0.3 * discoveryShare(projected,regional.returnPenalty));
     if (state.regularFans!==undefined) {
+      projected.tourFatigue = fatigueAfterShow(projected,dates[i]?.distance ?? 0,dates[i]?.run ?? 1);
+      projected.regional[stop.region] = (projected.regional[stop.region] ?? 0) + 1;
       projected.cityLastPlayed[stop.cityName] = week;
       projected.fans = fans;
       projected.fame+=liveRecognition(projected,stop.venueTier,forecast.fillPct/100);

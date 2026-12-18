@@ -43,7 +43,15 @@ export function discoveryShare(s: Audience, returnPenalty: number) {
   return (1-returnPenalty)*(1-.55*audience(s).loyalty)*(1-.55*s.fans/(s.fans+30000));
 }
 
-export function weeklyReach(t: CatalogEntry, retention: number, loyalty: number) {
+// Use completed shows only. Multiple shows in a week count as one exposure.
+export function catalogExposure(s: GameState) {
+  const toured = (s.tourHistory ?? []).some(show => show.week === s.week - 1 && show.seats > 0);
+  const award = s.lastAwardWeek === s.week - 1;
+  const launch = s.catalog.some(t => !t.foldedInto && s.week - t.releasedWeek === 1);
+  return Math.min(.12, (toured ? .025 : 0) + (award ? .08 : 0) + (launch ? .04 : 0));
+}
+
+export function weeklyReach(t: CatalogEntry, retention: number, loyalty: number, exposure = 0) {
   const age = t.weeksActive;
   const quality = Math.max(0,Math.min(1,t.quality/100));
   const appeal = Math.max(0,Math.min(1,(t.appeal??quality*10)/10));
@@ -54,5 +62,12 @@ export function weeklyReach(t: CatalogEntry, retention: number, loyalty: number)
   const rate = Math.min(age<=4 ? 1.08 : .995, retention+discovery+repeat);
   const durability = t.lifecycle==="Evergreen" ? .001 : t.lifecycle==="Hit" ? .0025 : .005;
   const floor = Math.floor(t.streamFloor*(1+loyalty*.5)*Math.max(.35,1-Math.max(0,age-52)*durability));
-  return Math.max(floor, Math.floor(t.weeklyStreams*rate*Math.max(.6,1-age*durability)));
+  // Memorable songs lose listeners more slowly. Rediscovery draws only
+  // from listeners who have fallen away, never from an expanding peak.
+  const replay = .55 * quality + .25 * appeal + .2 * loyalty;
+  const ageLoss = Math.min(.4, age * durability * (1.2 - .7 * replay));
+  const retained = t.weeklyStreams * rate * (1 - ageLoss);
+  const lost = Math.max(0, (t.peakStreams ?? 0) - t.weeklyStreams);
+  const returning = age >= 8 ? lost * exposure * (.4 + .6 * replay) : 0;
+  return Math.max(floor, Math.floor(retained + returning));
 }

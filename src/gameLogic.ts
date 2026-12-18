@@ -5185,6 +5185,7 @@ export interface GameState {
   hasManager: boolean;
   labelSigned: boolean;
   activeBrandDeals: ActiveBrandDeal[];
+  lastAwardWeek?: number;
   awardsWon: string[];
   playlistBoost: number;
   criticReviews: CriticReview[];

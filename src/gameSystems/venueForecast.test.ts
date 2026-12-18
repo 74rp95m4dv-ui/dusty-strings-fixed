@@ -33,9 +33,50 @@ function tourStop(overrides: Partial<TourStop> = {}): TourStop {
   };
 }
 
+import { computeShowFill, showConditions, ticketResponse, fatigueAfterShow } from "./liveDemand";
+
 describe("venue fill forecast", () => {
-  it("lands the actual show inside the forecast band", () => {
+  it("smooths discounts and applies the capacity limit last", () => {
     const game = state();
+    game.regularFans = 300;
+    const conditions = showConditions(game,{shows:0,multiplier:1},0,0,1);
+    const curve = Array.from({length:21},(_,i)=>ticketResponse(.5+i/10,conditions.priceSensitivity));
+    expect(curve[5]).toBe(1);
+    expect(curve.every((v,i)=>!i || v < curve[i-1])).toBe(true);
+    expect(ticketResponse(.701,conditions.priceSensitivity)).toBeCloseTo(ticketResponse(.7,conditions.priceSensitivity),2);
+    const result = computeShowFill({...game,...conditions,genreMod:{},decayIndex:0,capacity:40,
+      ticketMultiplier:1,burnoutMultiplier:.7,sceneMultiplier:.8});
+    expect(result.seats).toBe(40);
+    expect(showConditions(state(),{shows:0,multiplier:1},0,0,1)).toEqual({});
+  });
+
+  it("projects a rest week without changing the artist's fatigue or regional history", () => {
+    const game = state();
+    game.regularFans = 200;
+    game.tourFatigue = 80;
+    game.tourQueue = [tourStop(), tourStop()];
+    const region = {...game.regional};
+    const roadFactor = () => forecastRoute(game).stops[1].factors.find(f=>f.label==="Travel and consecutive nights")!.value;
+    const consecutive = parseInt(roadFactor());
+    game.tourQueue[1].restBefore = true;
+    expect(parseInt(roadFactor())).toBeGreaterThan(consecutive);
+    expect(game.tourFatigue).toBe(80);
+    expect(game.regional).toEqual(region);
+  });
+
+  it("widens the band in unfamiliar rooms and charges for road load", () => {
+    const game = state();
+    game.regularFans = 100;
+    const local = showConditions(game,{shows:12,multiplier:1.3},5,0,1);
+    const away = showConditions(game,{shows:0,multiplier:1},0,1400,3);
+    expect(away.variance!).toBeGreaterThan(local.variance!);
+    expect(away.roadMultiplier!).toBeLessThan(local.roadMultiplier!);
+    expect(away.priceSensitivity!).toBeGreaterThan(local.priceSensitivity!);
+    expect(fatigueAfterShow(game,1400,3)).toBeGreaterThan(fatigueAfterShow(game,0,1));
+  });
+  it.each([undefined,300])("lands the actual show inside the forecast band with %s regulars", regulars => {
+    const game = state();
+    game.regularFans = regulars;
     game.balanceProfile = "progression_v2";
     // Use a mid-size room so the band is not clamped at a sellout.
     const city = CITIES.find(item => item.name === "Nashville, TN") ?? CITIES[0];

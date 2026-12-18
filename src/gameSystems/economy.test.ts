@@ -23,6 +23,24 @@ function career():GameState{
   });
   return s;
 }
+it("shifts merch toward cheaper items and reconciles the receipt",()=>{
+  const s=career();
+  s.currentYear=2025;
+  s.regularFans=100;
+  s.fans=1000;
+  const q=s.tourQueue[0], b=quote(s,q,s.city);
+  const goods=(ticket:number)=>settle(s,q,b,1000,ticket).goods;
+  const cheap=goods(15), expensive=goods(120);
+  const ratio=(g:typeof cheap)=>g.rows.find(r=>r.name==="Hoodie")!.qty/g.rows.find(r=>r.name==="Poster")!.qty;
+  expect(ratio(expensive)).toBeLessThan(ratio(cheap));
+  expect(expensive.sales).toBeLessThan(cheap.sales);
+  for (const g of [cheap,expensive]) {
+    expect(g.rows.reduce((a,r)=>a+r.sales,0)).toBe(g.sales);
+    expect(g.rows.reduce((a,r)=>a+r.qty,0)).toBeLessThanOrEqual(1000);
+    expect(g.net).toBe(g.sales-sum(g.expenses));
+  }
+});
+
 function launch(s:GameState) {
   const bookings=routeBookings(s);
   s.money-=launchCost(s);

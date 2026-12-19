@@ -4354,6 +4354,7 @@ export function pickTrendTheme(current: string | null | undefined): string {
 export type PlaylistTier = "none" | "discovery" | "editorial" | "flagship";
 
 export interface CatalogEntry {
+  market?: import("./gameSystems/musicMarket").MarketResult;
   foldedInto?: string;
   singleHistory?: {index:number; week:number}[];
   master?: Master;
@@ -5627,7 +5628,7 @@ export function buildChart(catalog: CatalogEntry[], week: number, rivals?: Rival
     if (!artist || !rival.lastReleaseTitle || age<0 || age>=26) continue;
     const reach = (rival.fans*4 + rival.fame*3000) * (rival.lastReleaseQuality/65)**2;
     entries.push({pos:0, title:rival.lastReleaseTitle, artist:artist.name,
-      streams:Math.floor(reach*.88**age), isMe:false});
+      streams:industry?.market?.rivals[rival.id] ?? Math.floor(reach*.88**age), isMe:false});
   }
   // Insert my songs
   catalog.forEach(c => {

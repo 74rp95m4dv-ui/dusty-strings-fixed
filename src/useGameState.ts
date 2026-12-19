@@ -87,6 +87,7 @@ import {
 import { generateNashvilleTimes } from "./nashvilleTimes";
 import { clearGameState, loadGameState, replaceGameState, restoreBackupToPrimary, saveGameState } from "./persistence";
 import { createSimulation, normalizeSimulation, withSimulationRandom } from "./simulation";
+import { recoverDemand, settleMarket } from "./gameSystems/musicMarket";
 import { competingShow, ensureIndustry, launchFactor, recordLeader, tickIndustry } from "./gameSystems/industry";
 import { createGameEntityId, normalizeGameState } from "./stateIntegrity";
 import { getSavedSetlist, getSetlistRewards, getSetlistSlots, getTourSetlistIssue, saveSetlist } from "./gameSystems/setlist";
@@ -448,10 +449,17 @@ function calcMarketRevenue(s: GameState, labelCut: number) {
       ? effectiveStreamingRate(t.platformMix ?? s.platformMix, t.geoDist ?? s.geoDist, t.premiumRatio ?? s.premiumRatio) * (s.career ? .9+.15*Math.min(1,s.superfans/Math.max(1,s.fans))+.1*era.revenueMix.streaming : 1)
       : 0.00272;
     const breakdown = {
-      physical: roundCash(attention * (1 + audience(s).loyalty*.6) * era.revenueMix.physical * 0.008 * channelBoost("physical")),
-      download: Math.floor(attention * era.revenueMix.download * 0.0045 * channelBoost("download")),
+      physical: 0,
+      download: 0,
       streaming: Math.floor(attention * era.revenueMix.streaming * streamingRate * channelBoost("streaming")),
     };
+    if (t.market) {
+      const physicalWeight = era.revenueMix.physical * .008 * channelBoost("physical");
+      const downloadWeight = era.revenueMix.download * .0045 * channelBoost("download");
+      const share = physicalWeight / (physicalWeight + downloadWeight || 1);
+      breakdown.physical = Math.round(t.market.purchases * share);
+      breakdown.download = t.market.purchases - breakdown.physical;
+    }
     const gross = breakdown.physical + breakdown.download + breakdown.streaming;
     const statement=s.finance?billMaster(s,t,breakdown):null;
     writing+=(statement?.writing??0)+(t.master?.pendingWriting??0);
@@ -1002,7 +1010,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   s.peakFans=Math.max(s.peakFans??0,s.fans);
   ensureIndustry(s);
   s.week++; s.weeksSinceRelease++;
-  tickIndustry(s);
+  tickIndustry(s,true);
   if(s.tourActive && !s.tourActive.results) {
     const tour=s.tourActive;
     tour.results=[];
@@ -1160,6 +1168,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   const exposure = s.regularFans === undefined ? 0 : catalogExposure(s);
   const signatureReleaseId = s.signatureSong?.releaseId;
   for (const t of s.catalog) {
+    recoverDemand(t);
     if(t.foldedInto){
       t.weeklyStreams=0;
       if (s.regularFans!==undefined) for (const track of t.tracks) track.weeklyReach=0;
@@ -1176,15 +1185,20 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
         t.comebackCooldown=12;
       }
     }
-    const radioSupport = Math.min(0.03, (t.radioAdds ?? 0) * 0.001);
+    // Radio adds improve the pitch for finite regional rotation in settleMarket.
     const playlistSupport = !hasStreaming(s.currentYear) ? 0 : ({ none: 0, discovery: 0.008, editorial: 0.016, flagship: 0.03 } as Record<string, number>)[t.playlistTier ?? "none"] ?? 0;
     const signatureSupport = signatureReleaseId === t.id ? 0.003 : 0;
-    const effectiveDecay = Math.min(0.995, t.decayRate + radioSupport + playlistSupport + signatureSupport);
+    const effectiveDecay = Math.min(0.995, t.decayRate + playlistSupport + signatureSupport);
     const age=Math.max(0.6,1-t.weeksActive*0.005);
     t.weeklyStreams = s.regularFans===undefined
       ? Math.max(t.streamFloor,Math.floor(t.weeklyStreams*effectiveDecay*age))
       : weeklyReach(t,effectiveDecay,audience(s).loyalty,exposure);
     if (signatureReleaseId === t.id) t.weeklyStreams = Math.floor(t.weeklyStreams * 1.03);
+  }
+  if (s.regularFans!==undefined) tickRivals(s);
+  settleMarket(s);
+  for(const t of s.catalog) {
+    if(t.foldedInto) continue;
     t.totalStreams+=t.weeklyStreams; s.totalStreams+=t.weeklyStreams;
     // The songbook remembers where the attention went. Lead singles carry the
     // release; deep cuts build their own slower following.
@@ -1292,7 +1306,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   s.streamHistory = [...(s.streamHistory??[]), curWeekStreams].slice(-104);
   s.peakWeeklyStreams = Math.max(s.peakWeeklyStreams??0, curWeekStreams);
 
-  if (s.regularFans!==undefined) tickRivals(s);
+
   const chart = buildChart(s.catalog, s.week, s.regularFans===undefined ? undefined : s.rivals, s.industry);
   recordLeader(s, chart[0]);
   const chartEntry = chart.find(entry => entry.isMe);

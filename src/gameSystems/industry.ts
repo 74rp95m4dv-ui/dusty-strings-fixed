@@ -23,6 +23,7 @@ export interface Industry {
   week: number;
   seed: number;
   acts: IndustryAct[];
+  market?: import("./musicMarket").MarketReport;
   news: Bulletin[];
   leaders: {week:number; artist:string; title:string; weeks:number}[];
 }
@@ -61,7 +62,7 @@ export function competingShow(state:GameState, city:string, week:number) {
   return state.industry?.acts.find(a=>a.genre===state.genre && a.fame>=65 && tourCity(a,week)===city);
 }
 
-function updateReach(world:Industry, state:GameState) {
+function updateReach(world:Industry, state:GameState, asDemand=false) {
   const totals = {Country:0, Blues:0};
   for (const a of world.acts) {
     const age = world.week-a.released;
@@ -73,7 +74,7 @@ function updateReach(world:Industry, state:GameState) {
   }
   // Divide the national field's weekly listening pool among competing records.
   for (const a of world.acts) {
-    const pool = (a.genre==="Country"?240e6:115e6)*(state.trends?.[a.genre]??1);
+    const pool = (a.genre==="Country"?240e6:115e6)*(asDemand?1:(state.trends?.[a.genre]??1));
     a.reach = Math.floor(pool*a.reach/Math.max(.001,totals[a.genre]));
   }
 }
@@ -108,7 +109,7 @@ function report(w:Industry, headline:string, body:string) {
   w.news.length=Math.min(80,w.news.length);
 }
 
-export function tickIndustry(s:GameState) {
+export function tickIndustry(s:GameState, asDemand=false) {
   const w = ensureIndustry(s);
   if (w.week>=s.week) return;
   w.week=s.week;
@@ -154,7 +155,7 @@ export function tickIndustry(s:GameState) {
     report(w,a.name+" releases “"+a.title+"”",a.genre+" album number "+a.albums+" arrives "+(a.label===independent?"independently":"on "+a.label)+
       (a.tour<0?".":". The tour opens in "+tourCity(a,w.week+2)+" in two weeks."));
   });
-  updateReach(w,s);
+  updateReach(w,s,asDemand);
 }
 
 export function launchFactor(w:Industry|undefined, genre:Genre, week:number) {

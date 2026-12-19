@@ -1,3 +1,4 @@
+import MarketView from "./MarketView";
 import { useState } from "react";
 import { fmt, type GameState, type Genre } from "../gameLogic";
 import { launchFactor, tourCity } from "../gameSystems/industry";
@@ -11,7 +12,7 @@ export function ReleaseTraffic({s,genre,week}:{s:GameState;genre:Genre;week:numb
     competition.slice(0,2).map(a=>a.name).join(", ")+(competition.length>2?" +"+(competition.length-2):"") : "No other announced albums"}</small>;
 }
 
-const pages = ["Headlines","Release calendar","Artists","No. 1 history"] as const;
+const pages = ["Headlines","Market","Release calendar","Artists","No. 1 history"] as const;
 
 export function IndustryDesk({s}:{s:GameState}) {
   const [page,setPage]=useState<typeof pages[number]>("Headlines");
@@ -30,6 +31,7 @@ export function IndustryDesk({s}:{s:GameState}) {
       <nav aria-label="Industry sections">{pages.map(p=><button key={p} aria-pressed={page===p} onClick={()=>setPage(p)}>{p}</button>)}</nav>
       {page==="Artists" && <input type="search" aria-label="Search artists" placeholder="Artist, album, label, genre, city or retired" value={query} onChange={e=>setQuery(e.target.value)}/>}
       <div className="industry-scroll" key={page} tabIndex={0}>
+        {page==="Market" && <MarketView s={s}/>}
         {page==="Headlines" && (w.news.length ? w.news.map((n,i)=><article key={i}><small>WEEK {n.week}</small><strong>{n.headline}</strong><span>{n.body}</span></article>) :
           <article><strong>Opening week</strong><span>National desk coverage begins when you advance. Check the release calendar to plan your debut.</span></article>)}
         {page==="Release calendar" && Array.from({length:9},(_,i)=>{

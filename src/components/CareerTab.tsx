@@ -32,7 +32,7 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
     .slice(0, 5);
   const churnRisk = Math.min(state.weeksSinceRelease,state.week-(state.calendar?.visibleWeek??-1000)) > 16 && !state.tourActive && !state.tourHistory.some(h=>h.week===state.week);
   const chartHistory = (state.chartHistory ?? []).slice(-16);
-  const chartingSongs = buildChart(state.catalog, state.week, state.regularFans===undefined ? undefined : state.rivals).filter(entry => entry.isMe).length;
+  const chartingSongs = buildChart(state.catalog, state.week, state.regularFans===undefined ? undefined : state.rivals, state.industry).filter(entry => entry.isMe).length;
   const phaseGoals = readiness.phase === "foundation"
     ? [
         { label: "Releases", current: state.totalReleases, target: 3 },

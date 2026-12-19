@@ -2,6 +2,7 @@ import {syncStudio} from "./production";
 import { CITIES, type GameState } from "./gameLogic";
 import { normalizeSimulation } from "./simulation";
 import { ensureSongbookState } from "./gameSystems/songbook";
+import { ensureIndustry } from "./gameSystems/industry";
 import { ensureLivingScene } from "./gameSystems/livingScene";
 
 const finite = (value: unknown, fallback: number) =>
@@ -226,6 +227,7 @@ export function normalizeGameState(state: GameState): GameState {
   ensureSongbookState(state);
   // Seed or repair the living scene last: it is read-only to every other system.
   ensureLivingScene(state);
+  ensureIndustry(state);
   normalizeCalendar(state);
   return state;
 }

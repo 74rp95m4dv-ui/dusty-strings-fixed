@@ -5211,6 +5211,7 @@ export interface GameState {
   burnout: number;
   vacationCooldown: number; // weeks until you can take another vacation
   // ── #4 Rivals — parallel-career artists in the scene ──
+  industry?: import("./gameSystems/industry").Industry;
   rivals: RivalState[];
   /** #3 The living local scene. Optional for save compatibility. */
   scene?: LivingScene | null;
@@ -5597,8 +5598,13 @@ function createChartRandom(week: number) {
   };
 }
 
-export function buildChart(catalog: CatalogEntry[], week: number, rivals?: RivalState[]): ChartEntry[] {
+export function buildChart(catalog: CatalogEntry[], week: number, rivals?: RivalState[], industry?: GameState['industry']): ChartEntry[] {
   const entries: ChartEntry[] = [];
+  if (industry) {
+    for (const a of industry.acts) {
+      entries.push({pos:0, artist:a.name, title:a.title, streams:a.reach, isMe:false});
+    }
+  } else {
   const random = createChartRandom(rivals ? 1 : week);
   const field = rivals ? CHART_ARTISTS.flatMap(a=>a.songs.map(song=>({a,song}))) : undefined;
   // New careers keep a stable field with staggered peaks. Preserve legacy draws.
@@ -5613,6 +5619,7 @@ export function buildChart(catalog: CatalogEntry[], week: number, rivals?: Rival
     const base = range[0] + random() * (range[1] - range[0]);
     const wobble = 0.7 + Math.sin(week * 0.37 + entries.length * 1.1) * 0.3;
     entries.push({ pos: 0, title: song, artist: a.name, streams: Math.floor(base * wobble), isMe: false });
+  }
   }
   for (const rival of rivals??[]) {
     const artist = RIVALS.find(a=>a.id===rival.id);

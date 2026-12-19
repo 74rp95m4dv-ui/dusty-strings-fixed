@@ -961,7 +961,13 @@ function milestone(me: string, title: string, body: string): NewspaperStory {
      for (const entry of playerCandidates.slice(0, 3)) tryAdd(entry.story);
 
      // Always one chart/trend story
-     tryAdd(pick(CHART_STORIES)(s));
+     const news = s.industry?.news.filter(item=>item.week>s.week-4) ?? [];
+     const lead = news.find(item=>item.headline.endsWith("takes the top spot")) ?? news[0];
+     if (lead) {
+       tryAdd({section:"Industry",byline:"National desk",headline:lead.headline,body:lead.body});
+       const feature = news.find(item=>item!==lead && /bows out|returns to|signs with|goes independent/.test(item.headline));
+       if (feature) tryAdd({section:"Industry",byline:"Label desk",headline:feature.headline,body:feature.body});
+     } else tryAdd(pick(CHART_STORIES)(s));
 
      // ── GUARANTEED NPC WORLD STORIES ───────────────────────────
      // Each issue always has at least one rivalry/feud, one personal/comeback,
@@ -996,7 +1002,7 @@ function milestone(me: string, title: string, body: string): NewspaperStory {
      const automaticRepDelta = stories.reduce((total, story) =>
        total + (story.reputation?.type === "automatic" ? story.reputation.repDelta ?? 0 : 0), 0);
 
-     const chart = buildChart(s.catalog, s.week, s.regularFans===undefined ? undefined : s.rivals);
+     const chart = buildChart(s.catalog, s.week, s.regularFans===undefined ? undefined : s.rivals, s.industry);
      const playerAtNumberOne = chart.some(entry => entry.isMe && entry.pos === 1);
      const justSignedLabel = !!s.currentLabel && s.week - s.currentLabel.signedAtWeek <= 1;
      const firstReleaseWindow = s.totalReleases === 1 && s.weeksSinceRelease <= 1;

@@ -1,3 +1,4 @@
+import { IndustryDesk, ReleaseTraffic } from "./IndustryDesk";
 import {outlook} from "../calendar";
 import {Analytics,Sleeve} from "./Records";
 import StudioRoom from "./scene/StudioRoom";
@@ -24,7 +25,7 @@ export default function MusicTab(game: MusicTabProps) {
   const [releaseTarget, setReleaseTarget] = useState<UnreleasedProject | null>(null);
   const weeklyStreams = state.catalog.reduce((sum, item) => sum + (item.weeklyStreams || 0), 0);
   const weeklyRevenue = state.catalog.reduce((sum, item) => sum + (item.weeklyRevenue || 0), 0);
-  const chart = buildChart(state.catalog, state.week, state.regularFans===undefined ? undefined : state.rivals);
+  const chart = buildChart(state.catalog, state.week, state.regularFans===undefined ? undefined : state.rivals, state.industry);
   const mySongs = chart.filter((item) => item.isMe);
   const label = state.currentLabel;
   const era = getMarketEra(state.currentYear);
@@ -153,6 +154,7 @@ export default function MusicTab(game: MusicTabProps) {
     </div>}
 
     {view === "insights" && <div className="music-insights stagger-1"><section className="music-insight-summary"><div><span>Weekly {streaming ? "streams" : "reach"}</span><strong>{fmt(weeklyStreams)}</strong></div><div><span>Weekly revenue</span><strong className="text-sage">{fmtMoney(weeklyRevenue)}</strong></div><div><span>Charting songs</span><strong>{mySongs.length}</strong></div></section>
+      <IndustryDesk s={state}/>
       <Analytics s={state} onSelect={id=>{if(game.showRelease)return game.showRelease(id);setSelection({kind:"release",id});setView("workspace")}}/>
       <details className="music-insight-panel"><summary><span>Charts</span><small>{mySongs.length ? `${mySongs.length} of your songs charting` : "No songs charting"}</small></summary><div className="music-insight-body">{mySongs.map(item => <div key={item.id} className="chart-row me"><div className="chart-pos">#{item.pos}</div><div style={{ flex: 1 }}>{item.title}</div><div>{fmt(item.streams)}</div></div>)}<details className="music-nested-detail"><summary>Top 20 chart</summary>{chart.slice(0, 20).map(item => <div className={`chart-row ${item.isMe ? "me" : ""}`} key={`${item.pos}-${item.title}`}><div className="chart-pos">#{item.pos}</div><div style={{ flex: 1 }}>{item.title}</div><div className="text-muted">{item.artist}</div></div>)}</details></div></details>
     </div>}
@@ -284,6 +286,7 @@ export function ReleaseCampaignBuilder({ project, state, onClose, onLaunch, onSu
       <button className="btn btn-sm" onClick={()=>setDate(String(forecast.recommended))}>Use recommended week {forecast.recommended}</button>
       <span>{label?label.name+" · Earliest week "+forecast.earliest:"Independent · You choose the date"}</span>
       <strong>{forecast.reason || (forecast.percent>0?"+":"")+forecast.percent+"% projected launch impact"}</strong>
+      <ReleaseTraffic s={state} genre={project.genre} week={week}/>
       <small>Audience fatigue {Math.round(state.marketSaturation??0)}/100 · {forecast.percent>0?'Anticipation building':forecast.percent<0?'Overexposure risk':'Clear window'}</small>
       {project.type==="Album"&&<small>Release advance singles first. Unused single drafts from this album will close on launch.</small>}
     </section>}

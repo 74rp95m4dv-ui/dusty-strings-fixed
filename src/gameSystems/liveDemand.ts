@@ -44,6 +44,7 @@ export function ticketResponse(mult: number, sensitivity?: number) {
 }
 
 export interface ShowFillInput {
+  competingAct?: boolean;
   roadMultiplier?: number;
   priceSensitivity?: number;
   variance?: number;
@@ -115,7 +116,7 @@ export function computeShowFill(input: ShowFillInput): ShowFillResult {
     (input.liveCatalogMultiplier ?? 1) *
     (input.campaignMultiplier ?? 1) *
     (input.identityMultiplier ?? 1) *
-    (input.roadMultiplier ?? 1) * (input.demandMultiplier ?? 1),
+    (input.competingAct ? .92 : 1) * (input.roadMultiplier ?? 1) * (input.demandMultiplier ?? 1),
   );
   const fill = clamp(
     (input.priceSensitivity === undefined

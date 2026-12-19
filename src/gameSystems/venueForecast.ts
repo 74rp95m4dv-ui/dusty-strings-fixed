@@ -1,3 +1,4 @@
+import { competingShow } from "./industry";
 import {productionLevel,productionDraw,scale,sellable,ticketMix} from "./tourBudget";
 import {audience} from "./audience";
 import {miles, ticketPrice} from "./prices";
@@ -152,7 +153,9 @@ function buildForecast(
   const night = overrides.night;
   const conditions = showConditions(state, regional, venueRep.playCount,
     night?.distance ?? miles(state.city, cityName), night?.run ?? 1, rep);
+  const competitor = competingShow(state,cityName,week);
   const fillInput = {
+    competingAct: !!competitor,
     ...conditions,
     fans,
     fame: state.fame ?? 0,
@@ -231,6 +234,7 @@ function buildForecast(
   if (scene.claimedPerks.includes("key_to_city")) factors.push({ label: "Key to the City", value: "+10% tickets", tone: "up" });
 
   const warnings: string[] = [];
+  if (competitor) warnings.push(competitor.name + ' plays here the same week. Expected demand falls 8%.');
   if (!economy.bookable) warnings.push(`${venueName} is closed until week ${economy.closedUntilWeek}.`);
   if (scene.status === "struggling") warnings.push("The room is struggling: less capacity, cheaper booking, a quieter draw.");
   if (regional.returnPenalty > 0.08) warnings.push("You played here recently. Demand is still recovering.");

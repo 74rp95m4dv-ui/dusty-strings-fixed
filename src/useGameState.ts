@@ -87,6 +87,7 @@ import {
 import { generateNashvilleTimes } from "./nashvilleTimes";
 import { clearGameState, loadGameState, replaceGameState, restoreBackupToPrimary, saveGameState } from "./persistence";
 import { createSimulation, normalizeSimulation, withSimulationRandom } from "./simulation";
+import { competingShow, ensureIndustry, launchFactor, recordLeader, tickIndustry } from "./gameSystems/industry";
 import { createGameEntityId, normalizeGameState } from "./stateIntegrity";
 import { getSavedSetlist, getSetlistRewards, getSetlistSlots, getTourSetlistIssue, saveSetlist } from "./gameSystems/setlist";
 import { buildWeeklyEconomyLedger, calculateWeeklyOverhead, type WeeklyLedgerExtras } from "./weeklyEconomy";
@@ -820,6 +821,7 @@ function resolveTourShow(
 
   const conditions = showConditions(s, regionalDemand, venueRep.playCount, tourDate.distance, tourDate.run);
   const fillResult = computeShowFill({
+    competingAct: !!competingShow(s,show.cityName,s.week),
     ...conditions,
     fans: s.fans,
     fame: s.fame,
@@ -998,7 +1000,9 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   };
   s.pendingEvent = null; s.modal = null;
   s.peakFans=Math.max(s.peakFans??0,s.fans);
+  ensureIndustry(s);
   s.week++; s.weeksSinceRelease++;
+  tickIndustry(s);
   if(s.tourActive && !s.tourActive.results) {
     const tour=s.tourActive;
     tour.results=[];
@@ -1289,7 +1293,8 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   s.peakWeeklyStreams = Math.max(s.peakWeeklyStreams??0, curWeekStreams);
 
   if (s.regularFans!==undefined) tickRivals(s);
-  const chart = buildChart(s.catalog, s.week, s.regularFans===undefined ? undefined : s.rivals);
+  const chart = buildChart(s.catalog, s.week, s.regularFans===undefined ? undefined : s.rivals, s.industry);
+  recordLeader(s, chart[0]);
   const chartEntry = chart.find(entry => entry.isMe);
   s.chartPosition = chartEntry?.pos ?? null;
   if (chartEntry) s.peakChart = s.peakChart === null || s.peakChart === undefined ? chartEntry.pos : Math.min(s.peakChart, chartEntry.pos);
@@ -3693,7 +3698,7 @@ function launchRecord(s:GameState,{id,lead:leadTrackIndex,allocation:campaign,ov
     const radioMult=archHas(s.archetype,"radioBonus")?archVal(s.archetype):1;
     const bStr={Single:500,EP:1500,Album:5000,"Live Album":1200}[p.type]??500;
     const peakStr=Math.floor(
-      bStr*visibility(s)*comeback(s)*(score/50)*roll(0.8,1.3)*labelMktBoost*launchPush*radioMult*fanMult*writingMix.streamMult *
+      launchFactor(s.industry,p.genre,s.week)*bStr*visibility(s)*comeback(s)*(score/50)*roll(0.8,1.3)*labelMktBoost*launchPush*radioMult*fanMult*writingMix.streamMult *
       (s.balanceProfile === "progression_v2" ? computeReachMultiplier(s.fans, s.superfans ?? 0) : 1)
     );
     const fameGain=computeReleaseFameGain(s,outcome,peakStr,fansG);

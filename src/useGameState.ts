@@ -2,7 +2,7 @@ import {makeNight,playSet,autoSet,readRoom,Soundcheck,type Mode,type StageAction
 import {tickStories,resolveStory,remember,storyPhoto,fitsCareer} from "./gameSystems/storyBook";
 import {finishBroadcast, type Response as RadioResponse} from "./gameSystems/onAirStory";
 import {calendar, commitments, itinerary, editRoute, outlook, performanceCost, type RouteEdit, type Launch} from "./calendar";
-import {studioProject,cancelBooking,cohesion,runStudio,syncStudio,note,refundProducer} from "./production";
+import {studioProject,cancelBooking,cohesion,runStudio,syncStudio,note,refundProducer,producerQuote,roomRestriction} from "./production";
 import { chooseGear, micQuote, type StudioAction } from "./gameSystems/studioGear";
 import {creditCrew,type Operations} from "./gameSystems/tourOperations";
 import {productionDraw, sellable, type Production} from "./gameSystems/tourBudget";
@@ -87,7 +87,7 @@ import {
 import { generateNashvilleTimes } from "./nashvilleTimes";
 import { clearGameState, loadGameState, replaceGameState, restoreBackupToPrimary, saveGameState } from "./persistence";
 import { createSimulation, normalizeSimulation, withSimulationRandom } from "./simulation";
-import { transactWealth, settleWealth, privateRoom, isPrivate, type WealthAction } from "./gameSystems/wealth";
+import { transactWealth, settleWealth, type WealthAction } from "./gameSystems/wealth";
 import { awardAction, retainAwardsEntries, tickAwards, type AwardAction } from "./gameSystems/awards";
 import { recoverDemand, settleMarket } from "./gameSystems/musicMarket";
 import { competingShow, ensureIndustry, launchFactor, recordLeader, tickIndustry } from "./gameSystems/industry";
@@ -2257,10 +2257,11 @@ export function useGameState() {
   const doUpdateProject = useCallback((ch:Partial<GameState["project"]>)=>upd(s=>{
     if (!s.project || !ch) return s;
     const p = s.project;
-    if(isPrivate(ch.studioId)&&(ch.studioId!==privateRoom(s)||s.wealth?.days===7)){
-      s.pendingEvent={msg:"Build Ridgeline and keep at least one day free in Wealth before booking it.",type:"bad"};
-      return s;
+    if (ch.studioId !== undefined && ch.studioId !== p.studioId) {
+      const reason = roomRestriction(s, ch.studioId || "");
+      if (reason) { s.pendingEvent={msg:reason,type:"bad"}; return s; }
     }
+    if (ch.producerId !== undefined && !PRODUCERS.some(x=>x.id===ch.producerId)) return s;
     if (ch.creativeDirection !== undefined && (!Object.prototype.hasOwnProperty.call(PROJECT_DIRECTIONS, ch.creativeDirection) || !canChangeProjectDirection(p))) {
       s.pendingEvent = { msg: "Choose your project direction before the first writing pass.", type: "bad" };
       return s;
@@ -2277,8 +2278,7 @@ export function useGameState() {
       const oldEff = oldProd ? getProducerEffectiveCost(oldProd, s.producerWorkCounts) : 0;
       const newEff = newProd ? getProducerEffectiveCost(newProd, s.producerWorkCounts) : 0;
       if(p.production){
-        const refund=p.production.hired?0:(p.production.producerCash??oldEff);const restore=p.production.hired||!p.labelFunding||!s.currentLabel||s.currentLabel.fundingFrozen?0:Math.min(s.currentLabel.recordingFundUsed,p.production.producerFund||0);
-        if(newEff>s.money+refund+getRecordingFundAvailable(s,p)+restore && newEff>0){s.pendingEvent={msg:"Insufficient funds for this producer.",type:"bad"};return s}
+        if(!newProd || !producerQuote(s,p,newProd).affordable){s.pendingEvent={msg:"Insufficient funds for this producer.",type:"bad"};return s}
         refundProducer(s,p);p.production.hired=false;delta=newEff;
       }else delta += newEff - oldEff;
     }

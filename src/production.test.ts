@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import {
   INITIAL_STATE,
+  PRODUCERS,
   createTrackDevelopment,
   type GameState,
   type RecordingProject,
@@ -14,7 +15,11 @@ import {
   estimate,
   reopen,
   cancelBooking,
+  producerQuote,
+  roomRestriction,
+  refundProducer,
 } from "./production";
+import { emptyWealth } from "./gameSystems/wealth";
 import { cashRunway, forecastRecurringEconomy } from "./weeklyEconomy";
 import { advanceWithSimulation } from "./useGameState";
 import { normalizeGameState } from "./stateIntegrity";
@@ -291,4 +296,46 @@ describe("Studio production", () => {
     );
     expect(Object.keys(ranges)).toHaveLength(4);
   }, 30000);
+});
+
+describe("Booking directory", () => {
+  const earl = PRODUCERS.find(v => v.id === "earl")!;
+  it("credits cash and label separately and uses relationship pricing", () => {
+    const s = project(), p = s.project!, r = p.production!;
+    p.labelFunding = true;
+    s.money = 70;
+    s.producerWorkCounts = {earl: 2};
+    s.currentLabel = {recordingFund:400, recordingFundUsed:400} as GameState["currentLabel"];
+    r.producerCash = 100;
+    r.producerFund = 400;
+    expect(producerQuote(s,p,earl)).toMatchObject({fee:570, label:400, due:70, affordable:true});
+    s.currentLabel!.fundingFrozen = true;
+    expect(producerQuote(s,p,earl)).toMatchObject({label:0, due:470, affordable:false});
+    refundProducer(s,p);
+    expect(s.money).toBe(170);
+    expect(s.currentLabel!.recordingFundUsed).toBe(0);
+    refundProducer(s,p);
+    expect(s.money).toBe(170);
+  });
+  it("stops offering refunds after work begins", () => {
+    const s = project(), p = s.project!;
+    Object.assign(p.production!, {producerCash:600,hired:true});
+    expect(producerQuote(s,p,earl)).toMatchObject({cash:0,due:600});
+  });
+  it("requires fame and fans for iconic rooms and free days at Ridgeline", () => {
+    const s = project();
+    s.fame = 79;
+    s.fans = 59999;
+    expect(roomRestriction(s,"blackbird")).toContain("80 fame");
+    expect(roomRestriction(s,"garage")).toBe("");
+    s.fame = 80;
+    expect(roomRestriction(s,"blackbird")).toContain("60,000 fans");
+    s.fans++;
+    expect(roomRestriction(s,"blackbird")).toBe("");
+    expect(roomRestriction(s,"ridgeline-2")).toBeTruthy();
+    s.wealth = {...emptyWealth(),rooms:["shell"],days:7};
+    expect(roomRestriction(s,"ridgeline-2")).toBeTruthy();
+    s.wealth.days = 0;
+    expect(roomRestriction(s,"ridgeline-2")).toBe("");
+  });
 });

@@ -210,7 +210,7 @@ def broadcast():
  view((3,-7,2),(0,0,-.06),4.98)
 
 
-def room():
+def room(title='R I D G E L I N E',tier=None,style=0,velvet=velvet,wine=wine,wood=wood,leather=leather,extras=None):
  view((8,-13,10.5),(0,0,1.2),14.6)
  light((2,-4,8),(0,1,0),1150,(1,.79,.61),6)
  light((-3,-3,5),(0,2,1),500,(.63,.78,1),4)
@@ -226,7 +226,7 @@ def room():
   for i in range(3):B(x+i*.395,2.72,1.92,.36,.165,2.38,bk,.045)
  B(0,2.65,2.15,4.05,.22,2.14,bk,.04)
  B(0,2.51,2.15,3.8,.06,1.94,velvet,.02)
- txt(0,2.45,2.74,'R I D G E L I N E',.26,glow)
+ txt(0,2.45,2.74,title,.26 if tier is None else min(.32,5.3/len(title)),glow)
  B(0,1.32,.94,4.5,1.44,.14,oak,.05)
  for x in [-1.92,1.92]:B(x,1.36,.51,.55,1.26,.95,gray,.045)
  B(0,1.86,1.57,1.92,.17,1.12,bk,.06);B(0,1.765,1.57,1.825,.02,1,gray)
@@ -254,7 +254,10 @@ def room():
  for x in [-2.21,2.21]:
   Z(x,2.3,1.07,.029,2.07,brass);B(x,2.3,2.14,.3,.21,.35,lamp,.01,48)
   light((x,2.2,2),(x,2.87,1.64),60,(1,.39,.08),.6)
- render('suite')
+ if extras:
+  extras(tier,style)
+  if tier==0:return
+ else:render('suite')
  first=count()
  B(0,1.12,1.13,3.69,1.04,.18,gray,.027)
  for i in range(40):
@@ -278,7 +281,9 @@ def room():
  Z(2.13,.25,.09,.25,.11,bk);Z(2.13,.25,.99,.025,1.81,steel)
  B(2.13,.25,1.96,.19,.21,.41,silver,.085)
  for z in range(6):B(2.13,.141,1.88+z*.042,.15,.012,.014,bk)
- render('analog')
+ if extras:
+  if tier==1:return
+ else:render('analog')
  gear=list(s.collection.objects)[first:]
  B(-3.29,-.51,.32,1.26,3.49,.57,leather,.16)
  B(-3.79,-.51,.82,.34,3.45,1.12,leather,.14)
@@ -293,14 +298,16 @@ def room():
  Z(-1.97,-.97,.41,.085,.66,brass);Z(-1.97,-.97,.73,.52,.095,wood)
  Z(-1.97,-.97,.81,.32,.04,bk);Z(-1.97,-.97,.839,.115,.02,red)
  plant(3.52,2.35);plant(-3.33,-2.69)
+ if tier==2 and style%2==0:return
  C(2.76,-1.63,.54,.507,.75,oak,.027);C(2.76,-2.03,.54,.496,.06,steel);C(2.76,-2.07,.54,.46,.025,bk)
- txt(2.76,-2.09,.55,'R R',.16,cream)
+ txt(2.76,-2.09,.55,'R R' if tier is None else title[:1],.16,cream)
  for x,y,z,r in [(2.41,-1.55,1.19,.302),(3.1,-1.55,1.19,.302),(3.58,-1.15,.68,.397),(2,-1.08,.85,.31)]:
   Z(x,y,z/2,.026,z,steel);Z(x,y,z,r,.39,leather)
   for k in [-.18,.18]:Z(x,y,z+k,r+.02,.048,steel)
   Z(x,y,z+.21,r,.024,paper)
  for x,y,z in [(1.79,-1.58,1.64),(3.57,-1.9,1.87),(2.86,-.69,1.66)]:
   Z(x,y,z/2,.023,z,steel);B(x,y,z,.446,.093,.069,brass,0,64);Z(x,y,z+.05,.069,.09,brass)
+ if extras:return
  render('flagship')
  for o in gear:o.hide_render=True
  render('lounge')
@@ -311,7 +318,7 @@ def room():
   for o in gear:o.hide_render=not on
   for o in lounge:o.hide_render=not live
   render(name+'-piano')
-if 'goods' not in sys.argv:room()
+if __name__=='__main__' and 'goods' not in sys.argv:room()
 def clear():
  for ob in list(s.objects):
   if ob!=s.camera and ob.type!='LIGHT':b.data.objects.remove(ob,do_unlink=True)
@@ -379,7 +386,7 @@ def jet():
   o=ball(-3.292,side*.63,.34,.319,.098,.182,glass)
   o.rotation_euler=(.43*side,0,.18*side)
  view((-8,-14,7),(.25,0,.49),12.9)
-if 'goods' in sys.argv:
+if __name__=='__main__' and 'goods' in sys.argv:
  s.render.resolution_x=1120;s.render.resolution_y=784;s.cycles.samples=22
  light((-3,-5,5),(0,0,0),970,(1,.84,.65),5)
  light((3,2,4),(0,0,0),1350,(.69,.84,1),4)

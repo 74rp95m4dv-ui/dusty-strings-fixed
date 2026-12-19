@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { privateRoom, isPrivate, wealthFlow } from "../../gameSystems/wealth";
+import { Directory, roomArt } from "./Directory";
+import { isPrivate } from "../../gameSystems/wealth";
 import { art } from "../../art";
 import sleeve from "../../sleeve.svg";
 import type { GameController } from "../../useGameState";
@@ -7,7 +8,6 @@ import {
   ARCHETYPES,
   FEATURES,
   PRODUCERS,
-  STUDIOS,
   THEMES,
   SONG_STAGES,
   REST_ENERGY,
@@ -18,7 +18,6 @@ import {
   getFeatureEffectiveCost,
   getFocusedSessionCost,
   getLabelDeliverySummary,
-  getProducerEffectiveCost,
   getStudio,
   getTrackDevelopment,
   type RecordingMode,
@@ -40,7 +39,7 @@ import {
 import {
   note,
   schedule,
-  capacity,
+  producerCredit,
   studioProject,
   syncStudio,
   cancelBooking,
@@ -464,12 +463,6 @@ function Session(g: Props) {
     </button>
   );
   const booking = cancelFee(p);
-  const variant =
-    studio?.id === "garage"
-      ? "garage"
-      : ["home", "indie", "regional", "legend", "flagship"][
-          studio?.tier || 0
-        ] || "home";
   return (
     <div
       className={
@@ -480,11 +473,8 @@ function Session(g: Props) {
       ref={scroll}
     >
       {page === "Room" && (
-        <div className={isPrivate(p.studioId)?"backdrop private-room":"backdrop"}>
-          <picture>
-            {!isPrivate(p.studioId)&&<source media="(orientation:portrait)" srcSet={image("upright-" + variant)} />}
-            <img src={isPrivate(p.studioId)?art("/wealth/"+wealthFlow(s.wealth).image+".png"):image("room-" + variant)} alt="" />
-          </picture>
+        <div className="backdrop private-room">
+          <picture><img src={roomArt(s,p.studioId || "home_studio")} alt="" /></picture>
         </div>
       )}
       <header>
@@ -1413,19 +1403,9 @@ function Team(
     e = estimate(s, p),
     cancel = cancelFee(p),
     rate = rent(s, p);
-  const producer = PRODUCERS.find((x) => x.id === p.producerId);
-  const [person, hire] = useState(p.producerId),
-    [place, book] = useState(p.studioId);
-  const a = PRODUCERS.find((x) => x.id === person)!,
-    b = getStudio(place)!;
-  const copy = { ...p, producerId: person, studioId: place };
-  const price = getProducerEffectiveCost(a, s.producerWorkCounts);
-  const back = r.hired
-    ? 0
-    : (r.producerCash ??
-        (producer
-          ? getProducerEffectiveCost(producer, s.producerWorkCounts)
-          : 0)) + (r.producerFund || 0);
+  const credit = producerCredit(s,p);
+  const back = credit.cash + credit.restore;
+  const [tab, choose] = useState("Producers");
   const [budget, setBudget] = useState(String(r.budget)),
     [target, setTarget] = useState(String(r.target)),
     [title, titleSet] = useState(p.title);
@@ -1433,101 +1413,19 @@ function Team(
     g.changeSession((_, p) => Object.assign(p.production!, patch));
   return (
     <section className="work">
-      <small>Production / {s.artistName}</small>
-      <h1>Team &amp; budget</h1>
+      <div className="booking-head">
+        <div><small>Production / {p.title}</small><h1>Team &amp; budget</h1></div>
+        <div><small>Cash on hand</small><strong>{money(s.money)}</strong></div>
+      </div>
+      <div className="booking-nav">
+        {["Producers","Studios","Budget & direction"].map(t =>
+          <button key={t} aria-pressed={tab===t} onClick={()=>choose(t)}>{t}</button>)}
+      </div>
+      {tab !== "Budget & direction" ? <Directory key={tab} {...g} rooms={tab==="Studios"} /> :
       <div className="columns">
         <section>
-          <label>
-            Producer
-            <select value={person} onChange={(x) => hire(x.target.value)}>
-              {PRODUCERS.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.id === "self" ? "Self-produced" : x.name} ·{" "}
-                  {money(getProducerEffectiveCost(x, s.producerWorkCounts))}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p>
-            {a.specialty} · {a.genres.join(", ")} · +{a.qB} production
-          </p>
-          <p>{a.bio}</p>
-          {person !== p.producerId && (
-            <button
-              className="choice"
-              disabled={price > 0 && price > back + s.money + fund(s, p)}
-              onClick={() =>
-                g.ask(
-                  "Hire for " +
-                    money(price) +
-                    " with " +
-                    money(back) +
-                    " credit? Nonrefundable after work begins.",
-                  () => g.doUpdateProject({ producerId: person }),
-                )
-              }
-            >
-              Hire · {money(price)} · {money(back)} credit
-            </button>
-          )}
-          <label>
-            Studio
-            <select value={place} onChange={(x) => book(x.target.value)}>
-              {privateRoom(s) && <option value={privateRoom(s)} disabled={s.wealth?.days===7}>Ridgeline Studios · $0/wk · {7-s.wealth!.days} personal days</option>}
-              {STUDIOS.map((x) => {
-                const locked =
-                  x.tier > 2 && (s.fame < x.repReq || s.fans < x.fanReq);
-                return (
-                  <option key={x.id} disabled={locked} value={x.id}>
-                    {x.name} · {money(rent(s, { ...p, studioId: x.id }))}/wk{" "}
-                    {locked
-                      ? "· Needs " +
-                        x.repReq +
-                        " fame and " +
-                        x.fanReq +
-                        " fans"
-                      : ""}
-                  </option>
-                );
-              })}
-            </select>
-          </label>
-          <img
-            className="locationProof"
-            src={isPrivate(place)?art("/wealth/"+wealthFlow(s.wealth).image+".png"):image(
-              "room-" +
-                (b.id === "garage"
-                  ? "garage"
-                  : ["home", "indie", "regional", "legend", "flagship"][
-                      b.tier
-                    ]),
-            )}
-            alt={b.name}
-          />
-          <p>
-            {b.city} · {b.vibe}
-          </p>
-          <p>
-            Tier {b.tier} · {Math.min(capacity(copy),isPrivate(place)?7-(s.wealth?.days??0):Infinity)} slots · {estimate(s, copy).weeks}{" "}
-            estimated weeks with these selections
-          </p>
-          {place !== p.studioId && (
-            <button
-              className="choice"
-              onClick={() =>
-                g.ask(
-                  "Switch rooms for " +
-                    money(rent(s, copy)) +
-                    "/week? Cancellation costs " +
-                    money(cancel) +
-                    ".",
-                  () => g.doUpdateProject({ studioId: place }),
-                )
-              }
-            >
-              Switch studio ↗
-            </button>
-          )}
+          <h2>{getStudio(p.studioId)?.name}</h2>
+          <p>{money(rate)} per week · {p.producerId==="self"?"Self-produced":PRODUCERS.find(x=>x.id===p.producerId)?.name}</p>
           {r.reserved ? (
             <button
               className="choice"
@@ -1701,7 +1599,7 @@ function Team(
             Scrap project
           </button>
         </section>
-      </div>
+      </div>}
     </section>
   );
 }

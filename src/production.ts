@@ -631,9 +631,9 @@ export function runStudio(s: GameState, accounting: WeeklyLedgerExtras, calendar
   syncStudio(s);
   return f.used;
 }
-export function refundProducer(s: GameState, p: RecordingProject) {
+export function producerCredit(s: GameState, p: RecordingProject) {
   const r = p.production!;
-  if (r.hired) return;
+  if (r.hired) return {cash:0,restore:0};
   const producer = PRODUCERS.find((x) => x.id === p.producerId);
   const cash =
     r.producerCash ??
@@ -642,6 +642,33 @@ export function refundProducer(s: GameState, p: RecordingProject) {
     r.producerFund || 0,
     s.currentLabel?.recordingFundUsed || 0,
   );
+  return {cash, restore};
+}
+
+export function producerQuote(s: GameState, p: RecordingProject, producer: typeof PRODUCERS[number]) {
+  const {cash, restore} = producerCredit(s,p);
+  const fee = getProducerEffectiveCost(producer,s.producerWorkCounts);
+  const label = Math.min(fee, fund(s,p) + (p.labelFunding && !s.currentLabel?.fundingFrozen ? restore : 0));
+  const due = fee - label - cash;
+  return {fee, label, cash, restore, due, affordable: fee === 0 || due <= s.money};
+}
+
+export function roomRestriction(s: GameState, id:string) {
+  const room = getStudio(id);
+  if (!room) return "Unknown studio";
+  if (isPrivate(id)) return id !== privateRoom(s) || s.wealth?.days === 7
+    ? "Build Ridgeline and keep at least one day free in Wealth before booking it." : "";
+  if (room.tier <= 2) return "";
+  const needs = [];
+  if (s.fame < room.repReq) needs.push(room.repReq + " fame");
+  if (s.fans < room.fanReq) needs.push(room.fanReq.toLocaleString("en-US") + " fans");
+  return needs.length ? "Needs " + needs.join(" and ") : "";
+}
+
+export function refundProducer(s: GameState, p: RecordingProject) {
+  const r = p.production!;
+  if (r.hired) return;
+  const {cash,restore} = producerCredit(s,p);
   s.money += cash;
   if (s.currentLabel) s.currentLabel.recordingFundUsed -= restore;
   note(p, s.week, "Producer credit", -cash, -restore);

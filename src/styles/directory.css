@@ -1,0 +1,94 @@
+.sessionHouse .dsx.Team {
+  --bg:#100f0c; --ink:#f5e9d1; --tint:#edbd73; --line:#41382c; --dark:#1b1813;
+  --soft:#c0b49e; --green:#a6ceaa;
+  color-scheme:dark;
+}
+.dsx.Team .work {max-width:1390px;margin:0 auto;padding-block:26px;font:16px Georgia,serif}
+.dsx.Team .work :is(h1,h2) {font:bold clamp(26px,2.2vw,34px)/1.1 Georgia;letter-spacing:-.04em;margin:6px 0}
+.dsx.Team .work h1 {font-size:clamp(31px,3.1vw,46px);margin-bottom:0}
+.dsx.Team .work small {display:block;color:var(--tint);font:11px/1.45 Consolas,monospace;letter-spacing:.1em}
+.dsx.Team .work p {color:var(--soft);font:15px/1.4 Georgia;margin:7px 0;opacity:1}
+.dsx.Team .work b {color:var(--green)}
+.dsx.Team .work button {font:inherit;border-radius:5px}
+.dsx.Team .booking-head {display:flex;justify-content:space-between;align-items:center;gap:14px}
+.dsx.Team .booking-head>div:last-child {text-align:right;flex-shrink:0}
+.dsx.Team .booking-head strong {font-size:23px;line-height:1.55}
+.dsx.Team .booking-nav {display:flex;gap:26px;border-bottom:1px solid var(--line);margin:10px 0 18px}
+.dsx.Team .booking-nav button {border-radius:0;border-bottom:2px solid transparent;color:var(--soft)}
+.dsx.Team .booking-nav button[aria-pressed=true] {color:var(--tint);border-color:currentColor}
+.dsx.Team .directory {display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:22px;align-items:start;scroll-margin-top:100px}
+.dsx.Team :is(.profile,.results button,.columns>section) {border:1px solid var(--line);background:var(--dark);border-radius:9px;overflow:hidden}
+.dsx.Team .columns>section {padding:20px}
+.dsx.Team .stage {
+  height:clamp(190px,29vh,345px);position:relative;border-bottom:1px solid var(--line);
+  background:repeating-linear-gradient(30deg,#e6bb780a 0 1px,transparent 1px 32px),
+    repeating-linear-gradient(-30deg,#e6bb780a 0 1px,transparent 1px 32px),
+    radial-gradient(ellipse at 50% 60%,#674329,#302318 49%,#191612 90%);
+}
+.dsx.Team .stage img {width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 12px 12px #0009)}
+.dsx.Team .stage small {position:absolute;top:14px;left:16px;z-index:1}
+.dsx.Team .stage small.stamp {left:auto;right:14px;color:var(--green)}
+.dsx.Team .sheet {padding:17px 21px}
+.dsx.Team .figures {display:grid;grid-template-columns:repeat(4,1fr);padding:13px 0;border-block:1px solid var(--line);margin:14px 0;font:bold 19px/1.45 Georgia}
+.dsx.Team .figures small,.dsx.Team .catalog>small {color:var(--soft)}
+.dsx.Team .work button.commit {width:100%;padding:12px;background:var(--tint);color:var(--bg);font-weight:bold;text-align:center;margin-top:6px}
+.dsx.Team .work button.commit:hover:enabled {filter:brightness(1.15)}
+.dsx.Team .work button.commit:disabled {background:#28231b;color:var(--soft);border:1px solid var(--line);opacity:1}
+.dsx.Team .find {display:grid;grid-template-columns:1fr 115px;gap:10px}
+.dsx.Team .find :is(input,select) {margin:0;font:16px Georgia;background:var(--dark);border-radius:5px;padding:11px}
+.dsx.Team .filters {display:flex;flex-wrap:wrap;gap:6px;margin:11px 0 15px}
+.dsx.Team .filters button {min-height:32px;font-size:14px;color:var(--soft);border:1px solid var(--line);padding:6px 10px}
+.dsx.Team .filters button[aria-pressed=true],.dsx.Team .results button[aria-pressed=true] {border-color:#cc9a55;color:var(--tint);background:#322618}
+.dsx.Team .results {overflow:auto;max-height:clamp(365px,calc(100dvh - 470px),690px);scrollbar-color:#775731 transparent;margin-top:10px;padding-right:5px}
+.dsx.Team .results button {width:100%;display:flex;gap:14px;align-items:center;padding:8px 15px 8px 8px;margin-bottom:8px;min-height:87px}
+.dsx.Team .results img {width:24%;height:76px;object-fit:contain;flex:none;background:radial-gradient(ellipse,#503721,transparent 72%);filter:drop-shadow(0 5px 4px #0006)}
+.dsx.Team .results button>span {min-width:0;overflow-wrap:anywhere;line-height:1.25}
+.dsx.Team .results strong {font-size:18px;color:var(--ink)}
+.dsx.Team .results button>span:last-child {margin-left:auto;text-align:right;flex:none;color:var(--tint)}
+.dsx.Team .results span span {display:block;color:var(--soft);margin-top:5px;font-size:14px}
+.dsx.Team .results button:hover {border-color:var(--tint)}
+.dsx.Team .return {display:none}
+@media(max-width:800px) {
+  .dsx.Team .work {padding:16px 14px}
+  .dsx.Team .directory {display:block;scroll-margin-top:95px}
+  .dsx.Team .directory:not(.inspecting) .profile,.dsx.Team .inspecting .catalog {display:none}
+  .dsx.Team .return {display:block;padding:0 14px;color:var(--tint)}
+  .dsx.Team .booking-head strong {font-size:17px}
+  .dsx.Team .work h1 {font-size:26px}
+  .dsx.Team .booking-nav {gap:15px;font-size:15px;margin:6px 0 12px}
+  .dsx.Team .find {grid-template-columns:minmax(0,1fr) 95px}
+  .dsx.Team .results {padding:0;max-height:52dvh}
+  .dsx.Team .results strong {font-size:16px}
+  .dsx.Team .results button {gap:8px;padding:7px;min-height:74px}
+  .dsx.Team .results img {height:62px}
+  .dsx.Team .results span span {font-size:13px}
+  .dsx.Team .sheet {padding:14px}
+  .dsx.Team .stage {height:210px;padding-top:16px}
+  .dsx.Team .stage small {top:8px}
+  .dsx.Team .figures {font-size:16px;gap:6px}
+  .dsx.Team .figures small {font-size:10px;letter-spacing:.02em}
+  .dsx.Team .filters {gap:4px}
+  .dsx.Team .filters button {font-size:13px;padding:5px 7px}
+}
+
+.sessionHouse .dsx.Room {
+  --bg:#100f0c; --tint:#edbd73; --dark:#1b1813; --line:#41382c; --ink:#f5e9d1;
+}
+.dsx.Room > header {background:linear-gradient(#100f0cf5,transparent)}
+.dsx.Room .backdrop:after {
+  background:linear-gradient(#100f0c88, transparent 42%, #100f0c18 55%, #100f0cf5 84%),
+    linear-gradient(105deg,#100f0c99,transparent 50%);
+}
+.dsx.Room .roomTargets i {
+  border-color:var(--tint);background:radial-gradient(var(--tint) 22%,#100f0c99 25%);
+  box-shadow:0 0 0 5px #edbd7333;
+}
+.dsx.Room .roomTargets span {background:#100f0ce8;border-radius:4px}
+@media(max-width:800px) {
+  .dsx.Team .work:has(.inspecting) .booking-head {display:none}
+  .dsx.Team .work:has(.inspecting) {padding-top:0}
+  .dsx.Team .work:has(.inspecting) .booking-nav {margin:0 0 8px}
+  .dsx.Team .stage {height:clamp(155px,23dvh,210px)}
+  .dsx.Team .sheet p {font-size:14px}
+  .dsx.Team .work .figures small {letter-spacing:0}
+}

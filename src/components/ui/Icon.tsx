@@ -6,6 +6,7 @@ export type IconName =
   | "career"
   | "studio"
   | "live"
+  | "wealth"
   | "office"
   | "settings"
   | "arrow"
@@ -20,6 +21,7 @@ const GLYPHS: Record<IconName, ReactElement> = {
   streaming:<><circle cx="12" cy="12" r="2"/><path d="M7 6q-5 6 0 12M17 6q5 6 0 12M4 3q-7 9 0 18M20 3q7 9 0 18"/></>,
   studio:<path d="M2 5h5m4 0h11M2 12h12m4 0h4M2 19h7m4 0h9M7 3h4v4H7zM14 10h4v4h-4zM9 17h4v4H9z"/>,
   live:<><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></>,
+  wealth:<path d="M2 9 7 3h10l5 6-10 12L2 9Zm0 0h20M9 3 7 9l5 12 5-12-2-6"/>,
   office: (
     <>
       <path d="M2 5h20v14H2zM3 6l9 7 9-7M3 18l6-7m6 0 6 7"/>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { privateRoom, isPrivate, wealthFlow } from "../../gameSystems/wealth";
 import { art } from "../../art";
 import sleeve from "../../sleeve.svg";
 import type { GameController } from "../../useGameState";
@@ -123,6 +124,7 @@ export default function StudioDrawer(g: Props) {
                 <h1>
                   New <i>record</i>
                 </h1>
+                {isPrivate(preview.studioId) && <p>Ridgeline Studios · Rent-free · {7-g.state.wealth!.days} personal days per week</p>}
                 <div className="title-actions">
                   <label htmlFor="working-title">Working title</label>
                   <button
@@ -205,7 +207,7 @@ export default function StudioDrawer(g: Props) {
                   </label>
                 </div>
                 <p>
-                  Self-produced at home · $0 upfront. Choose your team and
+                  {isPrivate(preview.studioId)?"Self-produced at Ridgeline":"Self-produced at home"} · $0 upfront. Choose your team and
                   direction before the first take.
                 </p>
                 <button
@@ -478,13 +480,10 @@ function Session(g: Props) {
       ref={scroll}
     >
       {page === "Room" && (
-        <div className="backdrop">
+        <div className={isPrivate(p.studioId)?"backdrop private-room":"backdrop"}>
           <picture>
-            <source
-              media="(orientation:portrait)"
-              srcSet={image("upright-" + variant)}
-            />
-            <img src={image("room-" + variant)} alt="" />
+            {!isPrivate(p.studioId)&&<source media="(orientation:portrait)" srcSet={image("upright-" + variant)} />}
+            <img src={isPrivate(p.studioId)?art("/wealth/"+wealthFlow(s.wealth).image+".png"):image("room-" + variant)} alt="" />
           </picture>
         </div>
       )}
@@ -1474,6 +1473,7 @@ function Team(
           <label>
             Studio
             <select value={place} onChange={(x) => book(x.target.value)}>
+              {privateRoom(s) && <option value={privateRoom(s)} disabled={s.wealth?.days===7}>Ridgeline Studios · $0/wk · {7-s.wealth!.days} personal days</option>}
               {STUDIOS.map((x) => {
                 const locked =
                   x.tier > 2 && (s.fame < x.repReq || s.fans < x.fanReq);
@@ -1494,7 +1494,7 @@ function Team(
           </label>
           <img
             className="locationProof"
-            src={image(
+            src={isPrivate(place)?art("/wealth/"+wealthFlow(s.wealth).image+".png"):image(
               "room-" +
                 (b.id === "garage"
                   ? "garage"
@@ -1508,7 +1508,7 @@ function Team(
             {b.city} · {b.vibe}
           </p>
           <p>
-            Tier {b.tier} · {capacity(copy)} slots · {estimate(s, copy).weeks}{" "}
+            Tier {b.tier} · {Math.min(capacity(copy),isPrivate(place)?7-(s.wealth?.days??0):Infinity)} slots · {estimate(s, copy).weeks}{" "}
             estimated weeks with these selections
           </p>
           {place !== p.studioId && (

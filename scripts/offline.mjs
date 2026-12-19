@@ -10,10 +10,10 @@ const {output} = await build({
     rollupOptions:{input:screening?"scripts/screening.tsx":"index.html",output:{inlineDynamicImports:true}}}
 });
 const images={};
-for (const folder of screening?["air"]:["studio","venues","air"]) {
+for (const folder of screening?["air"]:["studio","venues","air","wealth"]) {
   for (const name of readdirSync("public/"+folder)){
     const path="/"+folder+"/"+name;
-    const type=name.endsWith("webp")?"webp":"jpeg";
+    const type=name.endsWith("png")?"png":name.endsWith("webp")?"webp":"jpeg";
     const mime=({mp4:"video/mp4",webm:"video/webm",mp3:"audio/mpeg",bin:"application/octet-stream"})[name.split(".").pop()]||"image/"+type;
     images[path]="data:"+mime+";base64,"+readFileSync("public"+path).toString("base64");
   }

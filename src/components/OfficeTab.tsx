@@ -248,6 +248,10 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
               <span className="finance-label">Recurring overhead</span>
               <span className="finance-value text-rust">{fmtMoney(recurringForecast.overhead)}</span>
             </div>
+            {recurringForecast.wealth.totalUpkeep>0 && <>
+              <div className="finance-row"><span>Studio rentals</span><span className="finance-value text-sage">{fmtMoney(recurringForecast.wealth.income)}</span></div>
+              <div className="finance-row"><span>Studio & collection upkeep</span><span className="finance-value text-rust">−{fmtMoney(recurringForecast.wealth.totalUpkeep)}</span></div>
+            </>}
             {recurringForecast.lodging>0 && <div className="finance-row">
               <span className="finance-label">Lodging</span>
               <span className="finance-value text-rust">{fmtMoney(recurringForecast.lodging)}</span>

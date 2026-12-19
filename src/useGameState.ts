@@ -87,6 +87,7 @@ import {
 import { generateNashvilleTimes } from "./nashvilleTimes";
 import { clearGameState, loadGameState, replaceGameState, restoreBackupToPrimary, saveGameState } from "./persistence";
 import { createSimulation, normalizeSimulation, withSimulationRandom } from "./simulation";
+import { transactWealth, settleWealth, privateRoom, isPrivate, type WealthAction } from "./gameSystems/wealth";
 import { awardAction, retainAwardsEntries, tickAwards, type AwardAction } from "./gameSystems/awards";
 import { recoverDemand, settleMarket } from "./gameSystems/musicMarket";
 import { competingShow, ensureIndustry, launchFactor, recordLeader, tickIndustry } from "./gameSystems/industry";
@@ -1293,6 +1294,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
 
   // Expenses
   s.money -= s.weeklyExpenses;
+  settleWealth(s);
 
   if (s.streetHustle && !s.streetHustle.graduated) {
     const lodging = {
@@ -2255,6 +2257,10 @@ export function useGameState() {
   const doUpdateProject = useCallback((ch:Partial<GameState["project"]>)=>upd(s=>{
     if (!s.project || !ch) return s;
     const p = s.project;
+    if(isPrivate(ch.studioId)&&(ch.studioId!==privateRoom(s)||s.wealth?.days===7)){
+      s.pendingEvent={msg:"Build Ridgeline and keep at least one day free in Wealth before booking it.",type:"bad"};
+      return s;
+    }
     if (ch.creativeDirection !== undefined && (!Object.prototype.hasOwnProperty.call(PROJECT_DIRECTIONS, ch.creativeDirection) || !canChangeProjectDirection(p))) {
       s.pendingEvent = { msg: "Choose your project direction before the first writing pass.", type: "bad" };
       return s;
@@ -3177,6 +3183,10 @@ export function useGameState() {
     return s;
   }),[upd]);
 
+  const doWealth=useCallback((action:WealthAction)=>upd(s=>{
+    if(!transactWealth(s,action))s.pendingEvent={msg:"That purchase or schedule is no longer available. Check your cash and studio bookings.",type:"bad"};
+    return s;
+  }),[upd]);
   const doAwardAction=useCallback((action:AwardAction)=>upd(s=>{
     awardAction(s,action);
     return s;
@@ -3495,7 +3505,7 @@ export function useGameState() {
     doAutoGenerateTracks,
     doTakeStudioBreak, doPushThrough, doCancelStudioChoice,
     doCloseTourWrapPresentation, doCloseSigningPresentation,
-    doAwardAction, doCloseAwardPresentation, doCloseMilestonePresentation, doCloseSignaturePresentation,
+    doWealth, doAwardAction, doCloseAwardPresentation, doCloseMilestonePresentation, doCloseSignaturePresentation,
     doSetSetlist,
     doAcceptOpeningAct, doDismissOpeningActOffers,
     doAcceptFestival, doDismissFestivalOffers,

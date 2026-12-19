@@ -19,6 +19,7 @@ import {
   type TrackEntry,
   type StageDevelopment,
 } from "./gameLogic";
+import { isPrivate, privateRoom } from "./gameSystems/wealth";
 import {itinerary,studioLimit,commitments} from "./calendar";
 import { studioRate } from "./gameSystems/prices";
 import { micQuote } from "./gameSystems/studioGear";
@@ -169,7 +170,7 @@ function slotEnergy(type: RecordingProject["type"], stage: SongDevelopmentStage,
 export function studioProject(s: GameState, type: RecordingProject["type"], mode: RecordingProject["mode"], title: string): RecordingProject {
   const [minTracks, maxTracks] = { Single: [1,1], EP: [3,6], Album: [8,16], "Live Album": [4,8] }[type];
   return {
-    type, mode, genre: s.genre, title, producerId: "self", studioId: "home_studio",
+    type, mode, genre: s.genre, title, producerId: "self", studioId: (s.wealth?.days!==7 && privateRoom(s)) || "home_studio",
     tracks: [], minTracks, maxTracks, weeksLeft: 0, totalWeeks: 0,
     marketingBudget: 0, pipelineStage: "writing", labelFunding: false,
   };
@@ -304,7 +305,8 @@ export function schedule(s: GameState, calendarState=s) {
 function allocate(s: GameState, road: ReturnType<typeof itinerary>[number] | undefined, booked: number) {
   const p = s.project!,
     r = p.production!,
-    cap = studioLimit(capacity(p), road, booked),
+    roomCap = isPrivate(p.studioId) ? 7-(s.wealth?.days??0) : Infinity,
+    cap = Math.min(roomCap,studioLimit(capacity(p), road, booked)),
     mic = micQuote(s, p),
     available = fund(s, p);
   const fee = getFocusedSessionCost(getStudio(p.studioId)?.tier || 0);
@@ -417,7 +419,7 @@ function allocate(s: GameState, road: ReturnType<typeof itinerary>[number] | und
         (r.disruption.track ? "Guest unavailable." : "Reduced capacity.") +
         " Review options in Schedule.",
     );
-  if(!road && cap<capacity(p) && !done)warnings.push('Other bookings leave '+cap+' studio slots.');
+  if(!road && cap<Math.min(roomCap,capacity(p)) && !done)warnings.push('Other bookings leave '+cap+' studio slots.');
   if(road && !done) warnings.push(road.rest?"Recovery week. Studio on hold.":road.dates.length+" shows · "+cap+" studio slots available.");
   if (!used && !done)
     warnings.push(

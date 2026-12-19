@@ -174,6 +174,11 @@ function principalPaid(loan:GameState["activeLoan"],payment:number) {
 }
 export function actionEntry(before:GameState,s:GameState) {
   const change=cents(s.money-before.money);
+  // Purchases and resales exchange assets for cash, outside operating profit.
+  if(change && (before.wealth?.rooms.length!==s.wealth?.rooms.length || before.wealth?.owned.length!==s.wealth?.owned.length)){
+    post(s,s.log[0].msg,change,0,0);
+    return;
+  }
   const launch=!before.tourActive&&s.tourActive, abort=before.tourActive&&!s.tourActive;
   if(!change&&!launch&&!abort&&s.catalog.length===before.catalog.length)return;
   const debt=(s.activeLoan?.remainingBalance??0)-(before.activeLoan?.remainingBalance??0);

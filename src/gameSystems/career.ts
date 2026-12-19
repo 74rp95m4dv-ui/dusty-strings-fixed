@@ -1,3 +1,4 @@
+import { wealthFlow } from "./wealth";
 import type { GameState, ManagerOffer } from "../gameLogic";
 import { cents, dollars, prices, roundCash } from "./prices";
 
@@ -109,6 +110,7 @@ export function wealth(s:GameState) {
   },0);
   const tax=dollars(liability(s)-c.paid);
   const inventory=Object.values(s.finance?.stock??{}).reduce((n,item)=>n+item.cost,0);
-  const net=roundCash(s.money+dollars(invoices+inventory)+catalog-(s.activeLoan?.remainingBalance??0)-tax);
-  return {net,catalog,passive,tax,inventory};
+  const {cost:studio,resale:collection}=wealthFlow(s.wealth);
+  const net=roundCash(s.money+studio+collection+dollars(invoices+inventory)+catalog-(s.activeLoan?.remainingBalance??0)-tax);
+  return {net,catalog,passive,tax,inventory,studio,collection};
 }

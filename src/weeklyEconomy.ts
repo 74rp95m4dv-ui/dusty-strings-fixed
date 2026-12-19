@@ -1,3 +1,4 @@
+import { wealthFlow } from "./gameSystems/wealth";
 import { livingAdjustment, taxDue, liability } from "./gameSystems/career";
 import { fund, rent, schedule } from "./production";
 import { dollars, prices, roundCash } from "./gameSystems/prices";
@@ -65,7 +66,8 @@ export function forecastRecurringEconomy(state: GameState) {
   const lodging = state.streetHustle && !state.streetHustle.graduated ? ({ couch: 0, room: 75, motel: 160 }[state.streetHustle.lodging] ?? 0) : 0;
   const tax=taxDue(state);
   const tourPayments=due("Tour settlement");
-  return { tax, tourPayments, market: roundCash(market), brands: roundCash(brands), royalty, merch, overhead, manager, studio, studioFund: session?.fromFund ?? (p && p.weeksLeft>0 ? Math.min(fund(state,p),rent(state,p)) : 0), loanPayment, lodging, net: roundCash(market + tourPayments - tax + brands + royalty + merch - overhead - manager - studio - loanPayment - lodging) };
+  const wealth=wealthFlow(state.wealth);
+  return { wealth, tax, tourPayments, market: roundCash(market), brands: roundCash(brands), royalty, merch, overhead, manager, studio, studioFund: session?.fromFund ?? (p && p.weeksLeft>0 ? Math.min(fund(state,p),rent(state,p)) : 0), loanPayment, lodging, net: roundCash(wealth.net + market + tourPayments - tax + brands + royalty + merch - overhead - manager - studio - loanPayment - lodging) };
 }
 
 /** Full weeks affordable on booked receipts and current fixed commitments.
@@ -97,7 +99,7 @@ export function cashRunway(state: GameState) {
       studio = rental-covered;
     }
     const dueTax=state.career && i===1+(13-state.week%13)%13 ? dollars(liability(state)-state.career.paid) : 0;
-    cash = roundCash(cash - dueTax + receipts + next.merch - next.overhead - next.manager
+    cash = roundCash(cash + next.wealth.net - dueTax + receipts + next.merch - next.overhead - next.manager
       - next.lodging - payment - studio);
     if (cash < 0) return i-1;
   }
@@ -140,6 +142,10 @@ export function buildWeeklyEconomyLedger(before: GameState, after: GameState, ba
   add(income, "Opening shows", openingIncome);
   add(income, "Festivals", festivalPay);
   add(income, "Street performance", base.streetPerformanceIncome ?? 0);
+  const assets=wealthFlow(before.wealth);
+  add(income,"Studio rentals",assets.income);
+  add(costs,"Studio upkeep",assets.upkeep);
+  add(costs,"Collection upkeep",assets.collectionUpkeep);
   add(income, "Awards", awardsIncome);
   add(income, "Label royalty", royaltyIncome);
   add(income, "Story events", storyIncome);

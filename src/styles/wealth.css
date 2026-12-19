@@ -1,0 +1,172 @@
+.wealth{color-scheme:dark;--gold:#edbd73;--white:#f5e9d1;--soft:#c0b49e;--muted:#aa9b86;--line:#41382c;--green:#a6ceaa;--panel:#1b1813;--mono:Consolas,'Courier New',monospace}
+.wealth *{box-sizing:border-box}
+.wealth{margin:0;color:var(--white);background:#100f0c;font:16px Georgia,serif}
+.wealth,.wealth header{width:min(1200px,93%);margin:auto}
+.wealth button,.wealth input{font:inherit}
+.wealth button{cursor:pointer;border:0;background:none;color:inherit;padding:0}
+.wealth button:disabled{opacity:.57;cursor:default}
+.wealth button:hover:enabled{filter:brightness(1.2);color:white}
+.wealth button:focus-visible,.wealth input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.wealth h1,.wealth h2,.wealth h3,.wealth p{margin:0}
+.wealth h1,.wealth h2{letter-spacing:-.04em}
+.wealth h1{font-size:clamp(32px,3.4vw,48px);line-height:1.05}
+.wealth h2{font-size:27px}
+.wealth h3{font-size:18px}
+.wealth p{font-size:15px;line-height:1.45;color:var(--soft)}
+.wealth small,.wealth .ws-tag{font:11px/1.4 var(--mono);letter-spacing:1.4px;text-transform:uppercase;color:var(--muted)}
+.wealth .ws-tag{color:var(--gold)}
+.wealth header,.wealth .ws-row,.wealth .ws-between,.wealth nav,.wealth .ws-funds,.wealth .ws-option,.wealth .ws-actions{display:flex;align-items:center;gap:16px}
+.wealth header,.wealth .ws-between{justify-content:space-between}
+.wealth header{height:78px;border-bottom:1px solid var(--line)}
+.wealth .ws-logo{font:bold italic 23px Georgia;letter-spacing:-1px}
+.wealth .ws-star{color:var(--gold);font-size:27px;vertical-align:middle}
+.wealth .ws-crumb{border-left:1px solid var(--line);padding-left:18px}
+.wealth .ws-funds>div{padding-left:24px}
+.wealth .ws-funds b{font:bold 17px var(--mono);display:block;margin-top:4px}
+.wealth .ws-green{color:var(--green)}
+.wealth .ws-gold{color:var(--gold)}
+.wealth .ws-btn,.wealth .ws-plain,.wealth .ws-figure{font:14px var(--mono)}
+.wealth .ws-btn{font-weight:bold;color:#241805;background:var(--gold);border-radius:5px;padding:14px 18px}
+.wealth .ws-btn:hover:enabled{color:#231908}
+.wealth .ws-plain{color:var(--soft);border:1px solid var(--line);border-radius:5px;padding:11px 15px}
+.wealth .ws-title{padding:26px 0 21px}
+.wealth .ws-title p{margin-top:7px}
+.wealth nav{gap:26px;border-bottom:1px solid var(--line)}
+.wealth nav button{font-size:17px;color:var(--soft);padding:18px 2px 15px;border-bottom:3px solid transparent}
+.wealth nav button.ws-active{color:var(--gold);border-color:var(--gold)}
+.wealth .ws-grid{display:grid;grid-template-columns:1.9fr 1fr;gap:20px}
+.wealth .ws-panel{border-radius:9px;background:var(--panel);border:1px solid var(--line);overflow:hidden;min-width:0}
+.wealth .ws-scene{position:relative;display:flex;align-items:center;justify-content:center;min-height:455px;background:radial-gradient(ellipse at 50% 42%,#4a3721aa,transparent 72%),linear-gradient(30deg,#ffffff07 1px,transparent 1px),linear-gradient(150deg,#ffffff07 1px,transparent 1px),#191813;background-size:auto,32px 18px,32px 18px,auto}
+.wealth .ws-scene:before{content:'';position:absolute;inset:0;background-image:linear-gradient(30deg,transparent 49%,#e3b46a0d 50%,transparent 51%),linear-gradient(150deg,transparent 49%,#e3b46a0d 50%,transparent 51%);background-size:56px 32px}
+.wealth .ws-scene img{position:relative;display:block;width:109%;max-width:none;flex-shrink:0;filter:drop-shadow(0 18px 22px #0008);pointer-events:none}
+.wealth .ws-scene small,.wealth .ws-scene .ws-expand{position:absolute;top:19px;left:21px;z-index:2}
+.wealth .ws-scene .ws-expand{left:auto;right:18px;border:1px solid #ffffff2b;border-radius:5px;background:#16140fc4;width:36px;height:36px;font-size:20px}
+.wealth .ws-summary{display:grid;grid-template-columns:repeat(3,1fr);padding:18px 0;border-top:1px solid var(--line)}
+.wealth .ws-summary div{padding:0 21px}
+.wealth .ws-summary div+div{border-left:1px solid var(--line)}
+.wealth .ws-summary strong{display:block;font-size:21px;margin-top:5px}
+.wealth .ws-build{padding:23px;display:flex;flex-direction:column}
+.wealth .ws-build h2{margin:4px 0 19px}
+.wealth .ws-option{border-top:1px solid var(--line);padding:16px 0;align-items:start;text-align:left;width:100%;gap:12px}
+.wealth .ws-option span:nth-child(2){flex:1}
+.wealth .ws-option b{font-size:17px}
+.wealth .ws-option em{display:block;color:var(--muted);font:14px/1.44 Georgia;margin-top:5px}
+.wealth .ws-option .ws-figure{padding-top:2px}
+.wealth .ws-check{display:grid;place-items:center;flex-shrink:0;width:19px;height:19px;font:14px var(--mono);border-radius:4px;border:1px solid #837259}
+.wealth .ws-option[aria-pressed=true] .ws-check{background:var(--gold);color:#201708;border-color:var(--gold)}
+.wealth .ws-option:disabled{opacity:1}
+.wealth .ws-fixed .ws-check{background:#41392c;color:var(--soft)}
+.wealth .ws-days{border-top:1px solid var(--line);padding:17px 0}
+.wealth .ws-days input{accent-color:var(--gold);width:100%;margin:15px 0 6px}
+.wealth .ws-days p{font-size:13px}
+.wealth .ws-due{margin-top:auto;border-top:1px solid var(--line);padding:17px 0}
+.wealth .ws-due strong{font-size:26px}
+.wealth .ws-full{width:100%}
+.wealth .ws-goods{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.wealth .ws-item{display:flex;flex-direction:column}
+.wealth .ws-showroom{display:block;position:relative;background:radial-gradient(ellipse at center,#4b4736,#201e16 75%);width:100%}
+.wealth .ws-item:nth-child(2) .ws-showroom{background:radial-gradient(ellipse at center,#344846,#15211f 77%)}
+.wealth .ws-item:nth-child(3) .ws-showroom{background:radial-gradient(ellipse at center,#53321d,#241914 77%)}
+.wealth .ws-showroom img{display:block;width:100%;filter:drop-shadow(0 15px 11px #0007);transition:transform .3s}
+.wealth .ws-showroom:hover img{transform:scale(1.04)}
+.wealth .ws-showroom .ws-tag{position:absolute;left:20px;top:18px;z-index:1}
+.wealth .ws-desc{padding:22px;display:flex;flex-direction:column;flex:1;border-top:1px solid var(--line)}
+.wealth .ws-desc p{margin:10px 0 22px}
+.wealth .ws-desc h2{font-size:25px}
+.wealth .ws-desc .ws-between{margin-top:auto;border-top:1px solid var(--line);padding:17px 0}
+.wealth .ws-desc strong{font-size:22px}
+.wealth .ws-desc .ws-figure{font-size:13px;color:var(--soft)}
+.wealth .ws-bottom{padding:15px 0}
+.wealth .ws-bottom p{font-size:14px}
+.wealth .ws-error{color:#f19d80}
+.wealth dialog{background:#1f1b15;border:1px solid #806646;color:var(--white);border-radius:11px;padding:25px;width:min(440px,94vw)}
+.wealth dialog::backdrop{background:#090705dd;backdrop-filter:blur(5px)}
+.wealth dialog p{margin:12px 0 23px}
+.wealth dialog h2{margin-top:12px}
+.wealth dialog img{display:block;width:100%;max-height:50vh;object-fit:contain}
+.wealth dialog.ws-big{width:min(1160px,97vw)}
+.wealth dialog.ws-big img{max-height:81vh}
+.wealth .ws-actions>*{flex:1}
+.wealth dialog .ws-between{margin:8px 0}
+.wealth .ws-x{font-size:20px}
+.wealth dialog .ws-actions{margin-top:20px}
+.wealth .ws-wide{display:block}
+@media(max-width:980px){
+.wealth .ws-grid{grid-template-columns:1fr 360px;gap:12px}
+.wealth .ws-summary div{padding:0 10px}
+.wealth .ws-summary strong{font-size:17px}
+.wealth .ws-scene{min-height:0;flex:1}
+.wealth .ws-visual{display:flex;flex-direction:column}
+.wealth .ws-goods{gap:10px}
+.wealth .ws-desc{padding:15px}
+.wealth .ws-desc .ws-between{align-items:start;flex-direction:column;gap:5px}
+.wealth .ws-funds>div{padding-left:6px}}
+@media(max-width:800px){
+.wealth .ws-grid,.wealth .ws-goods{grid-template-columns:1fr}
+.wealth .ws-goods{gap:20px}
+.wealth .ws-item{display:grid;grid-template-columns:1fr 1fr}
+.wealth .ws-crumb,.wealth .ws-wide{display:none}
+.wealth .ws-funds b{font-size:14px}
+.wealth .ws-title{padding:20px 0}
+.wealth .ws-summary{padding:16px 0}
+.wealth .ws-scene img{margin:24px 0 0}
+.wealth .ws-scene small{left:14px;top:14px}
+.wealth .ws-scene .ws-expand{right:12px;top:10px}
+.wealth .ws-build{padding:18px}
+.wealth .ws-bottom{flex-wrap:wrap}
+.wealth header{height:72px}
+.wealth .ws-summary small{font-size:10px;letter-spacing:1px}
+.wealth .ws-funds{gap:8px}
+.wealth .ws-title .ws-plain{padding:10px;font-size:12px}
+.wealth .ws-title h1{font-size:31px}
+.wealth .ws-logo{font-size:20px}
+.wealth .ws-btn{font-size:14px}
+.wealth nav button{font-size:16px}
+.wealth .ws-option b{font-size:16px}}
+@media(max-width:540px){
+.wealth .ws-item{display:flex}
+.wealth .ws-desc .ws-between{flex-direction:row;align-items:center}
+.wealth .ws-logo{font-size:17px}
+.wealth .ws-star{font-size:18px}
+.wealth .ws-funds .ws-cost{display:none}
+.wealth .ws-title .ws-plain{display:none}
+.wealth .ws-title p{font-size:14px}
+.wealth .ws-title h1{font-size:30px}
+.wealth .ws-summary strong{font-size:16px}
+.wealth .ws-summary small{letter-spacing:0}
+.wealth .ws-summary div{padding:0 9px}
+.wealth nav{gap:20px}
+.wealth .ws-scene small{font-size:9px}
+.wealth .ws-bottom p{max-width:100%}
+.wealth .ws-funds small{font-size:10px}
+.wealth .ws-btn{padding:13px 12px}
+.wealth .ws-build h2{font-size:23px}
+.wealth .ws-option{gap:8px}
+.wealth .ws-option .ws-figure{font-size:13px}}
+[data-room=wealth] .ds-content {background:#100f0c}
+[data-room=wealth] .ds-page {padding:0 0 24px}
+.wealth {width:min(1200px,94%); margin:auto; line-height:normal}
+.wealth header {width:100%}
+.wealth h1,.wealth h2,.wealth h3,.wealth strong,.wealth b {font-family:Georgia,serif;font-weight:700;text-transform:none}
+.wealth button {line-height:normal;text-align:center;letter-spacing:normal;text-transform:none;min-height:0}
+.wealth .ws-option{text-align:left}
+.wealth .ws-visual{display:flex;flex-direction:column}
+.wealth .ws-scene{flex:1}
+.wealth .ws-bottom{display:grid;gap:6px}
+.wealth dialog {margin:auto;max-height:90dvh;overflow:auto}
+.wealth .ws-link{margin-top:10px;color:var(--gold);text-decoration:underline}
+.wealth .ws-showroom img{aspect-ratio:10/7}
+.wealth .ws-option:disabled{opacity:1}
+.wealth .ws-item:nth-child(4) .ws-showroom{background:radial-gradient(ellipse at center,#453b31,#201912 78%)}
+.wealth .ws-item:nth-child(5) .ws-showroom{background:radial-gradient(ellipse at center,#58402b,#261916 78%)}
+.wealth .ws-item:nth-child(6) .ws-showroom{background:radial-gradient(ellipse at center,#304647,#111f20 78%)}
+@media(max-width:900px){.ds-rail__nav .ds-nav{width:16.666%;font-size:clamp(10px,3vw,13px)}}
+@media(max-width:540px){.wealth .ws-option b{font-size:15px}.wealth .ws-option em{font-size:13px}.wealth .ws-scene{min-height:0}.wealth .ws-figure{white-space:nowrap}}
+
+.dsx .backdrop.private-room {background:radial-gradient(ellipse at 55% 45%,#49301f,#16110c 78%)}
+.dsx .backdrop.private-room img {object-fit:contain;object-position:center}
+.wealth .ws-showroom .ws-tag {text-shadow:0 1px 3px #12100c}
+.wealth dialog img {max-height:35vh}
+.wealth dialog.ws-big img{max-height:80vh}
+.wealth .ws-scene .ws-expand {min-height:36px}
+@media(max-width:540px){.wealth .ws-title{align-items:flex-start}.wealth .ws-title .ws-plain{display:block;font-size:11px;padding:6px;flex:none}.wealth .ws-title h1{font-size:clamp(22px,6.5vw,30px)}.wealth .ws-title{gap:5px}.wealth .ws-title .ws-plain{max-width:72px}}

@@ -9,6 +9,7 @@ import "@fontsource/ibm-plex-sans/latin-400.css";
 import "@fontsource/ibm-plex-sans/latin-600.css";
 import "@fontsource/ibm-plex-mono/latin-500.css";
 import "./styles/night.css";
+import "./styles/wealth.css";
 import { loadMotion } from "./components/SettingsModal";
 
 document.documentElement.classList.toggle("still-room", loadMotion());

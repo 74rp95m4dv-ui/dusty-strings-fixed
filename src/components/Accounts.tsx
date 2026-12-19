@@ -140,8 +140,8 @@ export function Accounts({state:s,choose}:{state:GameState;choose:Choice}) {
       <Rows lines={{"Rights earned after fees":f.weekly.earned,"Payments collected":f.weekly.received,"Recouped this week":f.weekly.withheld,"Commissions outside headline tours":f.weekly.fees}}/>
       {assets && s.career && <>
         <details><summary>Net worth · {cashText(assets.net)}</summary>
-          <Rows lines={{"Merchandise at cost":assets.inventory,"Owned masters (estimate)":cents(assets.catalog),"Accrued tax less payments":cents(assets.tax),"Borrowing limit":cents(creditLimit(s))}}/>
-          <p>Net worth combines cash, invoices, stock and estimated resale value, less debt and unpaid tax. Owned masters use two years of average artist earnings. Credit is {s.career.credit}/100. Late payments cost 6 points and restructuring costs 8.</p>
+          <Rows lines={{"Merchandise at cost":assets.inventory,"Studio at cost":cents(assets.studio),"Collection resale":cents(assets.collection),"Owned masters (estimate)":cents(assets.catalog),"Accrued tax less payments":cents(assets.tax),"Borrowing limit":cents(creditLimit(s))}}/>
+          <p>Net worth combines cash, invoices, stock, studio construction costs and estimated resale value, less debt and unpaid tax. Owned masters use two years of average artist earnings. Credit is {s.career.credit}/100. Late payments cost 6 points and restructuring costs 8.</p>
         </details>
         <details><summary>Tax &amp; retirement outlook</summary>
           <Rows lines={{"Annual taxable result":s.career.taxable,"Estimated annual tax":liability(s),"Paid this year":s.career.paid,"Royalties collected (up to 52 weeks)":cents(assets.passive),"Annual basic costs":cents(52*s.weeklyExpenses)}}/>

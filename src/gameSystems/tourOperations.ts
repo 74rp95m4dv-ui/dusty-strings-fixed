@@ -108,7 +108,8 @@ export function operations(s:GameState,level:number,days:number,idle:number,over
   const drivers=buses+trucks;
   const people=passengers+drivers;
   const vehicle=(count===1?selected:count+" × "+selected)+(trucks?" + "+trucks+" trucks":"");
-  const rent=model.rent*count+trucks*950;
+  const owned=buses>0 && s.wealth?.owned.includes("coach");
+  const rent=model.rent*(count-Number(!!owned))+trucks*950;
   const gallons=(distance+homeMiles)*(count/model.mpg+trucks/6);
   const rooms=drivers+(buses?0:Math.ceil(passengers/(config.rooms==="Private"?1:2)));
   const rate={Motel:78,Standard:115,Premium:185}[config.hotel];

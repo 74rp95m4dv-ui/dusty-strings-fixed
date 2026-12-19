@@ -129,7 +129,7 @@ export function itinerary(s:GameState):RoadWeek[]{
     while(w.dates.length>=pace||w.free<travel+1) w=add(i);
     const prior=w.dates[w.dates.length-1];
     const run=prior&&!travel?prior.run+1:1;
-    const energy=performanceCost(stop.venueTier)+travel*4+(distance>=150&&!travel&&prior?2:0);
+    const energy=performanceCost(stop.venueTier)+travel*(s.wealth?.owned.includes("jet")?2:4)+(distance>=150&&!travel&&prior?2:0);
     w.days+=travel+1;
     w.energy+=energy;
     w.free=7-w.days-w.commitments;

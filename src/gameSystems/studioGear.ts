@@ -10,8 +10,9 @@ export function micQuote(s:GameState, p:RecordingProject) {
   const included=(getStudio(p.studioId)?.tier??0)>=2;
   const live=!!s.studioKit && !included && !!p.ribbonSelected;
   const resale=owned?Math.floor(owned.paid*Math.max(.2,.7-(s.week-owned.week)*.001-owned.passes*.02)):0;
+  const extras=(s.wealth?.owned.includes("guitar") ? .15 : 0)+(s.wealth?.owned.includes("broadcast") ? .10 : 0);
   return {included,live,buy:price(680),rent:price(65),service:price(9),resale,
-    fee:live?price(owned?9:65):0, quality:(live ? .25 : 0)+(p.doubleTake ? .15 : 0)};
+    fee:live?price(owned?9:65):0, quality:extras+(live ? .25 : 0)+(p.doubleTake ? .15 : 0)};
 }
 
 export function chooseGear(s:GameState, action:StudioAction){

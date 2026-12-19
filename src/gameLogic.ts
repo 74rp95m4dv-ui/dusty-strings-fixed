@@ -1,3 +1,4 @@
+import { roomDefinition, type Wealth } from "./gameSystems/wealth";
 import { leverage, type Career } from "./gameSystems/career";
 import { configureOffer, type Terms, type Finance, type Master } from "./gameSystems/books";
 import type { Booking, Receipt } from "./gameSystems/road";
@@ -1549,6 +1550,7 @@ export const STUDIOS: Studio[] = [
   {id:"shangri_la",    name:"Shangri-La Studio",      city:"Malibu, CA",        tier:4, perWeek:14000,qB:34, vibe:"Rubin's Beach House", bio:"The Band's old place. Now Rick Rubin's. Records itself, basically.",        repReq:90, fanReq:90000, real:true },
 ];
 export function getStudio(id?: string | null): Studio | undefined {
+  if(id?.startsWith("ridgeline-")) return roomDefinition(id);
   return STUDIOS.find(st => st.id === (id ?? "home_studio"));
 }
 
@@ -1597,7 +1599,7 @@ export function calculateRecordingWeeks(
   mode: RecordingMode = "standard",
   focusedStages = 0,
 ): number {
-  const studio = STUDIOS.find(s => s.id === studioId);
+  const studio = getStudio(studioId);
   const producer = PRODUCERS.find(p => p.id === producerId);
   const studioTier = studio?.tier ?? 0;
   const producerTier = producer?.tier ?? 0;
@@ -5191,6 +5193,7 @@ export interface GameState {
   activeBrandDeals: ActiveBrandDeal[];
   lastAwardWeek?: number;
   awardsWon: string[];
+  wealth?: Wealth;
   awardState?: import("./gameSystems/awards").AwardState;
   playlistBoost: number;
   criticReviews: CriticReview[];

@@ -1,3 +1,4 @@
+import { normalizeWealth } from "./gameSystems/wealth";
 import {syncStudio} from "./production";
 import { CITIES, type GameState } from "./gameLogic";
 import { normalizeSimulation } from "./simulation";
@@ -215,6 +216,7 @@ export function normalizeGameState(state: GameState): GameState {
         : Math.max(1, Math.min(5, Math.round(finite(state.tourActive.showsPerWeek, 1))));
     }
   }
+  normalizeWealth(state);
   syncStudio(state);
   if (!state.tourActive || !state.pendingTourAftercare || !cityNames.has(state.pendingTourAftercare.cityName)) state.pendingTourAftercare = null;
   else if (state.pendingTourAftercare.showsPlayed !== undefined) {

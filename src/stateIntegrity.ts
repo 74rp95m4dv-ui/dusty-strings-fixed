@@ -2,6 +2,7 @@ import {syncStudio} from "./production";
 import { CITIES, type GameState } from "./gameLogic";
 import { normalizeSimulation } from "./simulation";
 import { ensureSongbookState } from "./gameSystems/songbook";
+import { awardDates, tickAwards } from "./gameSystems/awards";
 import { ensureIndustry } from "./gameSystems/industry";
 import { ensureLivingScene } from "./gameSystems/livingScene";
 
@@ -156,7 +157,7 @@ export function normalizeGameState(state: GameState): GameState {
   }
   state.unreleased = uniqueById(state.unreleased);
   state.activeBrandDeals = uniqueById(state.activeBrandDeals);
-  state.awardsWon = [...new Set((state.awardsWon ?? []).filter(Boolean))];
+  state.awardsWon = (state.awardsWon ?? []).filter(Boolean);
   state.completedArcs = [...new Set((state.completedArcs ?? []).filter(Boolean))];
   state.completedFestivals = [...new Set((state.completedFestivals ?? []).filter(Boolean))];
   state.festivalBookings = uniqueByKey(state.festivalBookings, booking => booking?.festivalId);
@@ -228,6 +229,9 @@ export function normalizeGameState(state: GameState): GameState {
   // Seed or repair the living scene last: it is read-only to every other system.
   ensureLivingScene(state);
   ensureIndustry(state);
+  // A pre-season save may first load during voting. Never settle prizes on load.
+  const dates=awardDates(state.week);
+  if(state.week>=dates.nominations && state.week<dates.ceremony && !state.awardState?.season) tickAwards(state);
   normalizeCalendar(state);
   return state;
 }

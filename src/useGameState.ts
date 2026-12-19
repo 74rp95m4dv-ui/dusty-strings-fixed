@@ -15,10 +15,10 @@ import { useState, useCallback } from "react";
 import {
   GameState, Genre, ReleaseType, SongLifecycle,
   INITIAL_STATE, ARCHETYPES, CITIES, PRODUCERS, FEATURES, getFeature, getFeatureEffectiveCost, generateFeatureRequest,
-  GRIND_ACTIONS, AWARDS, CRITIC_REVIEWS,
+  GRIND_ACTIONS, CRITIC_REVIEWS,
   ScenarioEffect, CatalogEntry, TourStop,
   RIVALS, RivalState, STORY_ARCS, SCENARIO_STORIES, getStoryArc, ArcInstance, StoryArc,
-  Award, TourWrapPresentation, SigningPresentation, AwardPresentation, CareerMilestonePresentation,
+  TourWrapPresentation, SigningPresentation, CareerMilestonePresentation,
   CAREER_TIERS, getCareerTierIdx, getCareerReadiness, applyCareerProgressionCaps, buildChart,
   burnoutQualityPenalty, burnoutShowMult, burnoutCancelChance, getBurnoutTier, pickRivalTitle,
   effectiveStreamingRate, computeReachMultiplier, performanceActionIncome,
@@ -87,6 +87,7 @@ import {
 import { generateNashvilleTimes } from "./nashvilleTimes";
 import { clearGameState, loadGameState, replaceGameState, restoreBackupToPrimary, saveGameState } from "./persistence";
 import { createSimulation, normalizeSimulation, withSimulationRandom } from "./simulation";
+import { awardAction, retainAwardsEntries, tickAwards, type AwardAction } from "./gameSystems/awards";
 import { recoverDemand, settleMarket } from "./gameSystems/musicMarket";
 import { competingShow, ensureIndustry, launchFactor, recordLeader, tickIndustry } from "./gameSystems/industry";
 import { createGameEntityId, normalizeGameState } from "./stateIntegrity";
@@ -500,26 +501,6 @@ function classifyLifecycle(quality:number, outcome:string, mkt:number, score:num
   return "Normal";
 }
 
-function runAwardCheck(s:GameState): Award|null {
-  if (!getCareerReadiness(s).canAccessIndustry) return null;
-  if(s.career && s.week%13!==0)return null;
-  for (const award of AWARDS) {
-    if(s.career && award.id==="critics_choice" && !s.catalog.some(t=>t.type==="Album"&&t.quality>=78))continue;
-    if (s.awardsWon.includes(award.id)) continue;
-    if (s.fame>=award.fameReq && s.rep>=award.repReq && Math.random()<(s.career ? .08+s.career.momentum*.002 : .08)) {
-      s.awardsWon.push(award.id);
-      const won=s.career?{...award,famePerk:Math.ceil(award.famePerk*.3),repPerk:Math.ceil(award.repPerk*.2)}:award;
-      s.money += won.money; s.totalEarned += won.money;
-      s.fame=clamp(s.fame+won.famePerk,0,100);
-      s.rep=clamp(s.rep+won.repPerk,0,100);
-      addMomentum(s,12);
-      s.log.unshift({week:s.week,msg:`WON: ${award.name} — ${fmtMoney(award.money)}`,type:"great"});
-      return won;
-    }
-  }
-  return null;
-}
-
 type StoredGame = { state: GameState | null; message: string | null; migrated: boolean };
 
 function readStoredGame(): StoredGame {
@@ -607,11 +588,6 @@ function tickRivals(s: GameState): void {
       if (def.personality === "competitive" && q > 70 && r.fans > s.fans) {
         r.beefHeat = Math.min(100, r.beefHeat + 12);
       }
-    }
-    // Periodic award wins for legend-tier rivals.
-    if (def.personality === "friendly" && Math.random() < 0.005) {
-      r.awardsWon++;
-      s.log.unshift({ week: s.week, msg: `${def.name} won another award. The Bluebird is buzzing.`, type: "neutral" });
     }
   }
 }
@@ -1009,6 +985,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   s.pendingEvent = null; s.modal = null;
   s.peakFans=Math.max(s.peakFans??0,s.fans);
   ensureIndustry(s);
+  retainAwardsEntries(s);
   s.week++; s.weeksSinceRelease++;
   tickIndustry(s,true);
   if(s.tourActive && !s.tourActive.results) {
@@ -1670,6 +1647,15 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   // The local scene simulates before the paper goes out so this week's rooms,
   // releases, and moods can actually make the news.
   tickLivingScene(s);
+  const fameBeforeAwards=s.fame;
+  const wonAward=tickAwards(s);
+  if(wonAward) {
+    addFame("Awards",s.fame-fameBeforeAwards);
+    accounting.awardsIncome=(accounting.awardsIncome??0)+wonAward.money;
+    notifMsg="Award: "+wonAward.name;
+    notifType="gold";
+    s.awardPresentation=wonAward;
+  }
 
   if (s.week%4===0) {
     s.trends.Country=0.8+Math.random()*0.5; s.trends.Blues=0.8+Math.random()*0.5;
@@ -1690,22 +1676,6 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
       s.newspaperArchive.unshift(json);
       if (s.newspaperArchive.length > 36) s.newspaperArchive.length = 36;
     } catch { /* non-fatal */ }
-  }
-
-  const fameBeforeAwards = s.fame;
-  const wonAward=runAwardCheck(s);
-  addFame("Awards", s.fame - fameBeforeAwards);
-  if (wonAward) {
-    s.lastAwardWeek = s.week;
-    accounting.awardsIncome = (accounting.awardsIncome ?? 0) + wonAward.money;
-    notifMsg=`Award: ${wonAward.name}`;
-    notifType="gold";
-    const ap: AwardPresentation = {
-      id: wonAward.id, name: wonAward.name, desc: wonAward.desc,
-      famePerk: wonAward.famePerk, repPerk: wonAward.repPerk, money: wonAward.money,
-      week: s.week,
-    };
-    s.awardPresentation = ap;
   }
 
   // Career tier milestone check
@@ -3207,6 +3177,10 @@ export function useGameState() {
     return s;
   }),[upd]);
 
+  const doAwardAction=useCallback((action:AwardAction)=>upd(s=>{
+    awardAction(s,action);
+    return s;
+  }),[upd]);
   const doCloseAwardPresentation = useCallback(()=>upd(s=>{
     s.awardPresentation = null;
     return s;
@@ -3521,7 +3495,7 @@ export function useGameState() {
     doAutoGenerateTracks,
     doTakeStudioBreak, doPushThrough, doCancelStudioChoice,
     doCloseTourWrapPresentation, doCloseSigningPresentation,
-    doCloseAwardPresentation, doCloseMilestonePresentation, doCloseSignaturePresentation,
+    doAwardAction, doCloseAwardPresentation, doCloseMilestonePresentation, doCloseSignaturePresentation,
     doSetSetlist,
     doAcceptOpeningAct, doDismissOpeningActOffers,
     doAcceptFestival, doDismissFestivalOffers,

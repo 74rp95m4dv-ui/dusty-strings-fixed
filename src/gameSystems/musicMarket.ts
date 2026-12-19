@@ -120,6 +120,7 @@ function bidsFor(s:GameState,genre:Genre) {
   }
   for(const b of bids) {
     // New headliners draw extra attention even when the national chart base is normalized.
+    if(b.act?.awardWeek && s.week-b.act.awardWeek<=4) b.base*=1.18;
     if(b.act && b.age<3) b.base*=1+(3-b.age)*.12*(b.act.fame/100);
     const chance=roll(world.seed^s.week,b.player?.id??b.artist);
     if(b.age<=6 && chance<.002+b.appeal*.00006) b.surge=s.currentYear>=2012?"Viral breakout":"Word of mouth";
@@ -191,10 +192,14 @@ function allocate(s:GameState, genre:Genre, report:MarketReport):GenreReport {
   });
   divide(budget,field.map(b=>b.sales),(i,n)=>field[i].sales=n);
   for(const b of field) {
-    if(b.act) b.act.reach=b.plays;
+    if(b.act) {
+      b.act.reach=b.plays;
+      b.act.awardPeak=Math.max(b.act.awardPeak??0,b.plays);
+    }
     if(b.rival) report.rivals[b.rival.id]=b.plays;
     if(b.player) {
       b.player.market={demand:b.base,reach:b.plays,rotation:b.slots,purchases:b.sales,surge:b.surge};
+      b.player.awardPeak=Math.max(b.player.awardPeak??0,b.plays);
       b.player.weeklyStreams=b.plays;
       result.yours+=b.plays;
       result.purchases+=b.sales;

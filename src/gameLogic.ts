@@ -2816,6 +2816,8 @@ export const AWARDS: Award[] = [
   {id:"breakthrough",  name:"Breakthrough Artist of the Year",     fameReq:38, repReq:32, desc:"You're officially on every industry radar.",                  famePerk:18, repPerk:20, money:8000},
   {id:"critics_choice",name:"Critics' Choice — Best Album",        fameReq:32, repReq:52, desc:"The critics only give this to the real ones.",                famePerk:8,  repPerk:28, money:5000},
   {id:"cma_nom",       name:"CMA Award Nomination",                fameReq:52, repReq:55, desc:"Country Music Association recognition. Career-defining.",      famePerk:22, repPerk:30, money:20000},
+  {id:"country_record",name:"Country Record of the Year",fameReq:0,repReq:0,desc:"The country jury's leading release.",famePerk:16,repPerk:18,money:10000},
+  {id:"blues_record",name:"Blues Record of the Year",fameReq:0,repReq:0,desc:"The blues jury's leading release.",famePerk:16,repPerk:18,money:10000},
   {id:"grammy",        name:"Grammy Award",                        fameReq:70, repReq:65, desc:"The ultimate. Your name is in music history.",               famePerk:30, repPerk:35, money:50000},
 ];
 
@@ -4355,6 +4357,7 @@ export type PlaylistTier = "none" | "discovery" | "editorial" | "flagship";
 
 export interface CatalogEntry {
   market?: import("./gameSystems/musicMarket").MarketResult;
+  awardPeak?:number;
   foldedInto?: string;
   singleHistory?: {index:number; week:number}[];
   master?: Master;
@@ -5188,6 +5191,7 @@ export interface GameState {
   activeBrandDeals: ActiveBrandDeal[];
   lastAwardWeek?: number;
   awardsWon: string[];
+  awardState?: import("./gameSystems/awards").AwardState;
   playlistBoost: number;
   criticReviews: CriticReview[];
   revenueHistory: Record<string, { week: number; streams: number; income: number }[]>;

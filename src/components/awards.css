@@ -1,0 +1,11 @@
+.awards-desk, .awards-grid { display:grid; gap:12px; min-width:0; }
+.awards-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr)); }
+.awards-desk .card { min-width:0; overflow-wrap:anywhere; }
+.awards-grid .card { display:flex; flex-direction:column; align-items:stretch; }
+.awards-desk h2, .awards-desk h3 { margin:6px 0; line-height:1.25; color:var(--text); }
+.awards-desk p, .awards-desk ol { font-size:13px; line-height:1.5; margin:6px 0 12px; color:var(--muted2); }
+.awards-desk ol { padding-left:20px; }
+.awards-desk li { padding:6px 0; border-bottom:1px solid var(--border); }
+.awards-desk li span { float:right; font-family:var(--mono); color:var(--amber); }
+.awards-desk select { width:100%; margin-top:auto; background:var(--bg3); color:var(--text); border:1px solid var(--border); border-radius:var(--radius-sm); font-size:14px; padding:10px; }
+.awards-desk .btn { white-space:normal; height:auto; min-height:42px; }

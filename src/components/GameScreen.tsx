@@ -155,6 +155,7 @@ const s = game.state;
   const tierName = CAREER_TIERS[getCareerTierIdx(s.fame)]?.name || "Independent Artist";
 
   const alertCount = (id: TabId) =>
+    id === "career" && !s.awardState?.season?.campaign ? (s.awardState?.season?.ballots.filter(b=>b.nominees.some(n=>n.player)).length??0) :
     id === "office" ? officeAlerts : id === "live" ? liveAlerts : id === "music" ? musicAlerts : 0;
 
   return (

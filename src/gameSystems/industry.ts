@@ -16,6 +16,9 @@ export interface IndustryAct {
   tour: number;
   albums: number;
   wins: number;
+  awardPeak?: number;
+  trophies?:number;
+  awardWeek?:number;
 }
 interface Bulletin { week: number; headline: string; body: string }
 export interface Industry {
@@ -145,6 +148,7 @@ export function tickIndustry(s:GameState, asDemand=false) {
       report(w,a.name+" opens in "+tourCity(a,w.week),"An eight-week run behind “"+a.title+"” will close in "+tourCity(a,w.week+7)+".");
     }
     if (w.week<a.next) return;
+    a.awardPeak=0;
     a.albums++;
     a.title=recordName(i,a.albums,w.seed);
     a.quality=35+Math.floor(r(6)*65);

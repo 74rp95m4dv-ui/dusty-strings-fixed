@@ -1,3 +1,4 @@
+import { awardDates, prize } from "./gameSystems/awards";
 import { GameState, hasStreaming, buildChart, getTheme, fmtMoney, MANAGERS, fmtDuration, fmtPercent } from "./gameLogic";
 import { getSceneHeadlineEvents } from "./gameSystems/livingScene";
 
@@ -692,14 +693,6 @@ function playerStories(s: GameState): NewspaperStory[] {
     headline:`${me.toUpperCase()}'S LABEL DEAL CONTINUES TO PAY OFF`,
     byline:`By ${pick(REPORTERS)}`,
     body:`Insiders describe the relationship as "productive, mostly." The next album is reportedly already in pre-production.`});
-  if ((s.awardsWon ?? []).length > 0 && s.week % 8 === 0) {
-    const a = s.awardsWon[s.awardsWon.length - 1];
-    out.push({ section:"Front Page", isPlayer:true,
-      headline:`${me.toUpperCase()} STILL RIDING ${a.toUpperCase()} BUZZ`,
-      byline:`By ${pick(REPORTERS)}`,
-      body:`The recognition continues to open doors. Bookings, press requests, and label interest are all reportedly up.`});
-  }
-
   if (s.activePromotion && s.week % 4 === 0) {
     out.push({ section:"Industry", isPlayer:true,
       headline:`${me.toUpperCase()} CAMPAIGN DRAWS INDUSTRY ATTENTION`,
@@ -945,6 +938,23 @@ function milestone(me: string, title: string, body: string): NewspaperStory {
        used.add(key);
        stories.push(story);
        return true;
+     }
+
+     const dates=awardDates(s.week);
+     const ceremony=s.week===dates.ceremony;
+     const awards=ceremony?s.awardState?.history[0]:s.awardState?.season;
+     if(awards && awards.year===dates.year && (ceremony || s.week===dates.nominations)) {
+       const list=awards.ballots.filter(b=>b.nominees.length);
+       const mine=list.filter(b=>ceremony?b.nominees[0].player:b.nominees.some(n=>n.player));
+       const headline=mine.length
+         ? s.artistName+(ceremony?" wins ":" nominated for ")+mine.map(b=>prize(b.category).name).join(", ")
+         : dates.year+(ceremony?" jury names the winners":" awards shortlist announced");
+       const body=list.map(b=>{
+         const n=b.nominees[0];
+         const upset=ceremony && b.nominees.some(other=>other.merit>n.merit);
+         return n.artist+(ceremony?(upset?" pulls off an upset in ":" wins "):" leads the field for ")+prize(b.category).name+" with “"+n.title+"”.";
+       }).join(" ");
+       if(body) tryAdd({section:"Front Page",headline,body,byline:"Awards desk",isPlayer:mine.length>0});
      }
 
      // Player stories are selective: the paper is about the whole Nashville

@@ -44,7 +44,7 @@ export function IndustryDesk({s}:{s:GameState}) {
         {page==="Artists" && (results.length ? results.map(a=><article key={a.name}>
           <small>{a.genre} · {a.label} · {a.retired!==null?"Retired":tourCity(a,s.week) || "Off the road"}</small>
           <strong>{a.name} · {fmt(a.reach)} weekly reach</strong>
-          <span>“{a.title}” · {a.albums} {a.albums===1?"album":"albums"} · {a.wins} {a.wins===1?"week":"weeks"} at No. 1</span>
+          <span>“{a.title}” · {a.albums} {a.albums===1?"album":"albums"} · {a.wins} {a.wins===1?"week":"weeks"} at No. 1 · {a.trophies??0} awards</span>
           {a.retired===null && <span>Next album in week {a.next} · Fame {Math.round(a.fame)}/100</span>}
         </article>):<p>No matching artists.</p>)}
         {page==="No. 1 history" && (w.leaders.length ? w.leaders.map(n=><article key={n.week}>

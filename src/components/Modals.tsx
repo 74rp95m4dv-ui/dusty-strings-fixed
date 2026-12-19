@@ -5,6 +5,7 @@ import { formatNewspaperDate } from "../newspaperFormat";
 import SignComponent from "./SignComponent";
 import { ReleaseCinematic } from "./CinematicModals";
 
+import {prize} from "../gameSystems/awards";
 import {WeekReport} from "./CareerCalendar";
 export function TourAftercareModal({ state, doResolveTourAftercare }: any) {
   const aftercare = state.pendingTourAftercare;
@@ -223,13 +224,19 @@ export function SigningModal({ state, doCloseSigningPresentation }: any) {
 
 export function AwardModal({ state, doCloseAwardPresentation }: any) {
   const pres = state.awardPresentation;
+  const awards=(state as GameState).awardState?.history[0];
+  const wins=awards?.ballots.filter(b=>b.nominees[0]?.player)??[];
   if (!pres) return null;
   return (
     <div className="modal-overlay" onClick={doCloseAwardPresentation}>
       <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-title">Award Won</div>
+        <div className="modal-title">{awards?.year} · {wins.length>1?wins.length+" awards won":"Award Won"}</div>
         
-        <div className="signing-title">{pres.name}</div>
+        {wins.length?wins.map(b=><div className="card-sm" key={b.category} style={{marginBottom:8}}>
+          <div className="home-eyebrow">{prize(b.category).name}</div>
+          <strong>{b.nominees[0].title}</strong>
+          <div className="tip-text">{b.nominees[0].votes} jury points{b.streak?" · "+b.streak+" years running":""}</div>
+        </div>):<div className="signing-title">{pres.name}</div>}
         <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12, fontStyle: "italic" }}>
           {pres.desc}
         </div>

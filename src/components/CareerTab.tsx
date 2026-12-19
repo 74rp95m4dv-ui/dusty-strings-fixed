@@ -1,3 +1,4 @@
+import Awards from "./Awards";
 import {StoryJournal} from "./StoryScreen";
 import { useState } from "react";
 import {
@@ -10,12 +11,12 @@ import { formatNewspaperDate } from "../newspaperFormat";
 import type { GameController } from "../useGameState";
 import ScenePanel from "./scene/ScenePanel";
 
-type CareerSubtab = "stories" | "overview" | "scene" | "ledger" | "press" | "legacy";
-type CareerTabProps = Pick<GameController, "state" | "openArchivedNewspaper" | "doSceneAction" | "doClaimScenePerk">;
+type CareerSubtab = "awards" | "stories" | "overview" | "scene" | "ledger" | "press" | "legacy";
+type CareerTabProps = Pick<GameController, "state" | "openArchivedNewspaper" | "doSceneAction" | "doClaimScenePerk" | "doAwardAction">;
 
-const CAREER_SUBTABS: ReadonlyArray<CareerSubtab> = ["overview", "scene", "stories", "ledger", "press", "legacy"];
+const CAREER_SUBTABS: ReadonlyArray<CareerSubtab> = ["overview", "awards", "scene", "stories", "ledger", "press", "legacy"];
 
-export default function CareerTab({ state, openArchivedNewspaper, doSceneAction, doClaimScenePerk }: CareerTabProps) {
+export default function CareerTab({ state, openArchivedNewspaper, doSceneAction, doClaimScenePerk, doAwardAction }: CareerTabProps) {
   const [sub, setSub] = useState<CareerSubtab>("overview");
   const tier = CAREER_TIERS[getCareerTierIdx(state.fame)];
   const nextTier = CAREER_TIERS[tier.idx + 1];
@@ -74,6 +75,7 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
         ))}
       </div>
 
+      {sub === "awards" && <Awards s={state} act={doAwardAction}/>}
       {sub === "stories" && <StoryJournal state={state} />}
       {sub === "overview" && (
         <div className="stagger-1 career-grid">
@@ -331,13 +333,14 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
 
           <section className="card" aria-label="Awards">
             <div className="card-title">Awards</div>
-            {state.awardsWon.length === 0 ? <div className="tip-text">None yet. Keep grinding!</div> : state.awardsWon.map(id => {
+            {state.awardsWon.length === 0 ? <div className="tip-text">None yet. Keep grinding!</div> : Array.from(new Set(state.awardsWon)).map(id => {
+              const wins=state.awardsWon.filter(a=>a===id).length;
               const award = AWARDS.find(item => item.id === id);
               return (
                 <div className="award-card" key={id}>
                   <div className="award-icon">✪</div>
                   <div className="award-info">
-                    <div className="award-name">{award?.name ?? id}</div>
+                    <div className="award-name">{award?.name ?? id}{wins>1?" × "+wins:""}</div>
                     <div className="award-desc">{award?.desc}</div>
                   </div>
                 </div>

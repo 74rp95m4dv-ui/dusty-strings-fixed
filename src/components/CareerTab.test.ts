@@ -11,6 +11,7 @@ describe("CareerTab", () => {
       openArchivedNewspaper: vi.fn(),
       doSceneAction: vi.fn(),
       doClaimScenePerk: vi.fn(),
+      doAwardAction: vi.fn(),
     }));
 
     expect(html).toContain("Career");

@@ -1,0 +1,44 @@
+.dsx.Team.planner .month{display:flex;align-items:center;justify-content:space-between;font:bold 23px Georgia}
+.dsx.Team.planner .month button{width:44px;color:var(--tint)}
+.dsx.Team.planner .dates{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0 19px;text-align:center}
+.dsx.Team.planner .dates small{padding:5px 0}
+.dsx.Team.planner .dates button{background:var(--dark);border:1px solid var(--line);height:52px;position:relative;padding-bottom:7px}
+.dsx.Team.planner .dates button[aria-pressed=true]{background:#362919;border-color:var(--tint);color:var(--tint)}
+.dsx.Team.planner .dates button:hover{border-color:var(--tint)}
+.dsx.Team.planner .dates button:disabled{opacity:.45;cursor:default}
+.dsx.Team.planner .dates i{position:absolute;bottom:6px;left:0;right:0;display:flex;justify-content:center;gap:4px}
+.dsx.Team.planner .dates u{width:6px;height:6px;border-radius:100%}
+.dsx.Team.planner .work{padding:16px 20px 30px}
+.dsx.Team.planner .month button{font-size:28px}
+.dsx.Team.planner .dates button{min-width:0;padding-inline:0}
+.dsx.Team.planner .dates u{background:currentColor}
+.dsx.Team.planner .legend{text-align:center;margin-bottom:14px}
+.dsx.Team.planner .work .warn{color:#fc9979}
+.dsx.Team.planner .work .due{color:var(--tint)}
+.dsx.Team.planner .work .booked{color:var(--green)}
+.planner .strip{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.planner .strip small{margin-right:auto}
+.planner .strip button{color:var(--tint)}
+.dsx.Team.planner .results{max-height:360px;padding:0}
+.dsx.Team.planner .results button{text-align:left;min-height:74px}
+.dsx.Team.planner .results img{height:62px;width:20%}
+.planner :is(h2,p){overflow-wrap:anywhere}
+.planner form input{display:block;width:100%;min-width:0;padding:10px;background:#100f0c;color:var(--ink);border:1px solid var(--line);margin:6px 0 14px}
+.planner-alert{padding:10px 16px;color:#efc585;background:#302318;border-left:3px solid}
+.planner{scroll-margin-top:70px}
+@media(max-width:800px){
+.dsx.Team.planner .work{padding:12px}
+.dsx.Team.planner .work h1{font-size:25px}
+.dsx.Team.planner .dates button{height:44px}
+.dsx.Team.planner .results{max-height:none}
+.dsx.Team.planner .booking-nav{gap:15px;justify-content:space-between}
+.dsx.Team.planner .figures{font-size:14px}
+}
+[data-room=career]:has(.planner){--cyan:#edbd73}
+[data-room=career]:has(.planner) :is(.ds-content,.ds-topbar){background:#100f0c;color:#f5e9d1}
+.dsx.Team.planner .dates button,.dsx.Team.planner .month button{text-align:center}
+.dsx.Team.planner .work{padding-inline:0}
+.dsx.Team.planner .sheet select{width:100%;margin:5px 0 14px;background:#100f0c;color:var(--ink);padding:9px;border:1px solid var(--line)}
+.dsx.Team.planner .stage img{width:100%}
+.dsx.Team.planner .strip{font-size:15px}
+@media(min-width:801px){.dsx.Team.planner .profile{position:sticky;top:12px}}

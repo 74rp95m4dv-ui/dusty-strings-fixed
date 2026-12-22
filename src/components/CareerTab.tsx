@@ -1,3 +1,4 @@
+import Planner from "./Planner";
 import Awards from "./Awards";
 import {StoryJournal} from "./StoryScreen";
 import { useState } from "react";
@@ -11,12 +12,12 @@ import { formatNewspaperDate } from "../newspaperFormat";
 import type { GameController } from "../useGameState";
 import ScenePanel from "./scene/ScenePanel";
 
-type CareerSubtab = "awards" | "stories" | "overview" | "scene" | "ledger" | "press" | "legacy";
-type CareerTabProps = Pick<GameController, "state" | "openArchivedNewspaper" | "doSceneAction" | "doClaimScenePerk" | "doAwardAction">;
+type CareerSubtab = "calendar" | "awards" | "stories" | "overview" | "scene" | "ledger" | "press" | "legacy";
+type CareerTabProps = Partial<Pick<GameController,"doPlan">> & Pick<GameController, "state" | "openArchivedNewspaper" | "doSceneAction" | "doClaimScenePerk" | "doAwardAction">;
 
-const CAREER_SUBTABS: ReadonlyArray<CareerSubtab> = ["overview", "awards", "scene", "stories", "ledger", "press", "legacy"];
+const CAREER_SUBTABS: ReadonlyArray<CareerSubtab> = ["overview", "calendar", "awards", "scene", "stories", "ledger", "press", "legacy"];
 
-export default function CareerTab({ state, openArchivedNewspaper, doSceneAction, doClaimScenePerk, doAwardAction }: CareerTabProps) {
+export default function CareerTab({ state, doPlan, openArchivedNewspaper, doSceneAction, doClaimScenePerk, doAwardAction }: CareerTabProps) {
   const [sub, setSub] = useState<CareerSubtab>("overview");
   const tier = CAREER_TIERS[getCareerTierIdx(state.fame)];
   const nextTier = CAREER_TIERS[tier.idx + 1];
@@ -62,10 +63,10 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
 
   return (
     <div className="animate-fadeIn">
-      <div className="pg-hd">
+      {sub!=="calendar" && <div className="pg-hd">
         <div className="pg-title">Career</div>
         <div className="tip-text">{state.artistName} · {state.city} · {state.genre}</div>
-      </div>
+      </div>}
 
       <div className="subtabs">
         {CAREER_SUBTABS.map(item => (
@@ -75,6 +76,7 @@ export default function CareerTab({ state, openArchivedNewspaper, doSceneAction,
         ))}
       </div>
 
+      {sub==="calendar" && doPlan && <Planner s={state} act={doPlan}/>}
       {sub === "awards" && <Awards s={state} act={doAwardAction}/>}
       {sub === "stories" && <StoryJournal state={state} />}
       {sub === "overview" && (

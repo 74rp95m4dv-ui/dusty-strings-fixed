@@ -1,6 +1,7 @@
 import {makeNight,playSet,autoSet,readRoom,Soundcheck,type Mode,type StageAction} from "./gameSystems/concert";
 import {tickStories,resolveStory,remember,storyPhoto,fitsCareer} from "./gameSystems/storyBook";
 import {finishBroadcast, type Response as RadioResponse} from "./gameSystems/onAirStory";
+import {changePlan, horizon, type PlanAction} from "./planner";
 import {calendar, commitments, itinerary, editRoute, outlook, performanceCost, type RouteEdit, type Launch} from "./calendar";
 import {studioProject,cancelBooking,cohesion,runStudio,syncStudio,note,refundProducer,producerQuote,roomRestriction} from "./production";
 import { chooseGear, micQuote, type StudioAction } from "./gameSystems/studioGear";
@@ -2677,6 +2678,12 @@ export function useGameState() {
     return requestLaunch(s,plan);
   }),[upd]);
 
+  const doPlan = useCallback((a:PlanAction)=>upd(s=>{
+    if(a.kind==="release")return shiftRelease(s,a.id,a.week);
+    changePlan(s,a);
+    return s;
+  }),[upd]);
+
   const cancelLaunch = useCallback((id:string)=>upd(s=>{
     calendar(s).launches=calendar(s).launches.filter(l=>l.id!==id);
     return s;
@@ -3510,7 +3517,7 @@ export function useGameState() {
     doAutoGenerateTracks,
     doTakeStudioBreak, doPushThrough, doCancelStudioChoice,
     doCloseTourWrapPresentation, doCloseSigningPresentation,
-    doRow, doWealth, doAwardAction, doCloseAwardPresentation, doCloseMilestonePresentation, doCloseSignaturePresentation,
+    doPlan, doRow, doWealth, doAwardAction, doCloseAwardPresentation, doCloseMilestonePresentation, doCloseSignaturePresentation,
     doSetSetlist,
     doAcceptOpeningAct, doDismissOpeningActOffers,
     doAcceptFestival, doDismissFestivalOffers,
@@ -3521,6 +3528,19 @@ export function useGameState() {
 
 /** Public, type-only contract between the state hook and the primary game UI. */
 export type GameController = ReturnType<typeof useGameState>;
+
+export function shiftRelease(s:GameState,id:string,week:number){
+  const c=calendar(s);
+  const old=c.launches.find(l=>l.id===id);
+  if(!old||!Number.isInteger(week)||week<=s.week||week>s.week+horizon||old.week===week)return s;
+  const previous=c.launches;
+  const moved={...old,week};
+  c.launches=previous.filter(l=>l!==old);
+  requestLaunch(s,moved);
+  if(!c.launches.includes(moved))c.launches=previous;
+  else c.reminders=c.reminders?.map(k=>k===old.week+":release:"+id?week+":release:"+id:k);
+  return s;
+}
 
 export function requestLaunch(s:GameState,plan:Launch){
   const {week,id}=plan;

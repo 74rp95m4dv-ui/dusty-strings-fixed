@@ -4,6 +4,8 @@ import {miles} from "./gameSystems/prices";
 export type Launch = {id:string; week:number; lead:number; allocation?:CampaignAllocation; override?:boolean; format?:ReleaseFormat};
 export type CareerCalendar = {
   launches: Launch[];
+  notes?: import("./planner").Note[];
+  reminders?: string[];
   visibleWeek?: number;
   strain?: number;
   report?: {week:number; cities:string[]; missed:string[]; fans:number; energy:number; net:number; recovery:number};
@@ -15,6 +17,10 @@ export function calendar(s:GameState) {
 
 export function normalizeCalendar(s:GameState) {
   const c=calendar(s);
+  if(c.notes)c.notes=Array.isArray(c.notes)?c.notes.filter(n=>n&&typeof n.id==="string"&&/^\d{1,12}$/.test(n.id)&&
+    typeof n.title==="string"&&n.title.trim()&&Number.isInteger(n.week)&&n.week>=s.week&&n.week<=s.week+52&&
+    Number.isInteger(n.day)&&n.day>=1&&n.day<=7):[];
+  if(c.reminders)c.reminders=Array.isArray(c.reminders)?c.reminders.filter(k=>typeof k==="string"&&Number(k.split(":")[0])>=s.week):[];
   const ids=new Set<string>();
   c.launches=(Array.isArray(c.launches)?c.launches:[]).filter(l=>{
     if(!l || !Number.isInteger(l.week) || l.week<=s.week || ids.has(l.id) ||

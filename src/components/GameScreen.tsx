@@ -1,3 +1,4 @@
+import {alerts} from "../planner";
 import {Performance} from "./Concert";
 import {StoryScreen} from "./StoryScreen";
 import {OnAir} from "./OnAir";
@@ -202,6 +203,7 @@ const s = game.state;
       {/* Main Content */}
       <main key={tab} className="ds-content">
         <div key={tab} className="ds-page">
+          {tab==="home" && alerts(s).map(e=><p key={e.key} className="planner-alert">Calendar reminder · {e.week===s.week?"This week":"Next week"} · {e.title} — {e.detail}</p>)}
           {tab === "home" && (
             <DashboardTab obscured={!!drawer}
               {...game}

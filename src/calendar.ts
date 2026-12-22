@@ -105,7 +105,7 @@ export type RoadWeek={commitments:number;week:number;dates:Night[];rest:boolean;
 export function commitments(s:GameState,week:number) {
   const opening=s.activeOpeningAct && week-s.week<=s.activeOpeningAct.showsCount-s.openingActProgress ? 1 : 0;
   const appearance=week===s.week+1 && ["live_appearance","radio_push"].includes(s.activePromotion?.pendingAction??"") ? 1 : 0;
-  return Math.min(7,opening+appearance+(s.festivalBookings??[]).filter(f=>!f.completed&&f.performanceWeek===week).length);
+  return Math.min(7,(week===s.week+1?s.musicRow?.used??0:0)+opening+appearance+(s.festivalBookings??[]).filter(f=>!f.completed&&f.performanceWeek===week).length);
 }
 export function itinerary(s:GameState):RoadWeek[]{
   const active=s.tourActive, stops=active?.shows??s.tourQueue;

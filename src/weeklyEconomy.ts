@@ -1,3 +1,4 @@
+import { rowIncome } from "./gameSystems/musicRow";
 import { wealthFlow } from "./gameSystems/wealth";
 import { livingAdjustment, taxDue, liability } from "./gameSystems/career";
 import { fund, rent, schedule } from "./production";
@@ -67,7 +68,7 @@ export function forecastRecurringEconomy(state: GameState) {
   const tax=taxDue(state);
   const tourPayments=due("Tour settlement");
   const wealth=wealthFlow(state.wealth);
-  return { wealth, tax, tourPayments, market: roundCash(market), brands: roundCash(brands), royalty, merch, overhead, manager, studio, studioFund: session?.fromFund ?? (p && p.weeksLeft>0 ? Math.min(fund(state,p),rent(state,p)) : 0), loanPayment, lodging, net: roundCash(wealth.net + market + tourPayments - tax + brands + royalty + merch - overhead - manager - studio - loanPayment - lodging) };
+  return { musicRow:rowIncome(state), wealth, tax, tourPayments, market: roundCash(market), brands: roundCash(brands), royalty, merch, overhead, manager, studio, studioFund: session?.fromFund ?? (p && p.weeksLeft>0 ? Math.min(fund(state,p),rent(state,p)) : 0), loanPayment, lodging, net: roundCash(rowIncome(state) + wealth.net + market + tourPayments - tax + brands + royalty + merch - overhead - manager - studio - loanPayment - lodging) };
 }
 
 /** Full weeks affordable on booked receipts and current fixed commitments.
@@ -99,7 +100,7 @@ export function cashRunway(state: GameState) {
       studio = rental-covered;
     }
     const dueTax=state.career && i===1+(13-state.week%13)%13 ? dollars(liability(state)-state.career.paid) : 0;
-    cash = roundCash(cash + next.wealth.net - dueTax + receipts + next.merch - next.overhead - next.manager
+    cash = roundCash(cash + rowIncome(state,i) + next.wealth.net - dueTax + receipts + next.merch - next.overhead - next.manager
       - next.lodging - payment - studio);
     if (cash < 0) return i-1;
   }
@@ -142,6 +143,8 @@ export function buildWeeklyEconomyLedger(before: GameState, after: GameState, ba
   add(income, "Opening shows", openingIncome);
   add(income, "Festivals", festivalPay);
   add(income, "Street performance", base.streetPerformanceIncome ?? 0);
+  add(income,"Session work",(after.musicRow?.fees??0)-(before.musicRow?.fees??0));
+  add(income,"Publishing draw",(after.musicRow?.draws??0)-(before.musicRow?.draws??0));
   const assets=wealthFlow(before.wealth);
   add(income,"Studio rentals",assets.income);
   add(costs,"Studio upkeep",assets.upkeep);

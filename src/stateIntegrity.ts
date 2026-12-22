@@ -1,3 +1,4 @@
+import { normalizeRow } from "./gameSystems/musicRow";
 import { normalizeWealth } from "./gameSystems/wealth";
 import {syncStudio} from "./production";
 import { CITIES, type GameState } from "./gameLogic";
@@ -217,6 +218,7 @@ export function normalizeGameState(state: GameState): GameState {
     }
   }
   normalizeWealth(state);
+  normalizeRow(state);
   syncStudio(state);
   if (!state.tourActive || !state.pendingTourAftercare || !cityNames.has(state.pendingTourAftercare.cityName)) state.pendingTourAftercare = null;
   else if (state.pendingTourAftercare.showsPlayed !== undefined) {

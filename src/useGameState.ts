@@ -87,6 +87,7 @@ import {
 import { generateNashvilleTimes } from "./nashvilleTimes";
 import { clearGameState, loadGameState, replaceGameState, restoreBackupToPrimary, saveGameState } from "./persistence";
 import { createSimulation, normalizeSimulation, withSimulationRandom } from "./simulation";
+import { rowAction, settleRow, type RowAction } from "./gameSystems/musicRow";
 import { transactWealth, settleWealth, type WealthAction } from "./gameSystems/wealth";
 import { awardAction, retainAwardsEntries, tickAwards, type AwardAction } from "./gameSystems/awards";
 import { recoverDemand, settleMarket } from "./gameSystems/musicMarket";
@@ -1329,7 +1330,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
 
   // ── Publishing Deal Accounting ──
   const totalStreams = s.catalog.reduce((sum, t) => sum + t.weeklyStreams, 0);
-  const grossPublishingRev = s.finance?dollars(marketIncome.writing):Math.floor(totalStreams * 0.0012);
+  const grossPublishingRev = settleRow(s,prev) + (s.finance?dollars(marketIncome.writing):Math.floor(totalStreams * 0.0012));
   const labelPublishingCut = s.currentLabel ? clamp(s.currentLabel.publishingCut ?? 0, 0, 1) : 0;
   const labelPublishingShare = (s.finance ? roundCash : Math.floor)(grossPublishingRev * labelPublishingCut);
   const publishingAfterLabel = Math.max(0, grossPublishingRev - labelPublishingShare);
@@ -1337,7 +1338,7 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   if (s.currentPublishing) {
     const earned=roundCash(publishingAfterLabel*s.currentPublishing.artistSplit);
     const remaining=Math.max(0,s.currentPublishing.advance-s.currentPublishing.advanceRecouped);
-    const acct = s.finance ? {artistShare:Math.max(0,roundCash(earned-remaining)),recouped:Math.min(remaining,earned),isRecouped:earned>=remaining}
+    const acct = s.finance || s.currentPublishing.id==="row-staff" ? {artistShare:Math.max(0,roundCash(earned-remaining)),recouped:Math.min(remaining,earned),isRecouped:earned>=remaining}
       :runPublishingAccounting(s.currentPublishing, publishingAfterLabel);
     publishingArtistShare = acct.artistShare;
     s.currentPublishing.advanceRecouped = roundCash(s.currentPublishing.advanceRecouped + acct.recouped);
@@ -3183,6 +3184,10 @@ export function useGameState() {
     return s;
   }),[upd]);
 
+  const doRow=useCallback((action:RowAction)=>upd(s=>{
+    if(!rowAction(s,action))s.pendingEvent={msg:"That Music Row action is unavailable. Check your calendar, energy and cash.",type:"bad"};
+    return s;
+  }),[upd]);
   const doWealth=useCallback((action:WealthAction)=>upd(s=>{
     if(!transactWealth(s,action))s.pendingEvent={msg:"That purchase or schedule is no longer available. Check your cash and studio bookings.",type:"bad"};
     return s;
@@ -3505,7 +3510,7 @@ export function useGameState() {
     doAutoGenerateTracks,
     doTakeStudioBreak, doPushThrough, doCancelStudioChoice,
     doCloseTourWrapPresentation, doCloseSigningPresentation,
-    doWealth, doAwardAction, doCloseAwardPresentation, doCloseMilestonePresentation, doCloseSignaturePresentation,
+    doRow, doWealth, doAwardAction, doCloseAwardPresentation, doCloseMilestonePresentation, doCloseSignaturePresentation,
     doSetSetlist,
     doAcceptOpeningAct, doDismissOpeningActOffers,
     doAcceptFestival, doDismissFestivalOffers,

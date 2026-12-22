@@ -5193,6 +5193,7 @@ export interface GameState {
   activeBrandDeals: ActiveBrandDeal[];
   lastAwardWeek?: number;
   awardsWon: string[];
+  musicRow?: import("./gameSystems/musicRow").MusicRow;
   wealth?: Wealth;
   awardState?: import("./gameSystems/awards").AwardState;
   playlistBoost: number;

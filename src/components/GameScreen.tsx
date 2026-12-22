@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { getCareerTierIdx, CAREER_TIERS, getMarketEra, hasStreaming, type LabelOffer } from "../gameLogic";
 import type { GameController } from "../useGameState";
 import DashboardTab from "./DashboardTab";
+import MusicRowTab from "./MusicRowTab";
 import WealthTab from "./WealthTab";
 import CareerTab from "./CareerTab";
 import MusicTab from "./MusicTab";
@@ -31,10 +32,11 @@ import SettingsModal from "./SettingsModal";
 import Dialog from "./ui/Dialog";
 import Icon, { type IconName } from "./ui/Icon";
 
-export type TabId = "wealth" | "streaming" | "home" | "career" | "music" | "office" | "live";
+export type TabId = "row" | "wealth" | "streaming" | "home" | "career" | "music" | "office" | "live";
 
 const TABS: ReadonlyArray<{ id: TabId; label: string; icon: IconName }> = [
   { id: "home", label: "Home", icon: "home" },
+  { id:"row", label:"Music Row", icon:"row" },
   { id: "music", label: "Studio", icon: "studio" },
   { id: "streaming", label: "Streaming", icon: "streaming" },
   { id: "live", label: "Live", icon: "live" },
@@ -207,6 +209,7 @@ const s = game.state;
               onSwitchTab={go}
             />
           )}
+          {tab === "row" && <MusicRowTab state={s} doRow={game.doRow}/>}
           {tab === "wealth" && <WealthTab state={s} doWealth={game.doWealth}/>}
           {tab === "career" && <CareerTab {...game} />}
           {(tab === "music"||tab==="streaming") && <MusicTab selectedId={releaseId} showRelease={id=>{go("music");setReleaseId(id)}} initialView={tab==="streaming"?"insights":destination==="songbook"?"songbook":"workspace"} navigate={go} {...game} studioOpen={drawer==="studio"} onOpenDrawer={openDrawer} />}

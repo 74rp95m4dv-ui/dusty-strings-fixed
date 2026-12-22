@@ -1,0 +1,44 @@
+[data-room=row] {--cyan:#edbd73}
+[data-room=row] .ds-content,[data-room=row] .ds-topbar{background:#100f0c;color:#f5e9d1}
+[data-room=row] .ds-page{padding:0}
+.dsx.Team.music-row {
+  --bg:#100f0c;--ink:#f5e9d1;--tint:#edbd73;--line:#41382c;--dark:#1b1813;
+  --soft:#c0b49e;--green:#a6ceaa;--pad:clamp(20px,4vw,74px);
+  color-scheme:dark;color:var(--ink);background:var(--bg)
+}
+.music-row *{box-sizing:border-box}
+.dsx.Team.music-row .work{width:100%;padding-inline:var(--pad)}
+.dsx.Team.music-row .sheet h2{margin:7px 0 10px}
+.dsx.Team.music-row .sheet p{line-height:1.5}
+.dsx.Team.music-row .stage img{padding:8px 0}
+.dsx.Team.music-row .stage small{background:#1b1813ad;padding:3px 6px;border-radius:3px}
+.dsx.Team.music-row .figures{gap:5px}
+.dsx.Team.music-row .figures div{min-width:0;overflow-wrap:anywhere}
+.dsx.Team.music-row .commit{min-height:45px}
+.dsx.Team.music-row .work .under{color:var(--tint);font-size:15px;display:block}
+.dsx.Team.music-row .sheet label{font:15px Georgia;color:var(--soft)}
+.dsx.Team.music-row .sheet :is(input,select){font:16px Georgia;border-radius:5px}
+.dsx.Team.music-row .results{scrollbar-width:thin;max-height:clamp(370px,calc(100dvh - 420px),715px)}
+.dsx.Team.music-row .work .row-steps{display:flex;align-items:center;gap:7px;font:11px Consolas,monospace;letter-spacing:.07em;text-transform:uppercase;color:#b9a98e;margin-top:14px}
+.row-steps span:not(:last-child){display:flex;align-items:center;flex:1;gap:7px;white-space:nowrap}
+.row-steps span:not(:last-child):after{content:"";height:1px;flex:1;background:var(--line)}
+.row-steps .active{color:var(--tint);font-weight:bold}
+.music-row .row-history{margin-top:22px;border-top:1px solid var(--line);padding:18px 0}
+.music-row .row-mobile{display:none}
+.music-row .find select,.music-row .sheet select{appearance:auto}
+.music-row summary{color:var(--tint);cursor:pointer}
+@media(max-width:900px){
+  .ds-rail__nav .ds-nav{width:14.285%;font-size:clamp(10px,2.65vw,13px)}
+  .ds-nav[data-tab=row] .ds-nav__label{white-space:nowrap;letter-spacing:-.035em}
+}
+@media(max-width:800px){
+  .music-row .row-mobile{display:inline}
+  .dsx.Team.music-row .find{grid-template-columns:minmax(0,1fr) 111px}
+  .dsx.Team.music-row .find select{font-size:14px;padding-inline:7px}
+  .dsx.Team.music-row .work{padding-inline:14px}
+  .dsx.Team.music-row .work .row-steps{font-size:9px;gap:3px}
+  .dsx.Team.music-row .figures{font-size:15px}
+  .dsx.Team.music-row .results{max-height:none}
+  .dsx.Team.music-row .booking-nav{justify-content:space-between;gap:5px}
+  .dsx.Team.music-row .sheet small{font-size:10px}
+}

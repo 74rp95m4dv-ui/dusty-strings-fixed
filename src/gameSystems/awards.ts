@@ -4,7 +4,22 @@ import { addMomentum } from "./career";
 export const categories = ["local_pick","breakthrough","critics_choice","country_record","blues_record","grammy"] as const;
 export type Category = typeof categories[number];
 export const prize = (id:Category)=>AWARDS.find(a=>a.id===id)!;
-export const campaignCost=500;
+export const campaigns=[
+  ["Interview","Industry interviews","Trade radio",500,4,"Tell the story behind your record on three morning shows. Stations send the tapes to academy voters."],
+  ["Listening","Listening party","Academy members",2500,9,"Host a private playback in Nashville and take questions from the voting members."],
+  ["Press","National press","Magazine covers",10000,12,"Bring the band to a week of cover shoots and take readers behind the scenes."],
+  ["Gala","Full awards campaign","National showcase",25000,18,"Play the gala, host a press dinner and send a record to every voter."]
+] as const;
+export const campaignCost=campaigns[0][3];
+export function campaignPlan(ids:number[]){
+  const cost=ids.reduce((v,i)=>v+campaigns[i][3],0);
+  const fatigue=Math.max(0,ids.length-2)*19;
+  const bonus=ids.reduce((v,i)=>v+campaigns[i][4],0)-fatigue;
+  return {cost,bonus,fatigue};
+}
+export function fundedBonus(season:Season){
+  return season.events?campaignPlan(season.events).bonus:season.campaign?3:0;
+}
 export const rules: Record<Category,string> = {
   local_pick:"Any release. Hometown standing and quality count most.",
   breakthrough:"First three years after debut or fame below 45. Equal weight for quality and reach. One career win.",
@@ -45,6 +60,7 @@ interface Season {
   year:number;
   ballots:Ballot[];
   campaign?:Category;
+  events?:number[];
   closed?:boolean;
 }
 export interface AwardState {
@@ -53,7 +69,7 @@ export interface AwardState {
   season?:Season;
   history:Season[];
 }
-export type AwardAction = {kind:"enter"; category:Category; release:string} | {kind:"campaign";category:Category};
+export type AwardAction = {kind:"enter"; category:Category; release:string} | {kind:"campaign";category:Category;events?:number[]};
 
 function ensure(s:GameState) {
   const a:AwardState=s.awardState??={choices:{},previous:[],history:[]};
@@ -168,11 +184,15 @@ export function awardAction(s:GameState,action:AwardAction) {
     a.choices[c]=action.release;
     return;
   }
+  const ids=action.events;
+  if(ids && (!ids.length || new Set(ids).size!==ids.length || ids.some(i=>!Number.isInteger(i)||!campaigns[i]))) return;
+  const cost=ids?campaignPlan(ids).cost:campaignCost;
   const current=a.season;
   if(!current || current.year!==d.year || current.closed || current.campaign || s.week<d.nominations ||
-    s.week>=d.ceremony || s.money<campaignCost || !current.ballots.find(b=>b.category===c)?.nominees.some(n=>n.player)) return;
+    s.week>=d.ceremony || s.money<cost || !current.ballots.find(b=>b.category===c)?.nominees.some(n=>n.player)) return;
   current.campaign=c;
-  s.money-=campaignCost;
+  if(ids) current.events=[...ids];
+  s.money-=cost;
   s.log.unshift({week:s.week,msg:"Awards campaign · "+prize(c).name,type:"neutral"});
 }
 
@@ -201,7 +221,7 @@ export function tickAwards(s:GameState):AwardPresentation|null {
   const wins:Category[]=[];
   for(const b of season.ballots) {
     for(const n of b.nominees) {
-      const bonus=n.player && season.campaign===b.category?3:0;
+      const bonus=n.player && season.campaign===b.category?fundedBonus(season):0;
       const vote=jury(s.simulation.seed,d.year+b.category+n.key);
       n.votes=Math.round((n.merit+bonus+12*(vote-.5))*10)/10;
     }
@@ -244,5 +264,5 @@ export function tickAwards(s:GameState):AwardPresentation|null {
   s.lastAwardWeek=s.week;
   const name=trophies.map(t=>t.name).join(" · ");
   s.log.unshift({week:s.week,msg:d.year+" awards · "+name,type:"great"});
-  return {id:wins[0],week:s.week,name,desc:"The "+d.year+" jury results are in Career → Awards.",famePerk,repPerk,money};
+  return {id:wins[0],week:s.week,name,desc:"The "+d.year+" jury results are in Career → Awards. New pressings in Studio → Catalog get 25% more demand for four weeks.",famePerk,repPerk,money};
 }

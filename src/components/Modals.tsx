@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import {art} from "../art";
+import { useEffect, useRef, useState } from "react";
 import { fmt, fmtMoney, type GameState } from "../gameLogic";
 import type { LetterToEditor, NewspaperIssue, NewspaperStory } from "../nashvilleTimes";
 import { formatNewspaperDate } from "../newspaperFormat";
@@ -223,24 +224,39 @@ export function SigningModal({ state, doCloseSigningPresentation }: any) {
 }
 
 export function AwardModal({ state, doCloseAwardPresentation }: any) {
+  const [opened,reveal]=useState(false);
   const pres = state.awardPresentation;
   const awards=(state as GameState).awardState?.history[0];
   const wins=awards?.ballots.filter(b=>b.nominees[0]?.player)??[];
+  const nominated=awards?.ballots.filter(b=>b.nominees.some(n=>n.player))??[];
   if (!pres) return null;
+  if(!opened&&nominated.length)return <div className="modal-overlay">
+    <div className="modal-box" role="dialog" aria-label="Awards night" style={{background:"#191510",color:"#f5e9d1",textAlign:"center"}}>
+      <div className="home-eyebrow">{awards?.year} · Awards night</div>
+      <img alt="" src={art("/ridgeline/Ballot.png")} style={{width:"100%",height:"24vh",objectFit:"contain"}}/>
+      <h2>{nominated.length} {nominated.length===1?"nomination":"nominations"}</h2>
+      <p>{nominated.map(b=>prize(b.category).name).join(" · ")}</p>
+      <button className="btn btn-block" style={{background:"#edbd73",color:"#191510",marginTop:16}} onClick={()=>reveal(true)}>Open envelope</button>
+    </div>
+  </div>;
   return (
     <div className="modal-overlay" onClick={doCloseAwardPresentation}>
-      <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-title">{awards?.year} · {wins.length>1?wins.length+" awards won":"Award Won"}</div>
+      <div className="modal-box" style={{background:"#191510",color:"#f5e9d1",maxHeight:"85dvh",overflowY:"auto"}} onClick={(e) => e.stopPropagation()}>
+        <div className="modal-title">{awards?.year} · {!wins.length?"Final results":wins.length>1?wins.length+" awards won":"Award Won"}</div>
         
+        {wins.length>0&&<img alt="" src={art("/ridgeline/Laurel.png")} style={{width:"100%",height:"19vh",objectFit:"contain"}}/>}
         {wins.length?wins.map(b=><div className="card-sm" key={b.category} style={{marginBottom:8}}>
           <div className="home-eyebrow">{prize(b.category).name}</div>
           <strong>{b.nominees[0].title}</strong>
           <div className="tip-text">{b.nominees[0].votes} jury points{b.streak?" · "+b.streak+" years running":""}</div>
-        </div>):<div className="signing-title">{pres.name}</div>}
+        </div>):nominated.map(b=><div className="card-sm" key={b.category}>
+          <div className="home-eyebrow">{prize(b.category).name}</div>
+          <strong>{b.nominees[0].artist} · {b.nominees[0].title}</strong>
+        </div>)}
         <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 12, fontStyle: "italic" }}>
           {pres.desc}
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
+        {wins.length>0&&<div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
           <div className="card-sm" style={{ textAlign: "center" }}>
             <div className="tip-text">Cash Prize</div>
             <div className="text-sage" style={{ fontSize: 18, fontWeight: 700 }}>{fmtMoney(pres.money)}</div>
@@ -249,7 +265,7 @@ export function AwardModal({ state, doCloseAwardPresentation }: any) {
             <div className="tip-text">Fame Boost</div>
             <div style={{ fontSize: 18, fontWeight: 700, color: "var(--amber)" }}>+{pres.famePerk}</div>
           </div>
-        </div>
+        </div>}
         <div className="modal-footer">
           <button className="btn btn-lime btn-block" onClick={doCloseAwardPresentation}>Continue</button>
         </div>

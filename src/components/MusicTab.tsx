@@ -1,3 +1,4 @@
+import {BackCatalog} from "./BackCatalog";
 import { IndustryDesk, ReleaseTraffic } from "./IndustryDesk";
 import {outlook} from "../calendar";
 import {Analytics,Sleeve} from "./Records";
@@ -11,7 +12,7 @@ import type { GameController } from "../useGameState";
 const DEFAULT_ALLOCATION: CampaignAllocation = { streaming: 25, radio: 25, press: 25, live: 25 };
 
 type MusicTabProps = Pick<GameController,
-  "state" | "doStudioGear" | "doReleaseProject" |
+  "state" | "doPressEdition" | "doStudioGear" | "doReleaseProject" |
   "doSubmitLabelRelease" | "doReviseLabelSubmission" | "doDeleteUnreleased" |
   "doReissueRelease" | "doFocusPromotion"
 > & Partial<Pick<GameController,"prepareSingle"|"cancelLaunch">> & { initialView?:"workspace"|"songbook"|"insights"; selectedId?:string; showRelease?:(id:string)=>void; navigate?:(tab:"music"|"streaming",sub?:"songbook")=>void; studioOpen?: boolean; onOpenDrawer: (drawer: "promote"|"studio") => void };
@@ -20,7 +21,7 @@ type MusicSelection = { kind: "unreleased"; id: string } | { kind: "release"; id
 
 export default function MusicTab(game: MusicTabProps) {
   const { state, doReleaseProject, doSubmitLabelRelease, doReviseLabelSubmission, doDeleteUnreleased, doReissueRelease, doFocusPromotion, onOpenDrawer } = game;
-  const [view, setView] = useState<"workspace" | "insights" | "songbook">(game.initialView??"workspace");
+  const [view, setView] = useState<"workspace" | "insights" | "songbook" | "catalog">(game.initialView??"workspace");
   const [selection, setSelection] = useState<MusicSelection | null>(game.selectedId?{kind:"release",id:game.selectedId}:null);
   const [releaseTarget, setReleaseTarget] = useState<UnreleasedProject | null>(null);
   const weeklyStreams = state.catalog.reduce((sum, item) => sum + (item.weeklyStreams || 0), 0);
@@ -57,7 +58,8 @@ export default function MusicTab(game: MusicTabProps) {
     <header className="music-header"><div><div className="pg-title">{view==="insights"?(streaming?"Streaming":"Charts"):"Studio"}</div><div className="tip-text">{view==="insights"?"Audience and catalog performance":"Sessions and discography"}</div></div><div className="deck"><Dial label="Energy" value={state.energy} /><Dial label="Hype" value={state.hype} /></div><div className="music-header-stat"><span>This week</span><strong>{fmt(weeklyStreams)}</strong><small>{fmtMoney(weeklyRevenue)}</small></div></header>
     <section className="music-insight-summary music-market-summary"><div><span>Market year</span><strong>{state.currentYear}</strong></div><div className="music-market-brief"><span>{era.name}</span><strong>{era.marketNote}</strong><small>{era.promotionNote}</small></div><div><span>Formats</span><strong>{era.formats.map(format => RELEASE_FORMATS[format].short).join(" · ")}</strong></div></section>
     {identity && <div className="tip-text" style={{ marginTop: 8 }}>Public identity: <b>{identity.title}</b> · {identity.perk}</div>}
-    <div className="music-switcher" role="tablist" aria-label="Studio views"><button role="tab" aria-selected={view === "workspace"} className={view === "workspace" ? "active" : ""} onClick={() => game.navigate && view==="insights" ? game.navigate("music") : setView("workspace")}>Sessions</button><button role="tab" aria-selected={view === "insights"} className={view === "insights" ? "active" : ""} onClick={() => game.navigate ? game.navigate("streaming") : setView("insights")}>{streaming ? "Streaming" : "Charts"}</button><button role="tab" aria-selected={view === "songbook"} className={view === "songbook" ? "active" : ""} onClick={() => game.navigate && view==="insights" ? game.navigate("music","songbook") : setView("songbook")}>Songbook</button></div>
+    <div className="music-switcher" role="tablist" aria-label="Studio views"><button role="tab" aria-selected={view === "workspace"} className={view === "workspace" ? "active" : ""} onClick={() => game.navigate && view==="insights" ? game.navigate("music") : setView("workspace")}>Sessions</button><button role="tab" aria-selected={view === "insights"} className={view === "insights" ? "active" : ""} onClick={() => game.navigate ? game.navigate("streaming") : setView("insights")}>{streaming ? "Streaming" : "Charts"}</button><button role="tab" aria-selected={view === "songbook"} className={view === "songbook" ? "active" : ""} onClick={() => game.navigate && view==="insights" ? game.navigate("music","songbook") : setView("songbook")}>Songbook</button><button role="tab" aria-selected={view==="catalog"} className={view==="catalog"?"active":""} onClick={()=>setView("catalog")}>Catalog</button></div>
+    {view==="catalog" && <BackCatalog s={state} act={game.doPressEdition}/>}
 
     {view === "workspace" && !selection && !game.studioOpen && <StudioRoom state={state} doStudioGear={game.doStudioGear} open={()=>game.onOpenDrawer("studio")}/>}
     {view === "workspace" && <div className="music-workspace-grid stagger-1">

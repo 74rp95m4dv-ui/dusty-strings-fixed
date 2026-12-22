@@ -1,3 +1,4 @@
+import {pressEdition,type PressOrder} from "./gameSystems/catalog";
 import {makeNight,playSet,autoSet,readRoom,Soundcheck,type Mode,type StageAction} from "./gameSystems/concert";
 import {tickStories,resolveStory,remember,storyPhoto,fitsCareer} from "./gameSystems/storyBook";
 import {finishBroadcast, type Response as RadioResponse} from "./gameSystems/onAirStory";
@@ -91,7 +92,7 @@ import { createSimulation, normalizeSimulation, withSimulationRandom } from "./s
 import { rowAction, settleRow, type RowAction } from "./gameSystems/musicRow";
 import {marketAction,captureShow,eligible, type MarketAction} from "./gameSystems/markets";
 import { transactWealth, settleWealth, type WealthAction } from "./gameSystems/wealth";
-import { awardAction, retainAwardsEntries, tickAwards, type AwardAction } from "./gameSystems/awards";
+import { awardDates, awardAction, retainAwardsEntries, tickAwards, type AwardAction } from "./gameSystems/awards";
 import { recoverDemand, settleMarket } from "./gameSystems/musicMarket";
 import { competingShow, ensureIndustry, launchFactor, recordLeader, tickIndustry } from "./gameSystems/industry";
 import { createGameEntityId, normalizeGameState } from "./stateIntegrity";
@@ -1167,8 +1168,13 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
       const ch=(CBACK as any)[t.lifecycle]??0.008;
       if (Math.random()<ch) {
         const [lo,hi]=(CRESTORE as any)[t.lifecycle]??[0.25,0.45];
+        const beforeRevival=t.weeklyStreams;
         const revived=Math.floor(t.peakStreams*(lo+Math.random()*(hi-lo)));
         t.weeklyStreams=s.regularFans===undefined ? revived : Math.max(t.weeklyStreams,revived);
+        if(s.week-t.releasedWeek>=26 && revived>beforeRevival && (t.type==="Album"||t.type==="Live Album")){
+          t.revival={week:s.week,previous:beforeRevival,count:(t.revival?.count??0)+1};
+          s.log.unshift({week:s.week,msg:t.title+" is finding new listeners. See Studio → Catalog.",type:"good"});
+        }
         t.comebackCooldown=12;
       }
     }
@@ -1663,9 +1669,15 @@ export function advanceCareerWeek(prev:GameState, accounting: WeeklyLedgerExtras
   if(wonAward) {
     addFame("Awards",s.fame-fameBeforeAwards);
     accounting.awardsIncome=(accounting.awardsIncome??0)+wonAward.money;
-    notifMsg="Award: "+wonAward.name;
+    notifMsg="The award results are in.";
     notifType="gold";
     s.awardPresentation=wonAward;
+  } else if(s.week===awardDates(s.week).ceremony){
+    const results=s.awardState?.history[0];
+    if(results?.year===awardDates(s.week).year && results.ballots.some(b=>b.nominees.some(n=>n.player))){
+      s.awardPresentation={id:"shortlist",name:"Nominated",week:s.week,money:0,famePerk:0,repPerk:0,
+        desc:"See the final scores in Career → Awards → Archive."};
+    }
   }
 
   if (s.week%4===0) {
@@ -3214,6 +3226,10 @@ export function useGameState() {
     if(!transactWealth(s,action))s.pendingEvent={msg:"That purchase or schedule is no longer available. Check your cash and studio bookings.",type:"bad"};
     return s;
   }),[upd]);
+  const doPressEdition=useCallback((order:PressOrder)=>upd(s=>{
+    pressEdition(s,order);
+    return s;
+  }),[upd]);
   const doAwardAction=useCallback((action:AwardAction)=>upd(s=>{
     awardAction(s,action);
     return s;
@@ -3532,7 +3548,7 @@ export function useGameState() {
     doAutoGenerateTracks,
     doTakeStudioBreak, doPushThrough, doCancelStudioChoice,
     doCloseTourWrapPresentation, doCloseSigningPresentation,
-    doMarket, doPlan, doRow, doWealth, doAwardAction, doCloseAwardPresentation, doCloseMilestonePresentation, doCloseSignaturePresentation,
+    doMarket, doPlan, doRow, doWealth, doPressEdition, doAwardAction, doCloseAwardPresentation, doCloseMilestonePresentation, doCloseSignaturePresentation,
     doSetSetlist,
     doAcceptOpeningAct, doDismissOpeningActOffers,
     doAcceptFestival, doDismissFestivalOffers,

@@ -54,3 +54,12 @@
 .dsx.Team.ridgeline .filters{margin:7px 0}
 .dsx.Team.ridgeline .sheet .mobile-options .under{display:none}
 }
+.ridgeline .record-picker{width:100%;max-width:100%;padding:10px;border:1px solid var(--line);border-radius:5px;background:#201b15;color:var(--ink);font:inherit;margin-bottom:10px}
+.ridgeline .results p{line-height:1.5;padding-block:12px}
+:is([data-room=career],[data-room=music],[data-room=streaming]):has(.ridgeline){--cyan:#edbd73}
+:is([data-room=career],[data-room=music],[data-room=streaming]):has(.ridgeline) :is(.ds-content,.ds-topbar){background:#100f0c;color:#f5e9d1}
+@media(max-width:800px){
+body .music-workspace .music-switcher{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+body .music-workspace .music-switcher button{min-width:0;padding:9px 1px;font-size:clamp(12px,3.45vw,14px)}
+.dsx.Team.ridgeline .booking-nav{gap:5px;justify-content:space-between;flex-wrap:wrap}
+}

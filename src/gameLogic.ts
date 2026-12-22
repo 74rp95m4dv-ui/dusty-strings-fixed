@@ -4362,6 +4362,7 @@ export function pickTrendTheme(current: string | null | undefined): string {
 export type PlaylistTier = "none" | "discovery" | "editorial" | "flagship";
 
 export interface CatalogEntry {
+  revival?: {week:number; previous:number; count:number};
   market?: import("./gameSystems/musicMarket").MarketResult;
   awardPeak?:number;
   foldedInto?: string;
@@ -5200,6 +5201,7 @@ export interface GameState {
   labelSigned: boolean;
   activeBrandDeals: ActiveBrandDeal[];
   lastAwardWeek?: number;
+  pressings?: import("./gameSystems/catalog").Pressing[];
   awardsWon: string[];
   musicRow?: import("./gameSystems/musicRow").MusicRow;
   wealth?: Wealth;

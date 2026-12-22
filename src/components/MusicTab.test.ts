@@ -12,7 +12,7 @@ describe("MusicTab", () => {
       doSubmitLabelRelease: vi.fn(),
       doReviseLabelSubmission: vi.fn(),
       doDeleteUnreleased: vi.fn(),
-      doReissueRelease: vi.fn(),
+      doReissueRelease: vi.fn(), doPressEdition: vi.fn(),
       doFocusPromotion: vi.fn(),
       onOpenDrawer: vi.fn(),
     }));

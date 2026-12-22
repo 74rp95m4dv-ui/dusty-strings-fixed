@@ -1,3 +1,4 @@
+import {manageStudio,studioBooks,closeStudio,type Business,type BusinessAction} from "./business";
 import type {GameState, Studio} from "../gameLogic";
 
 export const collection = [
@@ -17,13 +18,14 @@ export const rooms = [
 ] as const;
 export type Room=typeof rooms[number]["id"];
 export interface Wealth {
+  business?:Business;
   rooms:Room[];
   owned:Item[];
   days:number;
   receipts:number;
   expenses:number;
 }
-export type WealthAction = {kind:"build";rooms:Room[];days:number}|{kind:"schedule";days:number}|{kind:"buy"|"sell";id:Item};
+export type WealthAction = BusinessAction | {kind:"build";rooms:Room[];days:number}|{kind:"schedule";days:number}|{kind:"buy"|"sell";id:Item};
 export function emptyWealth():Wealth {return {rooms:[],owned:[],days:0,receipts:0,expenses:0}}
 export const isPrivate=(id?:string)=>id?.startsWith("ridgeline-")??false;
 export function studioPlan(list:Room[],days:number,deck=false) {
@@ -49,6 +51,12 @@ export function roomDefinition(id:string):Studio|undefined {
 }
 export function wealthFlow(w=emptyWealth()) {
   const plan=studioPlan(w.rooms,w.days,w.owned.includes("deck"));
+  if(w.business?.managed){
+    const report=studioBooks(w.business,plan.upkeep,0);
+    plan.income=report.income;
+    plan.upkeep=report.income-report.net;
+    plan.net=report.net;
+  }
   const items=collection.filter(i=>w.owned.includes(i.id));
   const upkeep=items.reduce((n,i)=>n+i.weekly,0);
   const resale=items.reduce((n,i)=>n+Math.floor(i.price*.8),0);
@@ -60,14 +68,29 @@ export function normalizeWealth(s:GameState) {
     w.rooms=Array.isArray(w.rooms)&&w.rooms.includes("shell")?rooms.filter(r=>w.rooms.includes(r.id)).map(r=>r.id):[];
     w.owned=Array.isArray(w.owned)?collection.filter(i=>w.owned.includes(i.id)).map(i=>i.id):[];
     w.days=w.rooms.length&&Number.isInteger(w.days)?Math.max(0,Math.min(isPrivate(s.project?.studioId)?6:7,w.days)):0;
+    const b=w.business;
+    if(b){
+      if(!w.rooms.length||!Array.isArray(b.booked)||!Array.isArray(b.staff)||!Array.isArray(b.history))delete w.business;
+      else{
+        b.booked=[...new Set(b.booked.filter(i=>Number.isInteger(i)&&i>=0&&i<6))];
+        b.staff=[...new Set(b.staff.filter(i=>Number.isInteger(i)&&i>=0&&i<4))];
+        if(!Number.isFinite(b.rate)||b.rate<0)b.rate=0;
+      }
+    }
     for(const k of ["receipts","expenses"] as const) if(!Number.isFinite(w[k])||w[k]<0)w[k]=0;
   }
   if(s.project && isPrivate(s.project.studioId)) s.project.studioId=privateRoom(s)??"home_studio";
 }
 export function transactWealth(s:GameState,a:WealthAction) {
   const w=s.wealth??emptyWealth();
+  if(a.kind==="business"){
+    const ok=manageStudio(s,w,a,studioPlan(w.rooms,0,w.owned.includes("deck")).rate);
+    if(ok)normalizeWealth(s);
+    return ok;
+  }
   let cash=0, memo="";
   if("days" in a){
+    if(w.business?.managed&&(a.kind==="schedule"||a.days!==w.days))return false;
     if(!Number.isInteger(a.days)||a.days<0||a.days>(isPrivate(s.project?.studioId)?6:7))return false;
     if(a.kind==="build"){
       if(!a.rooms.includes("shell")||w.rooms.some(r=>!a.rooms.includes(r)))return false;
@@ -105,6 +128,7 @@ export function settleWealth(s:GameState){
   const f=wealthFlow(s.wealth);
   s.money+=f.net;
   s.totalEarned+=f.income;
+  closeStudio(s.wealth,s.week,studioPlan(s.wealth.rooms,0).upkeep);
   s.wealth.receipts+=f.income;
   s.wealth.expenses+=f.totalUpkeep;
 }

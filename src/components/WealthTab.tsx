@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { StudioBusiness } from "./StudioBusiness";
 import { art } from "../art";
 import { fmtMoney as money } from "../gameLogic";
 import type { GameController } from "../useGameState";
@@ -12,6 +13,9 @@ export default function WealthTab({state:s,doWealth}:Pick<GameController,"state"
   const built=!!w.rooms.length;
   const [selected,setRooms]=useState<Room[]>(built?w.rooms:["shell","analog","lounge"]);
   const [days,setDays]=useState(built?w.days:4);
+  const [business,open]=useState(false);
+  const managed=!!w.business?.managed;
+  useEffect(()=>{if(built)setDays(w.days)},[built,w.days,business]);
   const [shop,setShop]=useState(false);
   const [choice,choose]=useState<Choice>();
   const dialog=useRef<HTMLDialogElement>(null);
@@ -19,7 +23,7 @@ export default function WealthTab({state:s,doWealth}:Pick<GameController,"state"
   const plan=studioPlan(selected,days,w.owned.includes("deck"));
   const cost=plan.cost-flow.cost;
   const personal=isPrivate(s.project?.studioId);
-  const changed=days!==w.days;
+  const changed=!managed&&days!==w.days;
   const maxDays=personal?6:7;
   const reschedule=()=>{doWealth({kind:"schedule",days});setRooms(w.rooms)};
   const label=cost>0?(built?"Build upgrades":"Build studio"):changed?"Save rental schedule":"Studio ready";
@@ -28,7 +32,7 @@ export default function WealthTab({state:s,doWealth}:Pick<GameController,"state"
   function build(){
     if(!cost){reschedule();return}
     choose({title:built?"Upgrade Ridgeline":"Build Ridgeline",button:"Confirm build",
-      copy:"Spend "+money(cost)+" and keep "+money(s.money-cost)+" in cash. Construction is permanent. The studio costs "+money(plan.upkeep)+" per week. "+days+" rental days will bring in "+money(plan.income)+" per week.",
+      copy:"Spend "+money(cost)+" and keep "+money(s.money-cost)+" in cash. Construction is permanent. The studio costs "+money(plan.upkeep)+" per week. "+(managed?"Manage client rates under Studio business.":days+" rental days will bring in "+money(plan.income)+" per week."),
       action:{kind:"build",days,rooms:selected}});
   }
   function deal(item:typeof collection[number]){
@@ -39,6 +43,7 @@ export default function WealthTab({state:s,doWealth}:Pick<GameController,"state"
         " Cash afterward · "+money(s.money+(sell?offer:-item.price)),
       action:{kind:sell?"sell":"buy",id:item.id}});
   }
+  if(business)return <StudioBusiness s={s} act={doWealth} back={()=>open(false)}/>;
   return <div className="wealth">
     <header>
       <div className="ws-row"><div className="ws-logo"><span className="ws-star">✦</span> Dusty Strings</div><small className="ws-crumb">Wealth &nbsp; / &nbsp; Nashville</small></div>
@@ -50,6 +55,7 @@ export default function WealthTab({state:s,doWealth}:Pick<GameController,"state"
     </header>
     <nav aria-label="Wealth">
       <button className={!shop?"ws-active":""} aria-pressed={!shop} onClick={()=>setShop(false)}>Studio builder</button>
+      <button onClick={()=>open(true)}>Studio business</button>
       <button className={shop?"ws-active":""} aria-pressed={shop} onClick={()=>setShop(true)}>Luxury purchases</button>
     </nav>
     <div className="ws-between ws-title">
@@ -80,11 +86,11 @@ export default function WealthTab({state:s,doWealth}:Pick<GameController,"state"
           <button className="ws-expand" aria-label="Enlarge studio" onClick={()=>choose({title:"Ridgeline Studios",image:plan.image})}>⛶</button>
           <img src={asset(plan.image)} alt="Ridgeline Studios cutaway"/>
         </div>
-        <div className="ws-summary" aria-live="polite">
+        {managed?<p>Managed bookings · {w.days} rental days · {money(flow.income)} booked this week</p>:<div className="ws-summary" aria-live="polite">
           <div><small>Rent / week</small><strong>{money(plan.income)}</strong></div>
           <div><small>Upkeep / week</small><strong>{money(plan.upkeep)}</strong></div>
           <div><small>Studio net</small><strong className={plan.net<0?"ws-error":"ws-green"}>{money(plan.net)}</strong></div>
-        </div>
+        </div>}
       </section>
       <section className="ws-panel ws-build">
         <small className="ws-tag">Build sheet　/　01</small><h2>Configure your studio</h2>
@@ -98,13 +104,13 @@ export default function WealthTab({state:s,doWealth}:Pick<GameController,"state"
             <span className={"ws-figure "+(owned?"ws-green":"ws-gold")}>{owned?"Built":money(r.price)}</span>
           </button>
         })}
-        <div className="ws-days">
+        {managed?<button className="ws-link" onClick={()=>open(true)}>Manage sessions in Studio business →</button>:<div className="ws-days">
           <div className="ws-between"><label htmlFor="rentalDays">Rent to other artists</label><span className="ws-figure ws-gold">{days} {days===1?"day":"days"} / wk</span></div>
           <input id="rentalDays" type="range" min="0" max={maxDays} value={days} onChange={e=>setDays(+e.target.value)}/>
           <p>{7-days} personal {days===6?"day":"days"} · {money(plan.rate)} per rental day</p>
           {personal && <p>Your current project needs at least one personal day.</p>}
           {built&&changed&&cost>0&&<button className="ws-link" onClick={reschedule}>Save rental days without upgrades</button>}
-        </div>
+        </div>}
         <div className="ws-between ws-due"><small>{built?"Upgrade cost":"Total build cost"}</small><strong>{money(cost)}</strong></div>
         <button className="ws-btn ws-full" disabled={(!cost&&!changed)||(cost>0&&s.money<cost)} onClick={build}>
           {cost>0&&s.money<cost?"Short by "+money(cost-s.money):label}

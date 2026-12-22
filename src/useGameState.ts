@@ -89,6 +89,7 @@ import { generateNashvilleTimes } from "./nashvilleTimes";
 import { clearGameState, loadGameState, replaceGameState, restoreBackupToPrimary, saveGameState } from "./persistence";
 import { createSimulation, normalizeSimulation, withSimulationRandom } from "./simulation";
 import { rowAction, settleRow, type RowAction } from "./gameSystems/musicRow";
+import {marketAction,captureShow,eligible, type MarketAction} from "./gameSystems/markets";
 import { transactWealth, settleWealth, type WealthAction } from "./gameSystems/wealth";
 import { awardAction, retainAwardsEntries, tickAwards, type AwardAction } from "./gameSystems/awards";
 import { recoverDemand, settleMarket } from "./gameSystems/musicMarket";
@@ -779,6 +780,7 @@ function resolveTourShow(
   const liveVenueCostMod = sceneCtx.costMod;
 
   const regionalDemand = getRegionalDemand(s, show.cityName);
+  const ticketFactor=show.priceFactor??activeTour.ticketMult;
   const burnoutMult = burnoutShowMult(s.burnout ?? 0) * (s.energy<10?.82:1) * (s.calendar?.strain? .9:1);
 
   // ── Venue Reputation Bonus ──
@@ -817,12 +819,12 @@ function resolveTourShow(
     genre: s.genre,
     decayIndex: activeTour.demandDecayIndex,
     balanceProfile: s.balanceProfile,
-    regionalMultiplier: regionalDemand.multiplier * liveAffinity(s,activeTour.ticketMult),
+    regionalMultiplier: regionalDemand.multiplier * liveAffinity(s,ticketFactor),
     liveCatalogMultiplier: getLiveCatalogMultiplier(s)*(level?productionDraw(level,show.venueCap):1),
     campaignMultiplier: s.campaignLiveBoostWeeks > 0 ? 1 + s.campaignLiveBoost : 1,
     identityMultiplier: s.currentCareerIdentity === "road_warrior" ? 1.08 : 1,
     capacity: liveVenueCap,
-    ticketMultiplier: activeTour.ticketMult,
+    ticketMultiplier: ticketFactor,
     burnoutMultiplier: burnoutMult,
     setlistMultiplier: setlistFillMod,
     sceneMultiplier: sceneCtx.multiplier,
@@ -841,7 +843,7 @@ function resolveTourShow(
     venueTier: show.venueTier,
     fame: s.fame,
     rep: s.rep,
-    ticketMultiplier: activeTour.ticketMult,
+    ticketMultiplier: ticketFactor,
     venueTicketMod: venueTicketMod * sceneCtx.ticketMod,
     balanceProfile: s.balanceProfile,
   }),show.venueTier,show.booking?.modern ? show.booking.year : undefined);
@@ -916,6 +918,7 @@ function resolveTourShow(
     venueCap: liveVenueCap, seats, attendancePct: fillPct,
     ticket, gross, crew, travelCost:dollars(booking.travelPaid), labelCut, net, receipt,
   });
+  captureShow(s,show,fillPct,room.quality,[...night.songs].sort((a,b)=>Number(room.played.has(b.id))-Number(room.played.has(a.id))).map(x=>x.title));
   (activeTour.results??=[]).push(s.tourHistory[0]);
   if (s.tourHistory.length>50) s.tourHistory.length=50;
   const sfNote = sfG > 0 ? ` · +${fmt(sfG)} superfans` : "";
@@ -972,6 +975,10 @@ function finalizeTourIfComplete(s: GameState): boolean {
     worstShow: worstH ? { city: worstH.cityName, venue: worstH.venueName, attendancePct: worstH.attendancePct, net: worstH.net } : null,
     week: s.week,
   };
+  if(avgFill>=70&&recentHistory.length>=2&&!tourShows.some(q=>q.extension)){
+    s.encoreOffer={expires:s.week+8,cities:cityList};
+    s.log.unshift({week:s.week,msg:"Second leg offered for eight weeks. Open Live → Markets to negotiate a higher guarantee.",type:"good"});
+  }
   s.tourWrapPresentation = wrap;
   s.tourActive = null;
   s.log.unshift({week:s.week,msg:"Tour complete!",type:"great"});
@@ -2855,6 +2862,9 @@ export function useGameState() {
     if(!s.tourQueue.length) return s;
     const setlistIssue = getTourSetlistIssue(s);
     if (setlistIssue) { s.pendingEvent = { msg: setlistIssue, type: "bad" }; return s; }
+    if(s.tourQueue.some(q=>q.extension&&!eligible(s,q.cityName))){
+      s.pendingEvent={msg:"Second leg offer expired. Update the affected stops in Live → Markets.",type:"bad"};return s;
+    }
     const booked=routeBookings(s);
     const usingMicroRoute = !!s.streetHustle?.microRouteReady && !s.streetHustle.microRouteUsed && s.tourQueue.length <= 3;
     const order=stockOrder(s);
@@ -2865,6 +2875,7 @@ export function useGameState() {
       s.finance.stock=order.stock;
       s.finance.order=-1; // Carry inventory forward without reordering automatically.
     }
+    if(s.tourQueue.some(q=>q.extension))delete s.encoreOffer;
     s.tourActive={results:[],shows:s.tourQueue.map((stop,i) => ({ ...stop,booking:booked[i] })),progress:0,ticketMult:s.tourTicketMult,demandDecayIndex:0,showsPerWeek:s.tourPace};
     // Stamp the number the player was shown. This is what the post-show log
     // compares against, so the receipt is honest even if the world drifts.
@@ -3195,6 +3206,10 @@ export function useGameState() {
     if(!rowAction(s,action))s.pendingEvent={msg:"That Music Row action is unavailable. Check your calendar, energy and cash.",type:"bad"};
     return s;
   }),[upd]);
+  const doMarket=useCallback((action:MarketAction)=>upd(s=>{
+    if(!marketAction(s,action))s.pendingEvent={msg:"That offer or recording is unavailable. Check the route and your catalog.",type:"bad"};
+    return s;
+  }),[upd]);
   const doWealth=useCallback((action:WealthAction)=>upd(s=>{
     if(!transactWealth(s,action))s.pendingEvent={msg:"That purchase or schedule is no longer available. Check your cash and studio bookings.",type:"bad"};
     return s;
@@ -3517,7 +3532,7 @@ export function useGameState() {
     doAutoGenerateTracks,
     doTakeStudioBreak, doPushThrough, doCancelStudioChoice,
     doCloseTourWrapPresentation, doCloseSigningPresentation,
-    doPlan, doRow, doWealth, doAwardAction, doCloseAwardPresentation, doCloseMilestonePresentation, doCloseSignaturePresentation,
+    doMarket, doPlan, doRow, doWealth, doAwardAction, doCloseAwardPresentation, doCloseMilestonePresentation, doCloseSignaturePresentation,
     doSetSetlist,
     doAcceptOpeningAct, doDismissOpeningActOffers,
     doAcceptFestival, doDismissFestivalOffers,

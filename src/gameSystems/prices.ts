@@ -41,6 +41,8 @@ const cities:Record<string,[number,number]>={
 };
 export function miles(a:string,b:string) {
   if (a===b) return 0;
+  // Ground transfer equivalent for routing. The flight and cargo are billed separately.
+  if(a==="London, UK"||b==="London, UK")return 960;
   const x=cities[a.split(",")[0]], y=cities[b.split(",")[0]];
   if (!x || !y) return 200;
   const r=Math.PI/180;

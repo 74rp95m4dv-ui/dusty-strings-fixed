@@ -150,6 +150,10 @@ export const CITIES: City[] = [
   // ── Kentucky / Bristol ──
   { name:"Lexington, KY",    region:"Midwest-South", travelCost:700,  genreMod:{Country:1.3,Blues:1.1}, venues:[{tier:1,name:"The Burl",cap:250,cost:380},{tier:2,name:"Manchester Music Hall",cap:1100,cost:2500},{tier:3,name:"Lexington Opera House",cap:1000,cost:2400},{tier:4,name:"Rupp Arena",cap:20500,cost:44000}]},
   { name:"Bristol, TN",      region:"South",         travelCost:500,  genreMod:{Country:1.6,Blues:1.2}, venues:[{tier:1,name:"Studio Brew",cap:120,cost:130},{tier:2,name:"Birthplace of Country Music Museum Stage",cap:300,cost:600},{tier:3,name:"Paramount Bristol",cap:760,cost:1900},{tier:4,name:"Bristol Motor Speedway Lawn",cap:5000,cost:12000}]},
+  {name:"London, UK",region:"Europe",travelCost:12400,genreMod:{Country:1.02,Blues:1.24},venues:[
+    {tier:1,name:"The Lantern Cellar",cap:130,cost:240},{tier:2,name:"Camden Yard",cap:360,cost:780},
+    {tier:3,name:"Regent Rooms",cap:1750,cost:3900},{tier:4,name:"West End Pavilion",cap:3200,cost:7500},
+    {tier:5,name:"Riverside Gardens",cap:6700,cost:16500},{tier:6,name:"Crown Arena",cap:18500,cost:45000}]},
 ];
 
 // Flat venue tier reference for selector
@@ -4455,6 +4459,10 @@ export interface SignaturePresentation {
 }
 
 export interface TourStop {
+  offer?: "Guarantee"|"Door split";
+  priceFactor?: number;
+  capture?: boolean;
+  extension?: boolean;
   repeatNight?: boolean;
   restBefore?: boolean;
   newWeek?: boolean;
@@ -5195,6 +5203,8 @@ export interface GameState {
   awardsWon: string[];
   musicRow?: import("./gameSystems/musicRow").MusicRow;
   wealth?: Wealth;
+  encoreOffer?:{expires:number;cities:string[]};
+  concertMasters?:import("./gameSystems/markets").ConcertMaster[];
   awardState?: import("./gameSystems/awards").AwardState;
   playlistBoost: number;
   criticReviews: CriticReview[];

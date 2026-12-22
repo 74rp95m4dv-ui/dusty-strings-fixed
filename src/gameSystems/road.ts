@@ -31,7 +31,7 @@ export function quote(s:GameState,q:TourStop,from:string,micro=false,route?:Rout
   const hands=[0,0,1,3,6,12,25][i];
   const drivers=t>=4 ? vehicles : 0;
   const people=1+musicians+hands+drivers;
-  const requested=f?.deal;
+  const requested=q.offer??f?.deal;
   const valid=requested && availableDeals(s).includes(requested);
   const deal:Deal=(valid?requested:null) ?? (t<=2?"Door split":t<5?"Guarantee vs split":"Guarantee + backend");
   const daily=(n:number)=>cents(n*index*discount*days);
@@ -57,7 +57,13 @@ export function quote(s:GameState,q:TourStop,from:string,micro=false,route?:Rout
   const rate=s.currentManager?.showRevPct ?? (s.hasManager?.15:0);
   const guarantee=cents((1+(s.career?.momentum??0)*.001)*Math.min(q.venueCap*(2+Math.min(8,s.fame*.11)),80+s.fans*.8+s.rep*8)*index*(s.currentManager?1.12:1)*(f?.agent ? 1.15 : 1));
   const terms=f && s.career ? budget(s,q,distance,route) : undefined;
-  const base = {year,modern:!!f,deal,people,vehicle:vehicleNames[i],distance,days,guarantee,local,costs,prepaid,travelPaid,
+  const extras:Lines={};
+  if(q.capture)extras["Mobile recording"]=cents(2400);
+  if(q.cityName==="London, UK"&&from!==q.cityName)extras["Flights, permits & freight"]=cents(12400);
+  const advance=sum(extras);
+  Object.assign(costs,extras);
+  if(terms)Object.assign(terms.costs,extras);
+  const base = {year,modern:!!f,deal,people,vehicle:vehicleNames[i],distance,days,guarantee,local,costs,prepaid:prepaid+advance,travelPaid,
     agent:f?.agent?.1:0, business:f?.business?.05:0, manager:rate,
     artistBonus:s.archetype==="chicago_blues" && q.region==="Midwest"?.2:0,
     basis:label?.terms?.basis ?? "profit" as Basis,
@@ -68,10 +74,10 @@ export function quote(s:GameState,q:TourStop,from:string,micro=false,route?:Rout
   const travelDeposit=terms.costs.Fuel+terms.costs["Tolls, parking & wear"];
   const deposit=travelDeposit+terms.allocation+(micro?0:Math.round(terms.payroll*.25))+
     (deal==="Self-promoted"?Math.round(terms.local["Room hire"]*.3):0);
-  const factor=deal==="Support slot"?.25:deal==="Festival"?1.15:deal==="Residency"?.9:1;
+  const factor=q.extension?1.15:deal==="Support slot"?.25:deal==="Festival"?1.15:deal==="Residency"?.9:1;
   return {...base,people:terms.people,vehicle:terms.vehicle,days:terms.days,
     guarantee:Math.round(terms.guarantee*factor),local:terms.local,costs:terms.costs,
-    prepaid:deposit,travelPaid:travelDeposit};
+    prepaid:deposit+advance,travelPaid:travelDeposit};
 }
 
 export function routeBookings(s:GameState) {

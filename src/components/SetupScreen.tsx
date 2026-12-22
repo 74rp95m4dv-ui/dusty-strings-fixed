@@ -50,7 +50,7 @@ export default function SetupScreen(game: any) {
         <div className="field">
           <label htmlFor="hometown">Hometown</label>
           <select id="hometown" value={city} onChange={(e) => setCity(e.target.value)}>
-            {CITIES.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+            {CITIES.filter(c=>c.region!=="Europe").map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
           </select>
         </div>
 

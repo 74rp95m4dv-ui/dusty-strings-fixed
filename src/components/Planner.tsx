@@ -8,7 +8,7 @@ const tabs=["Calendar","Agenda","Deadlines"];
 const iso=(d:Date)=>d.toISOString().slice(0,10);
 const label=(d:Date,monthOnly=false)=>d.toLocaleDateString("en-US",monthOnly?
   {timeZone:"UTC",month:"long",year:"numeric"}:{timeZone:"UTC",month:"short",day:"numeric"});
-const picture=(e?:Booking)=>art("/calendar/"+(e?.image??"Planner")+".png");
+const picture=(e?:Booking)=>art((e?.image.startsWith("ridgeline/")?"/":"/calendar/")+(e?.image??"Planner")+".png");
 const status=(e:Booking)=>e.conflict?"Conflict":e.due?"Due":e.note?"Plan":"Booked";
 const when=(e:Booking)=>label(dateOf(e.week,e.day));
 const color=(e:Booking)=>e.conflict?"warn":e.due?"due":"booked";

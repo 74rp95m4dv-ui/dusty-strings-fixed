@@ -2,7 +2,9 @@ import { audience } from "./audience";
 import { CITIES, RIVALS, getReleaseFormat, getMarketEra, type CatalogEntry, type GameState, type Genre, type RivalState } from "../gameLogic";
 import { tourCity, type IndustryAct } from "./industry";
 
-export const regions = [...new Set(CITIES.map(c=>c.region))];
+// US radio pools exclude international tour destinations.
+const domestic=CITIES.filter(c=>c.region!=="Europe");
+export const regions = [...new Set(domestic.map(c=>c.region))];
 export const ageBands = ["Under 25","25–44","45+"];
 export const rotationSize = 8;
 const genres: Genre[] = ["Country","Blues"];
@@ -102,7 +104,7 @@ function bidsFor(s:GameState,genre:Genre) {
     if(act.genre!==genre) continue;
     const city=tourCity(act,s.week);
     bids.push({...common,act,artist:act.name,title:act.title,base:act.reach,quality:act.quality,
-      appeal:(act.quality+act.fame)/2,age:s.week-act.released,home:CITIES[index%CITIES.length].region,
+      appeal:(act.quality+act.fame)/2,age:s.week-act.released,home:domestic[index%domestic.length].region,
       road:city?CITIES.find(c=>c.name===city)?.region:undefined});
   }
   for(const rival of s.regularFans===undefined?[]:s.rivals??[]) {

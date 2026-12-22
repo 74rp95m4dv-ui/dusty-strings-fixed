@@ -74,6 +74,7 @@ export interface VenueFillForecast {
 }
 
 export interface ForecastOverrides {
+  priceFactor?:number;
   fans?: number;
   rep?: number;
   burnout?: number;
@@ -138,7 +139,7 @@ function buildForecast(
   const scene = getSceneShowContext(state, cityName, venueName);
   // The resolver freezes the price when the tour launches, so read the active
   // tour first and fall back to the planner slider only between tours.
-  const ticketMultiplier = state.tourActive?.ticketMult ?? state.tourTicketMult ?? 1;
+  const ticketMultiplier = overrides.priceFactor ?? state.tourActive?.ticketMult ?? state.tourTicketMult ?? 1;
   const venueRep = getVenueReputation(venueName, state.venueReputations ?? {});
   const venuePerk = getVenuePerkForVenue(venueName, venueRep.playCount);
   const venueTicketMod = (venuePerk?.effect.ticketMod ?? 1) * scene.ticketMod;
@@ -284,7 +285,7 @@ export interface StopForecast extends VenueFillForecast {
   substitutedFrom?: string;
 }
 
-function forecastStopInternal(state: GameState, stop: Pick<TourStop, "cityName" | "venueName" | "venueTier">, overrides: ForecastOverrides): StopForecast | null {
+function forecastStopInternal(state: GameState, stop: Pick<TourStop, "cityName" | "venueName" | "venueTier" | "priceFactor">, overrides: ForecastOverrides): StopForecast | null {
   let venueName = stop.venueName;
   let substitutedFrom: string | undefined;
   const economy = getVenueEconomy(state, stop.cityName, venueName);
@@ -296,7 +297,7 @@ function forecastStopInternal(state: GameState, stop: Pick<TourStop, "cityName" 
       overrides = { ...overrides };
     }
   }
-  const forecast = buildForecast(state, stop.cityName, venueName, overrides);
+  const forecast = buildForecast(state, stop.cityName, venueName, {...overrides,priceFactor:stop.priceFactor??overrides.priceFactor});
   if (!forecast) return null;
   return substitutedFrom ? { ...forecast, substitutedFrom } : forecast;
 }
@@ -304,7 +305,7 @@ function forecastStopInternal(state: GameState, stop: Pick<TourStop, "cityName" 
 /** Forecast for a queued or active stop, including the closed-room fallback. */
 export function forecastStop(
   state: GameState,
-  stop: Pick<TourStop, "cityName" | "venueName" | "venueTier">,
+  stop: Pick<TourStop, "cityName" | "venueName" | "venueTier" | "priceFactor">,
   overrides: ForecastOverrides = {},
 ): StopForecast | null {
   return forecastStopInternal(state, stop, overrides);

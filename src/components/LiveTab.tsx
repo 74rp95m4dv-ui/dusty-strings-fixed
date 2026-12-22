@@ -1,3 +1,4 @@
+import { TourMarkets } from "./TourMarkets";
 import {ShowControls,stageArt} from "./Concert";
 import {RouteCalendar,WeekReport} from "./CareerCalendar";
 import {liveSongs} from "../gameSystems/concert";
@@ -26,7 +27,7 @@ const bandClass = (lowPct: number, highPct: number) => {
 };
 
 type LiveTabProps = {initialView?:"tour"|"offers"|"festivals"} & Pick<GameController,
-  "state" | "setSpotlightSong" | "configureShow" | "doToggleTourCity" | "doSetVenueTier" | "doSetTicketMult" | "doSetTourPace" |
+  "state" | "doMarket" | "setSpotlightSong" | "configureShow" | "doToggleTourCity" | "doSetVenueTier" | "doSetTicketMult" | "doSetTourPace" |
   "doFinancialChoice" | "doEditRoute" | "doStartTour" | "doSetSetlist" | "doAcceptOpeningAct" |
   "doDismissOpeningActOffers" | "doAcceptFestival" | "doDismissFestivalOffers"
 >;
@@ -37,7 +38,7 @@ export default function LiveTab(game: LiveTabProps) {
     doSetSetlist, doAcceptOpeningAct, doDismissOpeningActOffers,
     doAcceptFestival, doDismissFestivalOffers,
   } = game;
-  const [sub, setSub] = useState<"tour" | "setlist" | "offers" | "festivals" | "reputation">(game.initialView??"tour");
+  const [sub, setSub] = useState<"tour" | "markets" | "setlist" | "offers" | "festivals" | "reputation">(game.initialView??"tour");
   const [confirmTour, setConfirmTour] = useState(false);
   const [draftEdits, setDraftEdits] = useState<SetlistConfig | null>(null);
 
@@ -60,7 +61,7 @@ export default function LiveTab(game: LiveTabProps) {
     const map = new Map<string, { open: ReturnType<typeof getBestOpenVenue>; forecast: ReturnType<typeof forecastStop> }>();
     for (const city of CITIES) {
       const open = getBestOpenVenue(state, city.name, state.tourVenue);
-      const forecast = open ? forecastStop(state, { cityName: city.name, venueName: open.name, venueTier: open.tier }) : null;
+      const forecast = open ? forecastStop(state, state.tourQueue.find(q=>q.cityName===city.name)??{ cityName: city.name, venueName: open.name, venueTier: open.tier }) : null;
       map.set(city.name, { open, forecast });
     }
     return map;
@@ -79,19 +80,20 @@ export default function LiveTab(game: LiveTabProps) {
 
   return (
     <div className="animate-fadeIn">
-      <header className="road-header" style={{backgroundImage:"url("+stageArt(0,1,activeStop?.venueTier??state.tourVenue)+")"}}>
+      {sub!=="markets"&&<header className="road-header" style={{backgroundImage:"url("+stageArt(0,1,activeStop?.venueTier??state.tourVenue)+")"}}>
         <div><small>{activeStop?"On tour":"Live · Tour planner"}</small><h1>{activeStop?.venueName??VENUES.find(v=>v.tier===state.tourVenue)?.name}</h1>
           <p>{activeStop?activeStop.cityName:state.tourQueue.length+" stops selected"} · {fmtMoney(state.money)} available · Energy {state.energy}</p></div>
-      </header>
+      </header>}
       {(state.tourActive?.shows??state.tourQueue).length>0&&<ol className="route-line">{(state.tourActive?.shows??state.tourQueue).map((stop,i)=><li key={i} aria-current={state.tourActive?.progress===i?"step":undefined}>{stop.cityName}</li>)}</ol>}
       <div className="subtabs">
-        {(["tour", "setlist", "offers", "festivals", "reputation"] as const).map((t) => (
+        {(["tour", "markets", "setlist", "offers", "festivals", "reputation"] as const).map((t) => (
           <button key={t} className={`subtab-btn ${sub === t ? "active" : ""}`} onClick={() => setSub(t)}>
             {t.charAt(0).toUpperCase() + t.slice(1)}
           </button>
         ))}
       </div>
 
+      {sub==="markets"&&<TourMarkets s={state} act={game.doMarket} remove={i=>doEditRoute(i,"remove")} review={()=>setSub("tour")}/>}
       {/* TOUR */}
       {sub === "tour" && (
         <div className="stagger-1">
@@ -177,6 +179,7 @@ export default function LiveTab(game: LiveTabProps) {
                 <div className="card-title">Ticket Price</div>
                 <input aria-label="Ticket price multiplier" type="range" min={0.5} max={2.5} step={0.1} value={state.tourTicketMult} onChange={(e) => doSetTicketMult(parseFloat(e.target.value))} />
                 <div style={{ textAlign: "center", fontSize: 12, marginTop: 4 }}>×{state.tourTicketMult.toFixed(1)}</div>
+                {state.tourQueue.some(q=>q.offer)&&<p className="tip-text">Market offers keep their own ticket prices and contracts. Edit them in Markets.</p>}
               </div>
               <div className="card">
                 <div className="card-title">Route Pace</div>
@@ -253,7 +256,7 @@ export default function LiveTab(game: LiveTabProps) {
                     <div className="scene-forecast" key={`${stop.cityName}-${index}`}>
                       <span className="scene-fill">{index + 1}. {stop.cityName.split(",")[0]} {stop.lowPct}–{stop.highPct}%</span>
                       <span className="tip-text">
-                        {stop.venueName}{stop.substitutedFrom ? ` (moved from ${stop.substitutedFrom})` : ""} · ~{fmt(stop.lowSeats)}–{fmt(stop.highSeats)} seats · {stop.rating}
+                        {state.tourQueue[index]?.offer&&<>{state.tourQueue[index].offer} · {fmtMoney(stop.ticket)} · </>}{state.tourQueue[index]?.capture&&"Recording · "}{stop.venueName}{stop.substitutedFrom ? ` (moved from ${stop.substitutedFrom})` : ""} · ~{fmt(stop.lowSeats)}–{fmt(stop.highSeats)} seats · {stop.rating}
                       </span>
                     </div>
                   ))}

@@ -100,7 +100,11 @@ export function cashRunway(state: GameState) {
       studio = rental-covered;
     }
     const dueTax=state.career && i===1+(13-state.week%13)%13 ? dollars(liability(state)-state.career.paid) : 0;
-    cash = roundCash(cash + rowIncome(state,i) + next.wealth.net - dueTax + receipts + next.merch - next.overhead - next.manager
+    const b=state.wealth?.business;
+    const assetNet=i>1&&b?.managed
+      ? -wealthFlow({...state.wealth!,business:undefined,days:0}).totalUpkeep-(b.staff.includes(0)?850:0)-(b.staff.includes(1)?600:0)
+      : next.wealth.net;
+    cash = roundCash(cash + rowIncome(state,i) + assetNet - dueTax + receipts + next.merch - next.overhead - next.manager
       - next.lodging - payment - studio);
     if (cash < 0) return i-1;
   }

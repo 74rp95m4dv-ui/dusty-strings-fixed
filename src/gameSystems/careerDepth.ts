@@ -49,7 +49,10 @@ export function getRegionalDemand(state: GameState, cityName: string, week = sta
   const lastPlayed = state.cityLastPlayed?.[cityName];
   const weeksAway = lastPlayed === undefined ? 8 : Math.max(0, week - lastPlayed);
   const returnPenalty = Math.max(0, (8 - weeksAway) / 8) * 0.3;
-  return { multiplier: 1 + homeBonus + followingBonus - returnPenalty, shows, homeBonus, followingBonus, returnPenalty };
+  const prior=state.tourHistory?.find(h=>h.cityName===cityName);
+  const requests=prior?Math.round(prior.seats*Math.min(.35,weeksAway*.02)*prior.attendancePct/100):0;
+  const lift=Math.min(.12,requests/Math.max(1,prior?.venueCap??0)*.4);
+  return { requests, multiplier: 1 + homeBonus + followingBonus + lift - returnPenalty, shows, homeBonus, followingBonus, returnPenalty };
 }
 
 export function getLiveCatalogMultiplier(state: GameState): number {

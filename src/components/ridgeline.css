@@ -1,0 +1,56 @@
+[data-room=live]:has(.ridgeline){--cyan:#edbd73}
+[data-room=live]:has(.ridgeline) :is(.ds-content,.ds-topbar){background:#100f0c;color:#f5e9d1}
+.ridgeline{scroll-margin-top:66px}
+.dsx.Team.ridgeline .work{padding:18px 0 30px}
+[data-room=wealth] .dsx.Team.ridgeline .work{width:min(1200px,93%);margin:auto}
+.ridgeline .mobile-options{display:none}
+.ridgeline .rule{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+.ridgeline .pair{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.dsx.Team.ridgeline .catalog>.figures{margin:0 0 17px;border-top:0;padding-top:0}
+.dsx.Team.ridgeline .results{max-height:none;padding:0}
+.dsx.Team.ridgeline .results button{text-align:left;min-height:82px}
+.dsx.Team.ridgeline .results img{height:69px;width:22%}
+.dsx.Team.ridgeline .stage{height:clamp(210px,31vh,350px)}
+.dsx.Team.ridgeline .stage img{padding:12px 0}
+.ridgeline .meter{display:flex;gap:4px;margin:12px 0}
+.ridgeline .meter i{height:7px;background:var(--line);flex:1}
+.ridgeline .meter .filled{background:var(--tint)}
+.ridgeline .meter .proposed{background:var(--green)}
+.ridgeline .filters button{flex:auto;text-align:center}
+.ridgeline button:disabled{opacity:.65;cursor:default}
+.ridgeline .sheet h2{overflow-wrap:anywhere}
+.ridgeline .sheet .under{min-height:38px}
+.ridgeline .work .booking-head strong{overflow-wrap:anywhere}
+@media(min-width:801px){.ridgeline .profile{position:sticky;top:10px}}
+@media(max-width:800px){
+.wealth nav{gap:12px;justify-content:space-between}
+.wealth nav button{font-size:14px}
+.ridgeline .mobile-options{display:block}
+.dsx.Team.ridgeline .work{padding:12px 0}
+.dsx.Team.ridgeline .stage{height:200px}
+.dsx.Team.ridgeline .stage img{padding:19px 0 2px}
+.dsx.Team.ridgeline .work .figures{font-size:15px;gap:3px}
+.dsx.Team.ridgeline .work small{font-size:10px;letter-spacing:.04em}
+.dsx.Team.ridgeline .results button{padding:5px 8px;gap:7px;font-size:14px}
+.dsx.Team.ridgeline .results span span{font-size:12px}
+.dsx.Team.ridgeline .results strong{font-size:15px}
+.dsx.Team.ridgeline .work .booking-head strong{font-size:16px}
+}
+.dsx.Team.ridgeline .vacant{display:block;max-width:620px;margin:auto}
+.dsx.Team.ridgeline .work>.under{min-height:32px;margin-bottom:5px}
+[data-room=wealth]:has(.ridgeline){--cyan:#edbd73}
+@media(min-width:801px) and (max-height:1050px){
+.dsx.Team.ridgeline .stage{height:clamp(178px,24vh,250px)}
+.dsx.Team.ridgeline .work{padding-top:6px}
+.dsx.Team.ridgeline .sheet{padding-block:13px}
+.dsx.Team.ridgeline .sheet p{line-height:1.35}
+.dsx.Team.ridgeline .sheet .figures{padding-block:9px;margin:10px 0}
+.dsx.Team.ridgeline .filters{margin-block:7px}
+}
+@media(max-width:800px){
+.dsx.Team.ridgeline .stage{height:clamp(155px,21vh,210px)}
+.dsx.Team.ridgeline .sheet .figures{margin:8px 0;padding:7px 0}
+.dsx.Team.ridgeline .sheet p{line-height:1.32}
+.dsx.Team.ridgeline .filters{margin:7px 0}
+.dsx.Team.ridgeline .sheet .mobile-options .under{display:none}
+}

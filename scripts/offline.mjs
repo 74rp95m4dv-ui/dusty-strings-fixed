@@ -10,7 +10,7 @@ const {output} = await build({
     rollupOptions:{input:screening?"scripts/screening.tsx":"index.html",output:{inlineDynamicImports:true}}}
 });
 const images={};
-for (const folder of screening?["air"]:["studio","venues","air","wealth","directory","row","calendar"]) {
+for (const folder of screening?["air"]:["studio","venues","air","wealth","directory","row","calendar","ridgeline"]) {
   for (const name of readdirSync("public/"+folder)){
     const path="/"+folder+"/"+name;
     const type=name.endsWith("png")?"png":name.endsWith("webp")?"webp":"jpeg";

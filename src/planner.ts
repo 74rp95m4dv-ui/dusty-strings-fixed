@@ -1,3 +1,5 @@
+import {rentalDesk} from "./gameSystems/business";
+import {studioPlan} from "./gameSystems/wealth";
 import {getLoanDue} from "./loanSystem";
 import { itinerary, calendar, commitments } from "./calendar";
 import { fmtMoney, getLabelDeliverySummary, type GameState } from "./gameLogic";
@@ -37,6 +39,15 @@ export function bookings(s:GameState){
     const p=s.unreleased.find(p=>p.id===l.id);
     if(p)add("release:"+l.id,l.week,"Single",p.title,p.type+" release · Studio",{release:l.id});
   }
+  if(s.wealth?.business?.managed){
+    const w=s.wealth;
+    const {offers,rate}=rentalDesk(s,studioPlan(w.rooms,0,w.owned.includes("deck")).rate);
+    for(const o of offers.filter(o=>o.booked)){
+      add("rental:"+o.id,next,"ridgeline/"+o.image,"Ridgeline · "+o.name,
+        o.when+" · "+o.kind+" · "+fmtMoney(rate*o.days),{day:o.id===5?5:o.slots[0]});
+    }
+  }
+  if(s.encoreOffer)add("extension",s.encoreOffer.expires,"ridgeline/Hall","Second leg offer","Launch the extension in Live by this week.",{due:true});
   const stops=s.tourActive?.shows??s.tourQueue;
   const road=itinerary(s);
   for(const w of road){
@@ -44,7 +55,7 @@ export function bookings(s:GameState){
     for(const d of w.dates){
       const stop=stops[d.index];
       add("tour:"+d.index+":"+d.city,w.week,d.index%2?"Tickets":"Roadcase",stop.venueName,
-        d.city+" · "+(s.tourActive?"On tour":"Proposed route")+" · "+d.energy+" energy",{day:d.day,timed:true});
+        d.city+" · "+(stop.capture?"Live recording · ":"")+(s.tourActive?"On tour":"Proposed route")+" · "+d.energy+" energy",{day:d.day,timed:true});
       for(let i=1;i<=d.travel;i++)add("travel:"+d.index+":"+i,w.week,"Roadcase","Travel to "+d.city,
         d.distance+" miles · "+(s.tourActive?"On tour":"Proposed route"),{day:d.day-i,timed:true});
     }

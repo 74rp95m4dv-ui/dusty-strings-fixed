@@ -28,7 +28,7 @@ export function Analytics({s,onSelect}:{s:GameState;onSelect:(id:string)=>void})
   const [cursor,setCursor]=useState<number|null>(null);
   const ix=Math.min(cursor??data.length-1,data.length-1);
   return <div className="analytics">
-    <section><header><h2>Audience</h2><select aria-label="History window" value={weeks} onChange={e=>{setWeeks(+e.target.value);setCursor(null)}}>
+    <section><div className="atelier-stage" data-art="Streaming"><img alt="" src={art("/desk/Streaming.webp")}/><small>{streaming?"Streaming":"Charts"}</small><small>Week {s.week}</small></div><header><h2>Audience</h2><select aria-label="History window" value={weeks} onChange={e=>{setWeeks(+e.target.value);setCursor(null)}}>
       {[4,12,26,52,...rank?[]:[104]].map(n=><option key={n} value={n}>{n} weeks</option>)}</select></header>
       <p>{s.fans.toLocaleString()} fans · {s.superfans?.toLocaleString()??0} superfans</p>
       <div className="metric-toggle">{[streaming?"Streams":"Reach","Chart position"].map((name,i)=><button key={name} aria-pressed={rank===!!i} onClick={()=>{setRank(!!i);setWeeks(Math.min(weeks,52));setCursor(null)}}>{name}</button>)}</div>

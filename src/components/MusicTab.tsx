@@ -1,3 +1,4 @@
+import { Heading, Showcase, useSectionStart } from "./Showcase";
 import {BackCatalog} from "./BackCatalog";
 import { IndustryDesk, ReleaseTraffic } from "./IndustryDesk";
 import {outlook} from "../calendar";
@@ -22,6 +23,7 @@ type MusicSelection = { kind: "unreleased"; id: string } | { kind: "release"; id
 export default function MusicTab(game: MusicTabProps) {
   const { state, doReleaseProject, doSubmitLabelRelease, doReviseLabelSubmission, doDeleteUnreleased, doReissueRelease, doFocusPromotion, onOpenDrawer } = game;
   const [view, setView] = useState<"workspace" | "insights" | "songbook" | "catalog">(game.initialView??"workspace");
+  useSectionStart(view);
   const [selection, setSelection] = useState<MusicSelection | null>(game.selectedId?{kind:"release",id:game.selectedId}:null);
   const [releaseTarget, setReleaseTarget] = useState<UnreleasedProject | null>(null);
   const weeklyStreams = state.catalog.reduce((sum, item) => sum + (item.weeklyStreams || 0), 0);
@@ -55,10 +57,22 @@ export default function MusicTab(game: MusicTabProps) {
   const historyRevenue = activeRelease && "revenue" in activeRelease ? activeRelease.revenue : 0;
 
   return <div className="animate-fadeIn music-workspace">
-    <header className="music-header"><div><div className="pg-title">{view==="insights"?(streaming?"Streaming":"Charts"):"Studio"}</div><div className="tip-text">{view==="insights"?"Audience and catalog performance":"Sessions and discography"}</div></div><div className="deck"><Dial label="Energy" value={state.energy} /><Dial label="Hype" value={state.hype} /></div><div className="music-header-stat"><span>This week</span><strong>{fmt(weeklyStreams)}</strong><small>{fmtMoney(weeklyRevenue)}</small></div></header>
-    <section className="music-insight-summary music-market-summary"><div><span>Market year</span><strong>{state.currentYear}</strong></div><div className="music-market-brief"><span>{era.name}</span><strong>{era.marketNote}</strong><small>{era.promotionNote}</small></div><div><span>Formats</span><strong>{era.formats.map(format => RELEASE_FORMATS[format].short).join(" · ")}</strong></div></section>
-    {identity && <div className="tip-text" style={{ marginTop: 8 }}>Public identity: <b>{identity.title}</b> · {identity.perk}</div>}
+    <Heading s={state} title={view==="insights"?(streaming?"Streaming":"Charts"):"Studio"} note={era.name+" / "+state.genre}/>
     <div className="music-switcher" role="tablist" aria-label="Studio views"><button role="tab" aria-selected={view === "workspace"} className={view === "workspace" ? "active" : ""} onClick={() => game.navigate && view==="insights" ? game.navigate("music") : setView("workspace")}>Sessions</button><button role="tab" aria-selected={view === "insights"} className={view === "insights" ? "active" : ""} onClick={() => game.navigate ? game.navigate("streaming") : setView("insights")}>{streaming ? "Streaming" : "Charts"}</button><button role="tab" aria-selected={view === "songbook"} className={view === "songbook" ? "active" : ""} onClick={() => game.navigate && view==="insights" ? game.navigate("music","songbook") : setView("songbook")}>Songbook</button><button role="tab" aria-selected={view==="catalog"} className={view==="catalog"?"active":""} onClick={()=>setView("catalog")}>Catalog</button></div>
+    {view==="workspace" && !selection && <Showcase room="Studio" label="Recording desk" status={state.project?"In session":"Available"}
+      title={state.project?.title??"New session"} description={state.project?state.project.type+" · "+state.project.weeksLeft+" weeks remaining":"Choose a studio, set a budget and start recording."}
+      facts={[["Energy",Math.round(state.energy)+"%"],["Hype",Math.round(state.hype)],["Unreleased",state.unreleased.length],["Released",releasedItems.length]]}
+      action={[state.project?"Resume session":"Open recording desk",()=>onOpenDrawer("studio")]} list="Sessions" rows={[
+        {label:"Control room",detail:"Inspect equipment and upgrades",image:"/ridgeline/Console.png",run:()=>document.querySelector(".soundroom")?.scrollIntoView()},
+        {label:"Your music",detail:"Unreleased projects and discography",image:"/calendar/Single.png",run:()=>document.querySelector(".music-workspace-grid")?.scrollIntoView()},
+        {label:"Browse songbook",detail:"Tracks and signature songs",image:"/row/Notebook.png",run:()=>setView("songbook")},
+        {label:"Back catalog",detail:"Pressings and editions",image:"/ridgeline/Crate.png",run:()=>setView("catalog")}
+      ]}/>}
+    <div className="music-header">{view!=="insights"&&<><div className="deck"><Dial label="Energy" value={state.energy} /><Dial label="Hype" value={state.hype} /></div>
+      <div className="music-header-stat"><span>This week</span><strong>{fmt(weeklyStreams)}</strong><small>{fmtMoney(weeklyRevenue)}</small></div></>}
+      <details className="market-notes"><summary>{era.name} · {state.currentYear}</summary><p>{era.marketNote} {era.promotionNote}</p><p>{era.formats.map(format => RELEASE_FORMATS[format].short).join(" · ")}</p></details>
+    </div>
+    {identity && <div className="tip-text">Public identity · <b>{identity.title}</b> · {identity.perk}</div>}
     {view==="catalog" && <BackCatalog s={state} act={game.doPressEdition}/>}
 
     {view === "workspace" && !selection && !game.studioOpen && <StudioRoom state={state} doStudioGear={game.doStudioGear} open={()=>game.onOpenDrawer("studio")}/>}
@@ -156,8 +170,8 @@ export default function MusicTab(game: MusicTabProps) {
     </div>}
 
     {view === "insights" && <div className="music-insights stagger-1"><section className="music-insight-summary"><div><span>Weekly {streaming ? "streams" : "reach"}</span><strong>{fmt(weeklyStreams)}</strong></div><div><span>Weekly revenue</span><strong className="text-sage">{fmtMoney(weeklyRevenue)}</strong></div><div><span>Charting songs</span><strong>{mySongs.length}</strong></div></section>
-      <IndustryDesk s={state}/>
       <Analytics s={state} onSelect={id=>{if(game.showRelease)return game.showRelease(id);setSelection({kind:"release",id});setView("workspace")}}/>
+      <IndustryDesk s={state}/>
       <details className="music-insight-panel"><summary><span>Charts</span><small>{mySongs.length ? `${mySongs.length} of your songs charting` : "No songs charting"}</small></summary><div className="music-insight-body">{mySongs.map(item => <div key={item.id} className="chart-row me"><div className="chart-pos">#{item.pos}</div><div style={{ flex: 1 }}>{item.title}</div><div>{fmt(item.streams)}</div></div>)}<details className="music-nested-detail"><summary>Top 20 chart</summary>{chart.slice(0, 20).map(item => <div className={`chart-row ${item.isMe ? "me" : ""}`} key={`${item.pos}-${item.title}`}><div className="chart-pos">#{item.pos}</div><div style={{ flex: 1 }}>{item.title}</div><div className="text-muted">{item.artist}</div></div>)}</details></div></details>
     </div>}
     {view === "songbook" && <SongbookView state={state} />}

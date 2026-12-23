@@ -1,0 +1,123 @@
+/* Shared finishes from Music Row and Wealth. */
+:root {
+  --bg:#100f0c; --bg2:#1b1813; --bg3:#282117; --bg4:#332617; --bg5:#55412b;
+  --text:#f5e9d1; --ivory:#f5e9d1; --text2:#ded0b6; --muted:#c0b49e; --muted2:#baaa91;
+  --cyan:#edbd73; --amber-l:#ffdb92; --amber-d:#edbd7319; --sage:#a6ceaa; --denim:#adced0;
+  --border:#362e24; --border2:#41382c; --border3:#776044;
+  --font:Georgia,'Times New Roman',serif; --head:var(--font); --mono:Consolas,'IBM Plex Mono',monospace;
+  --side:clamp(165px,13vw,204px); --pad:clamp(20px,3.6vw,64px);
+  --rule:1px solid var(--border2);
+}
+.ds-rail {background:#161410}
+.ds-topbar {background:var(--bg);font-size:16px;padding-inline:var(--pad)}
+.ds-topbar strong {font-size:21px}
+.clock,.atelier-heading small,.atelier-stage small,.atelier-copy dt,.setup-kicker {
+  display:block;font:12px/1.4 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--cyan)
+}
+.ds-endweek,.atelier-copy>button {
+  background:var(--cyan);color:var(--bg);border-radius:5px;padding:12px 18px;font:bold 16px/1.25 var(--font)
+}
+.ds-nav,.rail-settings {font-size:17px}
+.ds-nav.is-active {background:#302519}
+.ds-nav.is-active:before {left:0}
+body .wordmark {font-style:italic;transform:none;text-transform:none;letter-spacing:-.055em;width:auto}
+body .wordmark:before {content:"✦";color:var(--cyan);font-style:normal;font-size:.75em}
+body .ds-rail .wordmark {margin:30px 15px;font-size:28px;line-height:1}
+.title-copy h1.wordmark {font-size:clamp(56px,6vw,92px);line-height:.96}
+.title-screen,.title-screen:has(.room-cover) {background-color:var(--bg)}
+.title-copy nav button {font-size:23px}
+.ds-content {scrollbar-color:var(--border3) var(--bg)}
+.ds-shell:not([data-room=row],[data-room=wealth]) .ds-page {max-width:1360px;padding:28px var(--pad) 48px}
+.ds-dash .desk-body {padding:0}
+.atelier-heading {display:flex;justify-content:space-between;align-items:center;gap:12px}
+.atelier-heading h1 {font:bold clamp(36px,3.5vw,48px)/1.08 var(--font);letter-spacing:-.045em;margin:5px 0 0}
+.atelier-heading>div:last-child {text-align:right;flex:none}
+.atelier-heading strong {font-size:23px}
+body :is(.subtabs,.music-switcher) {gap:22px;margin:10px 0 20px}
+body :is(.subtab-btn,.music-switcher button) {color:var(--text);font:16px var(--font);text-transform:none}
+.atelier-grid {display:grid;grid-column:1/-1;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);gap:24px;align-items:start;margin-bottom:26px}
+.atelier-sheet,.atelier-list>button,body .analytics>section:first-child {
+  background:var(--bg2);border:var(--rule);border-radius:8px;overflow:hidden;min-width:0
+}
+.atelier-stage {
+  position:relative;isolation:isolate;height:clamp(226px,31vh,340px);border-bottom:var(--rule);overflow:hidden;
+  background:radial-gradient(ellipse at 50% 60%,var(--glow,#6b4025),#1d1812 85%)
+}
+.atelier-stage[data-art=Streaming],.atelier-stage[data-art=Studio] {--glow:#224e46}
+.atelier-stage[data-art=Career] {--glow:#775323}
+.atelier-stage:before {content:"";position:absolute;inset:0;background:repeating-linear-gradient(30deg,#ffc96e0a 0 1px,transparent 1px 35px),repeating-linear-gradient(-30deg,#ffc96e0a 0 1px,transparent 1px 35px)}
+.atelier-stage>img,.atelier-list img {width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 9px 9px #0006)}
+.atelier-stage>img {padding:27px 12px 5px}
+.atelier-stage>img.show-photo {padding:0;object-fit:cover}
+.atelier-stage small {position:absolute;top:14px;left:14px;background:#18120dda;padding:3px 6px;pointer-events:none;max-width:55%}
+.atelier-stage small:last-child {left:auto;right:14px;color:var(--sage);max-width:38%;text-align:right}
+.atelier-stage .session-hero,.atelier-stage .session-hero .room-cover {height:100%;min-height:0}
+.atelier-stage .session-hero:before {display:none}
+.atelier-copy {padding:21px}
+.atelier-copy h2,.atelier-list h2,.week-grid h2,.analytics h2 {font:bold 32px/1.12 var(--font);letter-spacing:-.04em;text-transform:none;margin:0 0 9px}
+.atelier-copy p,.atelier-list button span span,.market-notes p {color:var(--muted);line-height:1.45;margin:0}
+.atelier-copy dl {display:flex;justify-content:space-between;gap:6px;border-block:var(--rule);margin:18px 0;padding:15px 0;flex-wrap:wrap}
+.atelier-copy dd {font:bold 18px var(--font);margin:4px 0 0}
+.atelier-copy>button {width:100%}
+.atelier-copy>button:hover {background:var(--amber-l)}
+.atelier-copy>button span {margin-left:12px}
+.atelier-list h2,.week-grid h2,.analytics h2 {font-size:25px;margin:5px 0 15px}
+.atelier-list>button {
+  display:grid;grid-template-columns:22% 1fr auto;align-items:center;width:100%;text-align:left;
+  padding:8px 16px 8px 4px;gap:12px;margin-bottom:9px;min-height:83px
+}
+.atelier-list img {height:68px}
+.atelier-list b {font-size:19px}
+.atelier-list button span span {display:block;font-size:15px;margin-top:3px}
+.atelier-list em {color:var(--cyan);font:15px var(--font)}
+.atelier-list>button:is(:hover,:focus-visible) {background:var(--bg4);border-color:var(--cyan)}
+.deals-grid .label-contract-card {grid-row:auto}
+.market-notes {max-width:48%;color:var(--cyan);cursor:pointer}
+body .analytics>section:first-child {padding:18px}
+.analytics .atelier-stage {margin:-18px -18px 18px}
+body .ranking {border:var(--rule);border-radius:7px;background:var(--bg2);padding:12px;margin-top:8px}
+body .ranking:hover {border-color:var(--cyan)}
+body .card-title,body .music-list-heading,.ds-section__title {font:bold 21px/1.2 var(--font);letter-spacing:-.025em;text-transform:none}
+body :is(.drawer,.modal-box,.music-master-list,.music-insight-panel,.card-sm,.studio-section-card,.pick-card,.btn,select,input:not([type=range])) {border-radius:6px}
+body :is(.drawer,.modal-box) {border-color:var(--border3);box-shadow:0 16px 64px #0009}
+body :is(.drawer-title,.modal-title) {letter-spacing:-.04em}
+body :is(.drawer-overlay,.modal-overlay) {background:#0d0905c9}
+body :is(.registration,.drawer,.modal-box) :is(input:not([type=range],[type=checkbox],[type=radio]),select,textarea) {background-color:var(--bg);color:var(--text);border:var(--rule)}
+body .registration .pick-card {background-color:var(--bg2);border:var(--rule)}
+body .registration .pick-card.sel {background-color:var(--bg4);border-color:var(--cyan)}
+@media(max-width:900px){
+  .ds-shell .ds-rail__nav .ds-nav {display:flex;width:12.5%;font-size:clamp(9px,2.55vw,13px);letter-spacing:-.02em}
+  [data-room=streaming] [data-tab=music] {color:var(--text2)}
+  [data-room=streaming] [data-tab=music]:before {display:none}
+  .ds-topbar {padding-inline:12px}
+  .atelier-grid {grid-template-columns:1fr;gap:18px}
+  .atelier-stage {height:clamp(220px,52vw,310px)}
+  .ds-shell:not([data-room=row],[data-room=wealth]) .ds-page {padding:20px 4% 38px}
+  .ds-topbar strong,.atelier-heading strong {font-size:17px}
+  .ds-endweek {font-size:14px;padding:10px}
+  .clock,.atelier-heading small,.atelier-stage small,.atelier-copy dt {font-size:10px;letter-spacing:.06em}
+  body :is(.subtabs,.music-switcher) {gap:0 17px;margin:6px 0 14px}
+  .market-notes {max-width:100%}
+}
+@media(max-width:550px){
+  .atelier-heading h1 {font-size:32px}
+  .atelier-copy {padding:15px}
+  .atelier-copy h2 {font-size:27px}
+  .atelier-copy dd {font-size:16px}
+  .atelier-list>button {gap:7px;padding-right:10px}
+  .atelier-list b {font-size:17px}
+  .atelier-list button span span,.atelier-list em {font-size:14px}
+  .ds-topbar .clock {letter-spacing:0}
+  .atelier-copy dl {gap:5px}
+  body :is(.subtab-btn,.music-switcher button) {font-size:15px}
+}
+.ds-shell .ds-page .subtabs {flex-wrap:wrap;overflow:visible}
+body .music-header .deck {margin-left:0;gap:20px}
+body .music-header {margin:0 0 16px;gap:14px}
+body .music-header-stat {display:flex;align-items:baseline;gap:10px;font:12px var(--mono)}
+body .music-header-stat small {font:15px var(--font)}
+body .music-header .market-notes {max-width:100%}
+@media(max-width:650px) {
+  .ds-shell .ds-page .subtabs {gap:0 15px}
+  body .music-header-stat {flex-wrap:wrap}
+}

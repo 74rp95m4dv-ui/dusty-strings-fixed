@@ -58,7 +58,7 @@ export type DrawerType =
 export default function GameScreen(game: GameController) {
 const [tab, setTab] = useState<TabId>("home");
 const [releaseId,setReleaseId]=useState<string>();
-const [destination,setDestination]=useState<"offers"|"festivals"|"finances"|"songbook">();
+const [destination,setDestination]=useState<"offers"|"festivals"|"finances"|"songbook"|"calendar">();
 const go=(next:TabId, sub?:typeof destination)=>{setReleaseId(undefined);setDestination(sub);setTab(next)};
 const [drawer, setDrawer] = useState<DrawerType>(null);
 const [viewingOffer, setViewingOffer] = useState<LabelOffer | null>(null);
@@ -213,7 +213,7 @@ const s = game.state;
           )}
           {tab === "row" && <MusicRowTab state={s} doRow={game.doRow}/>}
           {tab === "wealth" && <WealthTab state={s} doWealth={game.doWealth}/>}
-          {tab === "career" && <CareerTab {...game} />}
+          {tab === "career" && <CareerTab initialView={destination==="calendar"?"calendar":"overview"} {...game} />}
           {(tab === "music"||tab==="streaming") && <MusicTab selectedId={releaseId} showRelease={id=>{go("music");setReleaseId(id)}} initialView={tab==="streaming"?"insights":destination==="songbook"?"songbook":"workspace"} navigate={go} {...game} studioOpen={drawer==="studio"} onOpenDrawer={openDrawer} />}
           {tab === "office" && (
             <OfficeTab initialView={destination==="finances"?"finances":"deals"}

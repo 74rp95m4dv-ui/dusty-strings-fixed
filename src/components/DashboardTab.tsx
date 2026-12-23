@@ -1,3 +1,4 @@
+import { Heading, Showcase } from "./Showcase";
 import RoomView from "./scene/RoomView";
 import { useState } from "react";
 import {CalendarSummary} from "./CareerCalendar";
@@ -15,7 +16,7 @@ import PageHead from "./ui/PageHead";
 import Section from "./ui/Section";
 import StatBand from "./ui/StatBand";
 import Meter from "./ui/Meter";
-import Toolbar from "./ui/Toolbar";
+
 import EmptyState from "./ui/EmptyState";
 
 type DashboardProps = Pick<GameController,
@@ -28,7 +29,7 @@ type DashboardProps = Pick<GameController,
 > & {
   obscured?:boolean;
   onOpenDrawer: (d: DrawerType) => void;
-  onSwitchTab: (tab: TabId,sub?:"offers"|"festivals"|"finances"|"songbook") => void;
+  onSwitchTab: (tab: TabId,sub?:"offers"|"festivals"|"finances"|"songbook"|"calendar") => void;
 };
 
 export default function DashboardTab(props: DashboardProps) {
@@ -62,7 +63,8 @@ export default function DashboardTab(props: DashboardProps) {
   const latest=[...s.discography,...s.catalog].sort((a,b)=>b.releasedWeek-a.releasedWeek)[0];
   const record=s.catalog.find(r=>r.id===latest?.id);
   const festival=s.festivalBookings?.find(b=>!b.completed);
-  const [more,setMore]=useState(false);
+  const [room,setRoom]=useState<boolean | null>(null);
+  const showRoom=room??isRecording(p);
   const studio=()=>props.onOpenDrawer("studio");
   const review=()=>s.pendingOpeningActOffers?.length?props.onSwitchTab("live","offers"):
     s.pendingFestivalOffers?.length?props.onSwitchTab("live","festivals"):s.pendingFeatureRequests?.length?props.onOpenDrawer("offers"):props.onSwitchTab("office");
@@ -72,28 +74,35 @@ export default function DashboardTab(props: DashboardProps) {
     street?["Street circuit",s.city,street.pendingPerformance?.name??"Build a following, one set at a time.","View street circuit"]:
     upcoming?["Release scheduled",s.unreleased[0].title,"Launch · Week "+upcoming.week,"View release plan"]:
     s.unreleased.length?["Ready to release",s.unreleased[0].title,"Choose a lead track and plan your launch.","Plan release"]:
-    [latest?"Back in the studio":"First session",latest?"Your next record":"Cut your first record",s.city+"  ·  "+s.genre,"Start a session"];
+    [latest?"Back in the studio":"First session",latest?"Your next record":"Cut your first record",latest?"Choose a studio and start a new track.":"Choose a studio and start writing your first track.","Start a session"];
   const openLead=()=>p?studio():stop?props.onSwitchTab("live"):street?focusStreetHustle():s.unreleased.length?props.onOpenDrawer("unreleased"):studio();
   const wk=p?Math.min(p.totalWeeks,Math.max(1,p.totalWeeks-p.weeksLeft+1)):0;
   const activeDeals = s.activeBrandDeals.length + (s.currentLabel ? 1 : 0) + (s.currentManager ? 1 : 0) + (s.currentPublishing ? 1 : 0);
 
   return (
     <div className="ds-dash">
-      <section className="session-hero">
-        {!p&&stop?<img className="road-photo" alt="" src={venuePhoto(stop.venueTier)}/>:props.obscured?<Transport/>:<RoomView cover rolling={isRecording(p)} inspect={station=>{if(station)props.onSwitchTab("music")}}><Transport rolling={isRecording(p)}/></RoomView>}
-        <div className="session-copy">
-          <small className={isRecording(p)?"on-air":""}>{lead[0]}</small>
-          <h1>{lead[1]}</h1><p>{lead[2]}</p>
-          {p&&<div className="pass"><span>{Array.from({length:Math.max(1,p.totalWeeks)},(_,i)=><i key={i} className={i<wk?"filled":""}/>)}</span>Week {wk} of {p.totalWeeks}</div>}
-          <button onClick={openLead}>{lead[3]} <Icon name="arrow"/></button>
-        </div>
-      </section>
-      <div className="vitals">
-        <span>Cash <b>{fmtMoney(s.money)}</b></span>
-        <span>Fans <b>{s.fans.toLocaleString()}</b></span>
-        <span>Superfans <b>{(s.superfans??0).toLocaleString()}</b></span>
-        {[["Energy",s.energy],["Burnout",s.burnout??0]].map(([key,value])=><span key={key}>{key}<i><em style={{width:value+"%"}}/></i><b>{Math.round(+value)}%</b></span>)}
+      <Heading s={s} title="This week" note={s.city+" / "+s.genre}/>
+      <div className="subtabs">
+        <button className={"subtab-btn"+(!showRoom?" active":"")} onClick={()=>setRoom(false)}>Overview</button>
+        <button className={"subtab-btn"+(showRoom?" active":"")} onClick={()=>setRoom(true)} aria-pressed={showRoom}>Studio view</button>
+        <button className="subtab-btn" onClick={()=>props.onOpenDrawer("grind")}>Hustle</button>
+        <button className="subtab-btn" disabled={(s.vacationCooldown??0)>0||s.money<2200}
+          title={(s.vacationCooldown??0)>0?"Rest cooldown is still running":"Take a week off for $2,200"} onClick={props.doTakeVacation}>Rest · $2,200</button>
       </div>
+      <Showcase room="Home" title={lead[1]} label={lead[0]} status={"Week "+s.week} description={lead[2]}
+        visual={!showRoom&&!p&&stop?<img className="show-photo" src={venuePhoto(stop.venueTier)} alt=""/>:
+          showRoom?<div className="session-hero">{props.obscured?<Transport/>:<RoomView cover rolling={isRecording(p)} inspect={station=>{if(station)props.onSwitchTab("music")}}><Transport rolling={isRecording(p)}/></RoomView>}</div>:undefined}
+        facts={[["Fans",fmt(s.fans)],["Superfans",fmt(s.superfans??0)],["Energy",Math.round(s.energy)+"%"],["Burnout",Math.round(s.burnout??0)+"%"]]}
+        action={[lead[3],openLead]} list="Weekly actions" rows={[
+          {label:"Record",detail:p?.title??"Start a new project",image:"/desk/Home.webp",run:studio,meta:p?"Week "+wk:"Studio"},
+          {label:"Calendar",detail:"Sessions, releases and shows",image:"/calendar/Planner.png",run:()=>props.onSwitchTab("career","calendar")},
+          {label:"Release",detail:s.unreleased[0]?.title??"Review finished projects",image:"/calendar/Single.png",run:()=>props.onOpenDrawer("unreleased"),meta:s.unreleased.length+" ready"},
+          {label:"Tour",detail:stop?.cityName??"Build a route",image:"/calendar/Roadcase.png",run:()=>props.onOpenDrawer("tour")},
+          {label:"Promote",detail:s.activePromotion?.releaseTitle??latest?.title??"Plan a campaign",image:"/calendar/OnAir.png",run:()=>props.onOpenDrawer("promote")},
+          {label:"Deals",detail:"Offers and opportunities",image:"/calendar/Sponsor.png",run:()=>props.onOpenDrawer("offers")}
+        ]}>
+        {p&&<div className="pass"><span>{Array.from({length:Math.max(1,p.totalWeeks)},(_,i)=><i key={i} className={i<wk?"filled":""}/>)}</span>Week {wk} of {p.totalWeeks}</div>}
+      </Showcase>
       <div className="desk-body">
       <CalendarSummary s={s}/>
       {s.money < 0 && (
@@ -108,7 +117,7 @@ export default function DashboardTab(props: DashboardProps) {
 
       <div className="week-grid">
       <section className="week">
-        <h2>This week</h2>
+        <h2>Up next</h2>
         {totalPending>0&&<button onClick={review}><b>Offer</b><span>{s.pendingOpeningActOffers?.[0]?.headlinerName?"Opening slot for "+s.pendingOpeningActOffers[0].headlinerName:totalPending+" pending offer"+(totalPending===1?"":"s")}</span>Review →</button>}
         {festival&&<button onClick={()=>props.onSwitchTab("live","festivals")}><b>Show</b><span>{festival.festivalName}</span>Week {festival.performanceWeek}</button>}
         {stop&&<button onClick={()=>props.onSwitchTab("live")}><b>Tour</b><span>{stop.venueName}</span>Itinerary →</button>}
@@ -118,28 +127,6 @@ export default function DashboardTab(props: DashboardProps) {
         {!p&&!stop&&!latest&&!s.unreleased.length&&<button onClick={openLead}><b>{street?"Street":"Studio"}</b><span>{street?"Choose a set":"Write your first song"}</span>Open →</button>}
         {!stop&&!festival&&<button onClick={()=>props.onOpenDrawer("tour")}><b>Live</b><span>Build a route</span>Plan →</button>}
         {!latest&&<button onClick={()=>props.onSwitchTab("office","finances")}><b>Office</b><span>Weekly expenses</span>{fmtMoney(s.weeklyExpenses)}</button>}
-      <div className="week-actions">
-      <Toolbar
-        label="Quick actions"
-        items={[
-          { key: "studio", label: "Record", onClick: () => props.onOpenDrawer("studio") },
-          { key: "unreleased", label: "Release", onClick: () => props.onOpenDrawer("unreleased") },
-          { key: "tour", label: "Tour", onClick: () => props.onOpenDrawer("tour") },
-          { key: "promote", label: "Promote", onClick: () => props.onOpenDrawer("promote") },
-        ]}
-        secondary={more?[
-          { key: "grind", label: "Hustle", onClick: () => props.onOpenDrawer("grind") },
-          { key: "offers", label: "Deals", onClick: () => props.onOpenDrawer("offers") },
-          {
-            key: "vacation",
-            label: "Rest",
-            onClick: props.doTakeVacation,
-            disabled: (s.vacationCooldown ?? 0) > 0 || s.money < 2200,
-            title: (s.vacationCooldown ?? 0) > 0 ? "Rest cooldown is still running" : s.money < 2200 ? "A week off costs $2,200" : "Take a week off",
-          },
-        ]:undefined}
-      />
-      <button className="more-link" aria-expanded={more} onClick={()=>setMore(!more)}>{more?"Less −":"More +"}</button></div>
       </section>
       <section className="latest">
         <h2>{latest?"Latest release":"Next milestone"}</h2>

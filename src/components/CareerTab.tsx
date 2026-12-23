@@ -1,3 +1,4 @@
+import { Heading, Showcase, useSectionStart } from "./Showcase";
 import Planner from "./Planner";
 import Awards from "./Awards";
 import {StoryJournal} from "./StoryScreen";
@@ -13,12 +14,13 @@ import type { GameController } from "../useGameState";
 import ScenePanel from "./scene/ScenePanel";
 
 type CareerSubtab = "calendar" | "awards" | "stories" | "overview" | "scene" | "ledger" | "press" | "legacy";
-type CareerTabProps = Partial<Pick<GameController,"doPlan">> & Pick<GameController, "state" | "openArchivedNewspaper" | "doSceneAction" | "doClaimScenePerk" | "doAwardAction">;
+type CareerTabProps = {initialView?: CareerSubtab} & Partial<Pick<GameController,"doPlan">> & Pick<GameController, "state" | "openArchivedNewspaper" | "doSceneAction" | "doClaimScenePerk" | "doAwardAction">;
 
 const CAREER_SUBTABS: ReadonlyArray<CareerSubtab> = ["overview", "calendar", "awards", "scene", "stories", "ledger", "press", "legacy"];
 
-export default function CareerTab({ state, doPlan, openArchivedNewspaper, doSceneAction, doClaimScenePerk, doAwardAction }: CareerTabProps) {
-  const [sub, setSub] = useState<CareerSubtab>("overview");
+export default function CareerTab({ initialView, state, doPlan, openArchivedNewspaper, doSceneAction, doClaimScenePerk, doAwardAction }: CareerTabProps) {
+  const [sub, setSub] = useState<CareerSubtab>(initialView??"overview");
+  useSectionStart(sub);
   const tier = CAREER_TIERS[getCareerTierIdx(state.fame)];
   const nextTier = CAREER_TIERS[tier.idx + 1];
   const readiness = getCareerReadiness(state);
@@ -63,10 +65,7 @@ export default function CareerTab({ state, doPlan, openArchivedNewspaper, doScen
 
   return (
     <div className="animate-fadeIn">
-      {sub!=="calendar" && <div className="pg-hd">
-        <div className="pg-title">Career</div>
-        <div className="tip-text">{state.artistName} · {state.city} · {state.genre}</div>
-      </div>}
+      {sub!=="calendar" && <Heading s={state} title="Career" note={state.artistName+" / "+state.genre}/>}
 
       <div className="subtabs">
         {CAREER_SUBTABS.map(item => (
@@ -81,14 +80,15 @@ export default function CareerTab({ state, doPlan, openArchivedNewspaper, doScen
       {sub === "stories" && <StoryJournal state={state} />}
       {sub === "overview" && (
         <div className="stagger-1 career-grid">
-          <section className="card career-hub-hero">
-            <div>
-              <div className="home-eyebrow">Career tier</div>
-              <div className="career-hub-title">{tier.name}</div>
-              <p className="tip-text">{tier.flavor}</p>
-            </div>
-            <div className="career-hub-score"><strong>{legacy.score}</strong><span>/100 legacy</span></div>
-          </section>
+          <Showcase room="Career" label="Career tier" status={legacy.score+" / 100 legacy"}
+            title={tier.name} description={tier.flavor} list="Career highlights" action={["View legacy",()=>setSub("legacy")]}
+            facts={[["Fans",fmt(state.fans)],["Releases",state.totalReleases],["Shows",state.totalShows],["Awards",state.awardsWon.length]]}
+            rows={[
+              {label:"Award history",detail:"Campaigns and nominations",image:"/calendar/Award.png",run:()=>setSub("awards")},
+              {label:"Career calendar",detail:"Plan your next week",image:"/calendar/Planner.png",run:()=>setSub("calendar")},
+              {label:"Press archive",detail:"Read past issues",image:"/ridgeline/Press.png",run:()=>setSub("press")},
+              {label:"Weekly ledger",detail:"Income and career changes",image:"/ridgeline/Ledger15.png",run:()=>setSub("ledger")}
+            ]}/>
 
           <div className="career-hub-stats">
             <div><span>Fame</span><strong>{Math.round(state.fame)}</strong></div>

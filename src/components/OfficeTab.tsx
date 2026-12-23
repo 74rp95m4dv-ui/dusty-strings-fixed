@@ -1,3 +1,4 @@
+import { Heading, Showcase, useSectionStart } from "./Showcase";
 import { getBrandDealV2 } from "../gameLogic";
 import { sponsorOffers, sponsorQuote } from "../gameSystems/sponsors";
 import { managerTerms } from "../gameSystems/career";
@@ -33,9 +34,11 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
   } = game;
 
   const offers=sponsorOffers(state);
+  const focusSection=(id:string)=>document.getElementById(id)?.focus();
   const [subTab, setSubTab] = useState<OfficeSubtab>(game.initialView??"deals");
   // Dropping a label removes the Merch tab; fall back to Deals instead of a blank pane.
   const sub: OfficeSubtab = subTab === "merch" && !state.currentLabel ? "deals" : subTab;
+  useSectionStart(sub);
   const subtabs: ReadonlyArray<OfficeSubtab> = ["deals", ...(state.currentLabel ? (["merch"] as const) : []), "finances"];
   const [confirmLoanId, setConfirmLoanId] = useState<string | null>(null);
   const recurringForecast = forecastRecurringEconomy(state);
@@ -44,10 +47,7 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
 
   return (
     <div className="animate-fadeIn">
-      <div className="pg-hd">
-        <div className="pg-title">Office</div>
-        <div className="tip-text">{state.currentLabel?.name??"Independent"} · {fmtMoney(state.money)} cash on hand</div>
-      </div>
+      <Heading s={state} title="Office" note="Business affairs"/>
 
       <div className="subtabs">
         {subtabs.map((t) => (
@@ -60,13 +60,22 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
       {/* DEALS */}
       {sub === "deals" && (
         <div className="stagger-1 deals-grid">
+          <Showcase room="Office" label="Business affairs" status={state.currentLabel?"Signed":"Independent"}
+            title={state.currentLabel?.name??"Independent artist"} description={state.currentManager?.name?"Managed by "+state.currentManager.name:"You manage your own career."}
+            facts={[["Label offers",state.pendingLabelOffers.length],["Sponsors",state.activeBrandDeals.length],["Next week",fmtMoney(recurringForecast.net)]]}
+            action={["Open accounts",()=>setSubTab("finances")]} list="On your desk" rows={[
+              {label:"Record contracts",detail:"Label terms and offers",image:"/calendar/Typewriter.png",run:()=>focusSection("contracts")},
+              {label:"Your manager",detail:state.currentManager?.name??"Management offers",image:"/ridgeline/Phone.png",run:()=>focusSection("management")},
+              {label:"Sponsorships",detail:"Brand deals and terms",image:"/calendar/Sponsor.png",run:()=>focusSection("sponsors")},
+              {label:"Weekly statement",detail:"Income and expenses",image:"/ridgeline/Ledger15.png",run:()=>setSubTab("finances")}
+            ]}/>
           <div className="card"><div className="card-title">Public Identity</div>{state.currentCareerIdentity ? <><div style={{ fontWeight: 700 }}>{CAREER_IDENTITIES[state.currentCareerIdentity as keyof typeof CAREER_IDENTITIES].title}</div><div className="tip-text">{CAREER_IDENTITIES[state.currentCareerIdentity as keyof typeof CAREER_IDENTITIES].perk}</div></> : <div className="tip-text">Still emerging. Consistent creative, commercial, touring, independent, or crossover choices will earn a public identity.</div>}</div>
           {/* Label Contract */}
           <LabelContractCard state={state} onDrop={doDropLabel} onSign={(offer) => doAcceptLabelOffer(offer.labelId)} onView={onViewLabelOffer} onDismiss={doDismissLabelOffers} />
 
           {/* Management */}
           <div className="card">
-            <div className="card-title">Management</div>
+            <div tabIndex={-1} id="management" className="card-title">Management</div>
             {state.currentManager ? (
               <div>
                 <div style={{ fontSize: 14, fontWeight: 700 }}>{state.currentManager.name}</div>
@@ -104,7 +113,7 @@ export default function OfficeTab({ onViewLabelOffer, ...game }: OfficeTabProps)
 
           {/* Brand Deals */}
           <div className="card">
-            <div className="card-title">Brand Deals</div>
+            <div tabIndex={-1} id="sponsors" className="card-title">Brand Deals</div>
             {state.career && <p className="tip-text">Rates reflect reach, audience mix, momentum and authenticity. Two sponsors maximum, one per category. Renewals open eight weeks after expiry. Miss a commitment and lose that week’s pay and 1 reputation.</p>}
             {state.career&&Object.entries(state.career.renewals).filter(([,week])=>week>state.week).map(([id,week])=><p key={id} className="tip-text">{getBrandDealV2(id)?.name} · renewal in {week-state.week} weeks</p>)}
             {state.activeBrandDeals.map(d=><p key={d.id}>{d.name} · {d.weeksLeft} weeks left · {fmtMoney(d.weeklyIncome)}/wk{d.energyCost ? " · "+d.energyCost+" energy/wk":""}</p>)}
@@ -359,7 +368,7 @@ function LabelContractCard({ state, onDrop, onSign, onView, onDismiss }: {
     const relationshipMood = lbl.relationshipMood ?? (trust >= 70 ? "supportive" : trust < 40 ? "strained" : "neutral");
 
     return (
-      <div className="card label-contract-card">
+      <div tabIndex={-1} id="contracts" className="card label-contract-card">
         <div className="contract-header">
           <div className="contract-letterhead">
             <div className="contract-label-name">{lbl.name}</div>
@@ -456,7 +465,7 @@ function LabelContractCard({ state, onDrop, onSign, onView, onDismiss }: {
   }
 
   return (
-    <div className="card">
+    <div tabIndex={-1} id="contracts" className="card">
       <div className="card-title">Record Label</div>
       {state.pendingLabelOffers.length === 0 && (
         <div className="tip-text">Unsigned. Offers appear as you grow. Keep releasing and touring.</div>

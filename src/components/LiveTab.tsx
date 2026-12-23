@@ -1,5 +1,6 @@
+import { Heading, Showcase, useSectionStart } from "./Showcase";
 import { TourMarkets } from "./TourMarkets";
-import {ShowControls,stageArt} from "./Concert";
+import {ShowControls} from "./Concert";
 import {RouteCalendar,WeekReport} from "./CareerCalendar";
 import {liveSongs} from "../gameSystems/concert";
 import {TeamSheet} from "./TourOperations";
@@ -39,6 +40,7 @@ export default function LiveTab(game: LiveTabProps) {
     doAcceptFestival, doDismissFestivalOffers,
   } = game;
   const [sub, setSub] = useState<"tour" | "markets" | "setlist" | "offers" | "festivals" | "reputation">(game.initialView??"tour");
+  useSectionStart(sub);
   const [confirmTour, setConfirmTour] = useState(false);
   const [draftEdits, setDraftEdits] = useState<SetlistConfig | null>(null);
 
@@ -80,10 +82,7 @@ export default function LiveTab(game: LiveTabProps) {
 
   return (
     <div className="animate-fadeIn">
-      {sub!=="markets"&&<header className="road-header" style={{backgroundImage:"url("+stageArt(0,1,activeStop?.venueTier??state.tourVenue)+")"}}>
-        <div><small>{activeStop?"On tour":"Live · Tour planner"}</small><h1>{activeStop?.venueName??VENUES.find(v=>v.tier===state.tourVenue)?.name}</h1>
-          <p>{activeStop?activeStop.cityName:state.tourQueue.length+" stops selected"} · {fmtMoney(state.money)} available · Energy {state.energy}</p></div>
-      </header>}
+      {sub!=="markets"&&<Heading s={state} title="Live" note={activeStop?.cityName??state.city}/>}
       {(state.tourActive?.shows??state.tourQueue).length>0&&<ol className="route-line">{(state.tourActive?.shows??state.tourQueue).map((stop,i)=><li key={i} aria-current={state.tourActive?.progress===i?"step":undefined}>{stop.cityName}</li>)}</ol>}
       <div className="subtabs">
         {(["tour", "markets", "setlist", "offers", "festivals", "reputation"] as const).map((t) => (
@@ -97,6 +96,16 @@ export default function LiveTab(game: LiveTabProps) {
       {/* TOUR */}
       {sub === "tour" && (
         <div className="stagger-1">
+          <Showcase room="Live" label={activeStop?"On tour":"Tour planner"} status={activeStop?.cityName??state.city}
+            title={activeStop?.venueName??VENUES.find(v=>v.tier===state.tourVenue)?.name??"Plan a tour"}
+            description={activeStop?"Next show in "+activeStop.cityName:"Choose your stops and check local demand before booking."}
+            facts={[["Stops",state.tourActive?.shows.length??state.tourQueue.length],["Set slots",totalSlots],["Energy",Math.round(state.energy)+"%"],["Fans",fmt(state.fans)]]}
+            action={["Explore markets",()=>setSub("markets")]} list="On the road" rows={[
+              {label:"Opening slots",detail:"Review support offers",image:"/calendar/Tickets.png",run:()=>setSub("offers"),meta:String(state.pendingOpeningActOffers?.length??0)},
+              {label:"Festival dates",detail:"Invitations and bookings",image:"/calendar/Showcase.png",run:()=>setSub("festivals")},
+              {label:"Edit setlist",detail:totalSlots+" song slots",image:"/calendar/Roadcase.png",run:()=>setSub("setlist")},
+              {label:"Live reputation",detail:"Review your track record",image:"/ridgeline/Truck.png",run:()=>setSub("reputation")}
+            ]}/>
           <ShowControls state={state} configureShow={game.configureShow}/>
           <WeekReport s={state}/>
           {state.tourActive ? (

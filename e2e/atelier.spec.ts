@@ -9,7 +9,7 @@ test("the illustrated departments fit small screens and open their live controls
   await click("Start Career");
   for (const [tab,asset] of Object.entries({home:"Home",music:"Studio",streaming:"Streaming",live:"Live",career:"Career",office:"Office"})) {
     await page.locator('[data-tab="'+tab+'"]').click();
-    const image=page.locator('.atelier-stage[data-art="'+asset+'"] > img');
+    const image=page.locator('.atelier-stage[data-art="'+asset+'"] .art-frame img');
     await expect.poll(()=>image.evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0);
     expect(await page.locator(".ds-content,.subtabs,.ds-rail__nav").evaluateAll(nodes=>nodes.every(el=>el.scrollWidth<=el.clientWidth+1))).toBeTruthy();
   }

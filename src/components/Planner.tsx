@@ -1,3 +1,4 @@
+import { Inspect } from "./Scene";
 import {useRef, useState} from "react";
 import {art} from "../art";
 import {fmtMoney,type GameState} from "../gameLogic";
@@ -65,7 +66,7 @@ export default function Planner({s,act}:{s:GameState;act:(a:PlanAction)=>void}){
       <div className="profile">
         <button className="return" onClick={()=>inspect()}>‹ Back to {tabs[tab]}</button>
         <div className="stage"><small>{selected?status(selected):"Day planner"}</small>
-          <img alt="" src={editing?art("/calendar/"+image+".png"):picture(selected)}/><small className="stamp">Week {selected?.week??s.week}</small></div>
+          <img alt="" src={editing?art("/calendar/"+image+".png"):picture(selected)}/><Inspect src={editing?art("/calendar/"+image+".png"):picture(selected)} title={selected?.title??"Day planner"}/><small className="stamp">Week {selected?.week??s.week}</small></div>
         <div className="sheet">
           {editing?<form onSubmit={ev=>{ev.preventDefault();save()}}>
             <h2>{selected?.release?"Move release":selected?"Edit plan":"New plan"}</h2>

@@ -1,3 +1,4 @@
+import { Scene, exhibits } from "./Scene";
 import { Heading, Showcase } from "./Showcase";
 import RoomView from "./scene/RoomView";
 import { useState } from "react";
@@ -91,7 +92,11 @@ export default function DashboardTab(props: DashboardProps) {
       </div>
       <Showcase room="Home" title={lead[1]} label={lead[0]} status={"Week "+s.week} description={lead[2]}
         visual={!showRoom&&!p&&stop?<img className="show-photo" src={venuePhoto(stop.venueTier)} alt=""/>:
-          showRoom?<div className="session-hero">{props.obscured?<Transport/>:<RoomView cover rolling={isRecording(p)} inspect={station=>{if(station)props.onSwitchTab("music")}}><Transport rolling={isRecording(p)}/></RoomView>}</div>:undefined}
+          showRoom?<div className="session-hero">{props.obscured?<Transport/>:<RoomView cover rolling={isRecording(p)} inspect={station=>{if(station)props.onSwitchTab("music")}}><Transport rolling={isRecording(p)}/></RoomView>}</div>:
+            <Scene views={[[s.awardsWon.length?"Award collection":s.totalReleases?"Record collection":"First apartment",
+              s.awardsWon.length?"/desk/Legend.webp":s.totalReleases?"/desk/Established.webp":"/desk/Flat.webp"],...exhibits.Home]}
+              pins={[[66,55,"Record at the desk",studio],[67,25,"View career",()=>props.onSwitchTab("career")],
+                [36,56,"Open calendar",()=>props.onSwitchTab("career","calendar")]]}/>}
         facts={[["Fans",fmt(s.fans)],["Superfans",fmt(s.superfans??0)],["Energy",Math.round(s.energy)+"%"],["Burnout",Math.round(s.burnout??0)+"%"]]}
         action={[lead[3],openLead]} list="Weekly actions" rows={[
           {label:"Record",detail:p?.title??"Start a new project",image:"/desk/Home.webp",run:studio,meta:p?"Week "+wk:"Studio"},

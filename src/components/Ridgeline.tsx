@@ -1,3 +1,4 @@
+import { Inspect } from "./Scene";
 import {useRef,useState,type ReactNode} from "react";
 import {art} from "../art";
 import "./ridgeline.css";
@@ -29,7 +30,7 @@ export function Gallery({name,place,total,labels,tab,onTab,stats,controls,list,r
     <div className={"directory"+(!item?" vacant":"")+(inspect?" inspecting":"")}>
       {item&&<div className="profile">
         <button className="return" onClick={()=>show("")}>‹ Back to list</button>
-        <div className="stage"><small>{item.tag}</small><img alt="" src={pic(item.image)}/><small className="stamp">{item.status}</small></div>
+        <div className="stage"><small>{item.tag}</small><img alt="" src={pic(item.image)}/><Inspect src={pic(item.image)} title={item.title}/><small className="stamp">{item.status}</small></div>
         <div className="sheet"><div className="mobile-options">{controls}</div>
           <h2>{item.title}</h2><p>{item.copy}</p><Stats values={item.stats}/>{item.body}
         </div>

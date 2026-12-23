@@ -1,3 +1,4 @@
+import { Scene, exhibits } from "./Scene";
 import { useLayoutEffect, type ReactNode } from "react";
 import { art } from "../art";
 import { fmtMoney, type GameState } from "../gameLogic";
@@ -34,7 +35,7 @@ export function Showcase({room, label, status, title, description, facts, action
   return <div className="atelier-grid">
     <section className="atelier-sheet">
       <div className="atelier-stage" data-art={room}>
-        {visual ?? <img src={art("/desk/"+room+".webp")} alt=""/>}
+        {visual ?? <Scene views={exhibits[room]}/>}
         <small>{label}</small><small>{status}</small>
       </div>
       <div className="atelier-copy">

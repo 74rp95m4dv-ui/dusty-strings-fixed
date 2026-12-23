@@ -1,3 +1,4 @@
+import { Inspect } from "./Scene";
 import { useRef, useState, type ReactNode } from "react";
 import { art } from "../art";
 import { FEATURES, fmtMoney as money } from "../gameLogic";
@@ -139,7 +140,7 @@ export default function MusicRowTab({state:s,doRow}:Props){
       <div className="profile">
         <button className="return" onClick={()=>{show(false);scroll()}}>‹ Browse {tabs[tab].toLowerCase()}</button>
         <div className="stage"><small>{["Writing room","Music publisher","Studio call"][tab]} / {String(list.indexOf(entry)+1).padStart(2,"0")}</small>
-          <img src={picture(entry.image)} alt=""/><small className="stamp">{entry.tag}</small></div>
+          <img src={picture(entry.image)} alt=""/><Inspect src={picture(entry.image)} title={entry.name}/><small className="stamp">{entry.tag}</small></div>
         <div className="sheet">
           {j?<><small>{j.time} · {j.hours} hours</small><h2>{j.name}</h2>
             <p>{j.client.name} · {j.description}</p>

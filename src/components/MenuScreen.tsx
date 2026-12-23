@@ -1,3 +1,4 @@
+import { Scene } from "./Scene";
 import RoomView from "./scene/RoomView";
 import { useEffect, useRef, useState } from "react";
 import type { useGameState } from "../useGameState";
@@ -6,6 +7,8 @@ import SettingsModal from "./SettingsModal";
 
 import {Transport} from "./scene/Transport";
 export default function MenuScreen(game: ReturnType<typeof useGameState>) {
+  const [backdrop,setBackdrop] = useState(0);
+  const rooms = ["Live studio","Analog studio","Flagship studio","Studio suite"];
   const [settings, setSettings] = useState(false);
   const [selected, setSelected] = useState("");
   const timer = useRef<number | undefined>(undefined);
@@ -32,11 +35,13 @@ export default function MenuScreen(game: ReturnType<typeof useGameState>) {
 
   return (
     <main className="title-screen">
-      <RoomView cover rolling={false} loadingFallback={null}><Transport/></RoomView>
+      {backdrop===0?<RoomView cover rolling={false} loadingFallback={null}><Transport/></RoomView>:
+        <div className="menu-display"><Scene key={backdrop} views={[[rooms[backdrop],"/wealth/"+["","analog-piano","flagship-piano","suite"][backdrop]+".png"]]}/></div>}
       <div className="title-copy">
         <h1 className="wordmark">Dusty Strings</h1>
         <p>Country &amp; Blues Career Simulator</p>
         <nav aria-label="Main menu">{keys.map(k=><button key={k.title} onClick={()=>select(k.title,k.action)} className={selected===k.title?"selected":""}>{k.title}<span aria-hidden>→</span></button>)}</nav>
+        <button className="backdrop-choice" onClick={()=>setBackdrop((backdrop+1)%rooms.length)}>Backdrop · {rooms[backdrop]}　→</button>
         <details><summary>How saves work</summary><p>Your career and its backup live in this browser. Clearing browser data removes both copies.</p></details>
         {(game.hasSave && !game.saveIssue) && <button className="reset-save" onClick={game.clearSave}>Reset Local Save</button>}
       </div>

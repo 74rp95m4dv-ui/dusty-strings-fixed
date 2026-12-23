@@ -1,0 +1,28 @@
+import {test,expect} from "@playwright/test";
+for (const width of [390,1360]) test("room shortcuts and inspection "+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const click=(name:string|RegExp)=>page.getByRole("button",{name,exact:true}).click();
+  await page.goto("/");
+  await click(/Backdrop/);
+  await click("New Career");
+  await page.getByLabel("Artist Name",{exact:true}).fill("June Ellis");
+  await click("Pick hometown on map");
+  await click("Close");
+  await click("Open songbook");
+  await click(/Storyteller/);
+  await click("Read ticket");
+  await click(/Street Hustle/);
+  await expect(page.locator(".atelier-heading strong")).toHaveText("$750");
+  await click("Read ticket");
+  await click(/Standard Start/);
+  await click("Start Career");
+  await click("Inspect First apartment");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await click("Next object");
+  await click("Inspect Four-track recorder");
+  await click("Close");
+  await click("Previous object");
+  await click("View career");
+  await expect(page.locator(".atelier-heading h1")).toHaveText("Career");
+});

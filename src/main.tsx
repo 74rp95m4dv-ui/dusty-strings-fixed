@@ -17,3 +17,4 @@ import { loadMotion } from "./components/SettingsModal";
 document.documentElement.classList.toggle("still-room", loadMotion());
 ReactDOM.createRoot(document.getElementById("root")!).render(<React.StrictMode><App /></React.StrictMode>);
 import "./styles/atelier.css";
+import "./styles/tourDesk.css";

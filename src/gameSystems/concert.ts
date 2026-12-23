@@ -13,6 +13,7 @@ export type Move = {
   song?: Song;
 };
 export type Night = {
+  supportDuo?: boolean;
   index: number;
   week: number;
   city: string;
@@ -93,6 +94,7 @@ export function makeNight(s: GameState, stop: TourStop, seats: number, capacity:
   return {
     index,
     week: s.week,
+    supportDuo:stop.supportDuo,
     city: stop.cityName,
     venue: stop.venueName,
     tier: stop.venueTier,
@@ -104,7 +106,7 @@ export function makeNight(s: GameState, stop: TourStop, seats: number, capacity:
     request: previous?.live?.song,
     prior: previous?.week,
     debut,
-    start: bound(21 + (32 * seats) / capacity + quality * 0.17),
+    start: bound(21 + (stop.supportDuo ? 8 : 0) + (32 * seats) / capacity + quality * 0.17),
     connection: bound(25 + Math.min(15, s.regional[stop.region] ?? 0) + (previous ? 10 : 0)),
     quality,
     feature,
@@ -255,6 +257,7 @@ export function readRoom(n: Night, answers: string[]) {
           song: n.closer ?? n.songs[0] ?? cover,
         });
     }
+    if(i===1 && n.supportDuo) options.push({key:"guest",title:"Bring the Cedar Sisters back",hint:"Trade verses with your opening act",energy:1,lift:15,bond:14,song:n.feature??n.songs[0]??cover});
     const move = options.find((m) => m.key === answers[i] && m.energy <= energy);
     if (!move) break;
     extra += move.energy;

@@ -1,3 +1,4 @@
+import {marketAction} from "./markets";
 import {it,expect,describe} from "vitest";
 import {CITIES,INITIAL_STATE,generateLabelOffers,type GameState} from "../gameLogic";
 import {advanceWithSimulation} from "../useGameState";
@@ -23,6 +24,20 @@ function career():GameState{
   });
   return s;
 }
+it("charges the opening duo once at booking and includes it once in show profit",()=>{
+  const s=career(),q=s.tourQueue[0];
+  const receipt=()=>settle(s,q,routeBookings(s)[0],45,15);
+  const before=receipt(),price=launchCost(s);
+  expect(marketAction(s,{kind:"support",index:0})).toBe(true);
+  const after=receipt();
+  expect(launchCost(s)).toBeCloseTo(price+280);
+  expect(after.net).toBe(before.net-28000);
+  expect(after.cash).toBe(before.cash);
+  expect(routeBookings(s)[1].costs["Cedar Sisters"]).toBeUndefined();
+  marketAction(s,{kind:"support",index:0});
+  expect(launchCost(s)).toBe(price);
+});
+
 it("shifts merch toward cheaper items and reconciles the receipt",()=>{
   const s=career();
   s.currentYear=2025;

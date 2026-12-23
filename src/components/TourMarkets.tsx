@@ -25,7 +25,7 @@ export function TourMarkets({s,act,remove,review}:{s:GameState;act:(a:MarketActi
     for(const [city,image] of markets){
       const index=queue.findIndex(q=>q.cityName===city);
       const old=queue[index];
-      const terms=choices[city]??{price:old?.priceFactor??1,deal:old?.offer??"Guarantee"};
+      const terms=choices[city]??{price:old?.offer?old.priceFactor??1:1,deal:old?.offer??"Guarantee"};
       const {price,deal}=terms;
       const update=(patch:Partial<Terms>)=>set({...choices,[city]:{...terms,...patch}});
       const ok=eligible(s,city);
@@ -55,7 +55,7 @@ export function TourMarkets({s,act,remove,review}:{s:GameState;act:(a:MarketActi
           <div className="filters">{factors.map(f=><button key={f} aria-pressed={price===f} onClick={()=>update({price:f})}>{Math.round(f*100)}%</button>)}</div>
           <div className="filters">{(["Guarantee","Door split"] as const).map(d=><button key={d} aria-pressed={d===deal} onClick={()=>update({deal:d})}>{d}</button>)}</div>
           <p>{deal==="Guarantee"?"Fixed fee of "+amount(quote.guarantee)+" regardless of turnout.":share+"% after taxes, facility fees and local costs."} Deposit {amount(quote.prepaid)}. Net includes estimated merchandise.</p>
-          {old&&<p>Queued · {old.offer??"Tour terms"} · {Math.round((old.priceFactor??s.tourTicketMult)*100)}% price{old.capture?" · Recording":""}</p>}
+          {old&&<p>Queued · {old.offer??old.dateDeal??"Tour terms"} · {Math.round((old.priceFactor??s.tourTicketMult)*100)}% price{old.capture?" · Recording":""}</p>}
           <button className="commit" disabled={blocked||same} onClick={()=>act({kind:"offer",city,price,deal,extension})}>
             {blocked?"Second leg unavailable":same?"Added to route":old?"Update offer":"Add to route · "+amount(receipt.net)+" net"}</button>
           {old&&<button className="under" onClick={()=>remove(index)}>Remove this stop</button>}

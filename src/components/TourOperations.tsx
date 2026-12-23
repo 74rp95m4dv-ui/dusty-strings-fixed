@@ -1,8 +1,14 @@
+import {art} from "../art";
 import type {GameState} from "../gameLogic";
 import type {GameController} from "../useGameState";
 import type {Booking} from "../gameSystems/road";
 import {cashText,dollars} from "../gameSystems/prices";
 import {candidate,grades,hotels,modes,positions,settings,sharing,type Operations} from "../gameSystems/tourOperations";
+
+export function transportArt(vehicle:string){
+  if(vehicle==="Car")return art("/calendar/Roadcase.png");
+  return art(vehicle.toLowerCase().includes("bus")?"/wealth/coach.png":"/desk/TourVan.webp");
+}
 
 const money=(amount:number)=>cashText(dollars(amount));
 const points=(value:number)=>(value>0?"+":"")+value;
@@ -40,6 +46,12 @@ export function TourOperations({state,quotes,choose}:{
   const transport=total("Fuel")+total("Tolls, parking & wear")+total("Vehicle hire");
   const slotOptions=positions(terms.level);
   return <div className="tour-operations">
+    <div className="road-fleet">
+      <img src={transportArt(plan.vehicle)} alt=""/>
+      <div><span className="road-kicker">Transportation · {plan.people} aboard</span><h3>{plan.vehicle} · {money(transport)}</h3>
+      {plan.options.map(vehicle=><button type="button" className="road-chip" key={vehicle} aria-pressed={config.mode==="Automatic"?vehicle==="Automatic":vehicle===config.vehicle}
+        onClick={()=>update({mode:config.mode==="Automatic"?"Assisted":config.mode,vehicle})}>{vehicle}</button>)}</div>
+    </div>
     <label>Tour management
       <select value={config.mode} onChange={e=>update({mode:e.target.value as Operations["mode"]})}>
         {modes.map(mode=><option key={mode}>{mode}</option>)}

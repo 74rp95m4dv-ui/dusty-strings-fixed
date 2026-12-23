@@ -74,6 +74,7 @@ export interface VenueFillForecast {
 }
 
 export interface ForecastOverrides {
+  supportDuo?:boolean;
   priceFactor?:number;
   fans?: number;
   rep?: number;
@@ -156,6 +157,7 @@ function buildForecast(
     night?.distance ?? miles(state.city, cityName), night?.run ?? 1, rep);
   const competitor = competingShow(state,cityName,week);
   const fillInput = {
+    supportDuo: overrides.supportDuo,
     competingAct: !!competitor,
     ...conditions,
     fans,
@@ -285,7 +287,7 @@ export interface StopForecast extends VenueFillForecast {
   substitutedFrom?: string;
 }
 
-function forecastStopInternal(state: GameState, stop: Pick<TourStop, "cityName" | "venueName" | "venueTier" | "priceFactor">, overrides: ForecastOverrides): StopForecast | null {
+function forecastStopInternal(state: GameState, stop: Pick<TourStop, "cityName" | "venueName" | "venueTier" | "priceFactor" | "supportDuo">, overrides: ForecastOverrides): StopForecast | null {
   let venueName = stop.venueName;
   let substitutedFrom: string | undefined;
   const economy = getVenueEconomy(state, stop.cityName, venueName);
@@ -297,7 +299,7 @@ function forecastStopInternal(state: GameState, stop: Pick<TourStop, "cityName" 
       overrides = { ...overrides };
     }
   }
-  const forecast = buildForecast(state, stop.cityName, venueName, {...overrides,priceFactor:stop.priceFactor??overrides.priceFactor});
+  const forecast = buildForecast(state, stop.cityName, venueName, {...overrides,supportDuo:stop.supportDuo,priceFactor:stop.priceFactor??overrides.priceFactor});
   if (!forecast) return null;
   return substitutedFrom ? { ...forecast, substitutedFrom } : forecast;
 }
@@ -305,7 +307,7 @@ function forecastStopInternal(state: GameState, stop: Pick<TourStop, "cityName" 
 /** Forecast for a queued or active stop, including the closed-room fallback. */
 export function forecastStop(
   state: GameState,
-  stop: Pick<TourStop, "cityName" | "venueName" | "venueTier" | "priceFactor">,
+  stop: Pick<TourStop, "cityName" | "venueName" | "venueTier" | "priceFactor" | "supportDuo">,
   overrides: ForecastOverrides = {},
 ): StopForecast | null {
   return forecastStopInternal(state, stop, overrides);

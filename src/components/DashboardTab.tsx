@@ -102,7 +102,7 @@ export default function DashboardTab(props: DashboardProps) {
           {label:"Record",detail:p?.title??"Start a new project",image:"/desk/Home.webp",run:studio,meta:p?"Week "+wk:"Studio"},
           {label:"Calendar",detail:"Sessions, releases and shows",image:"/calendar/Planner.png",run:()=>props.onSwitchTab("career","calendar")},
           {label:"Release",detail:s.unreleased[0]?.title??"Review finished projects",image:"/calendar/Single.png",run:()=>props.onOpenDrawer("unreleased"),meta:s.unreleased.length+" ready"},
-          {label:"Tour",detail:stop?.cityName??"Build a route",image:"/calendar/Roadcase.png",run:()=>props.onOpenDrawer("tour")},
+          {label:"Tour",detail:stop?.cityName??"Build a route",image:"/calendar/Roadcase.png",run:()=>props.onSwitchTab("live")},
           {label:"Promote",detail:s.activePromotion?.releaseTitle??latest?.title??"Plan a campaign",image:"/calendar/OnAir.png",run:()=>props.onOpenDrawer("promote")},
           {label:"Deals",detail:"Offers and opportunities",image:"/calendar/Sponsor.png",run:()=>props.onOpenDrawer("offers")}
         ]}>
@@ -130,7 +130,7 @@ export default function DashboardTab(props: DashboardProps) {
         {!!s.unreleased.length&&<button onClick={()=>props.onOpenDrawer("unreleased")}><b>Master</b><span>{s.unreleased[0].title}</span>{upcoming?"Week "+upcoming.week:"Release →"}</button>}
         {latest&&<button onClick={()=>props.onOpenDrawer("promote")}><b>Release</b><span>{s.activePromotion?.releaseTitle??latest.title}</span>Promote →</button>}
         {!p&&!stop&&!latest&&!s.unreleased.length&&<button onClick={openLead}><b>{street?"Street":"Studio"}</b><span>{street?"Choose a set":"Write your first song"}</span>Open →</button>}
-        {!stop&&!festival&&<button onClick={()=>props.onOpenDrawer("tour")}><b>Live</b><span>Build a route</span>Plan →</button>}
+        {!stop&&!festival&&<button onClick={()=>props.onSwitchTab("live")}><b>Live</b><span>Build a route</span>Plan →</button>}
         {!latest&&<button onClick={()=>props.onSwitchTab("office","finances")}><b>Office</b><span>Weekly expenses</span>{fmtMoney(s.weeklyExpenses)}</button>}
       </section>
       <section className="latest">

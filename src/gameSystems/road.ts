@@ -31,7 +31,7 @@ export function quote(s:GameState,q:TourStop,from:string,micro=false,route?:Rout
   const hands=[0,0,1,3,6,12,25][i];
   const drivers=t>=4 ? vehicles : 0;
   const people=1+musicians+hands+drivers;
-  const requested=q.offer??f?.deal;
+  const requested=q.offer??q.dateDeal??f?.deal;
   const valid=requested && availableDeals(s).includes(requested);
   const deal:Deal=(valid?requested:null) ?? (t<=2?"Door split":t<5?"Guarantee vs split":"Guarantee + backend");
   const daily=(n:number)=>cents(n*index*discount*days);
@@ -58,6 +58,7 @@ export function quote(s:GameState,q:TourStop,from:string,micro=false,route?:Rout
   const guarantee=cents((1+(s.career?.momentum??0)*.001)*Math.min(q.venueCap*(2+Math.min(8,s.fame*.11)),80+s.fans*.8+s.rep*8)*index*(s.currentManager?1.12:1)*(f?.agent ? 1.15 : 1));
   const terms=f && s.career ? budget(s,q,distance,route) : undefined;
   const extras:Lines={};
+  if(q.supportDuo)extras["Cedar Sisters"]=cents(280);
   if(q.capture)extras["Mobile recording"]=cents(2400);
   if(q.cityName==="London, UK"&&from!==q.cityName)extras["Flights, permits & freight"]=cents(12400);
   const advance=sum(extras);

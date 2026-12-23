@@ -2934,6 +2934,7 @@ export interface TourWrapShow {
 }
 
 export interface TourWrapPresentation {
+  nights?: (TourWrapShow & { seats:number; merch:number; crowd?:number })[];
   tourName: string;
   cities: string[];
   completedShows: number;
@@ -4460,6 +4461,8 @@ export interface SignaturePresentation {
 }
 
 export interface TourStop {
+  dateDeal?: "Guarantee"|"Door split"|"Guarantee vs split";
+  supportDuo?: boolean;
   offer?: "Guarantee"|"Door split";
   priceFactor?: number;
   capture?: boolean;

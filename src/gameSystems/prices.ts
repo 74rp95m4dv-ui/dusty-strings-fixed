@@ -27,7 +27,7 @@ export function ticketPrice(base:number,tier:number,year?:number) {
 }
 
 // City centres, rounded. Road legs use great-circle distance plus a routing allowance.
-const cities:Record<string,[number,number]>={
+export const cities:Record<string,[number,number]>={
   Nashville:[36.16,-86.78],Memphis:[35.15,-90.05],"New Orleans":[29.95,-90.07],Austin:[30.27,-97.74],
   Atlanta:[33.75,-84.39],"Muscle Shoals":[34.74,-87.67],Macon:[32.84,-83.63],Jackson:[32.3,-90.18],
   "Baton Rouge":[30.45,-91.19],Birmingham:[33.52,-86.8],Clarksdale:[34.2,-90.57],Tulsa:[36.15,-95.99],

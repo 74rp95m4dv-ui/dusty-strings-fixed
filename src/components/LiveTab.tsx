@@ -1,4 +1,6 @@
-import { Heading, Showcase, useSectionStart } from "./Showcase";
+import {routeStatement} from "../gameSystems/routeStatement";
+import { Heading, useSectionStart } from "./Showcase";
+import {TourDesk,BoxOffice} from "./TourDesk";
 import { TourMarkets } from "./TourMarkets";
 import {ShowControls} from "./Concert";
 import {RouteCalendar,WeekReport} from "./CareerCalendar";
@@ -27,7 +29,7 @@ const bandClass = (lowPct: number, highPct: number) => {
   return mid >= 80 ? "hot" : mid < 35 ? "cold" : "";
 };
 
-type LiveTabProps = {initialView?:"tour"|"offers"|"festivals"} & Pick<GameController,
+export type LiveTabProps = {initialView?:"tour"|"offers"|"festivals"} & Pick<GameController,
   "state" | "doMarket" | "setSpotlightSong" | "configureShow" | "doToggleTourCity" | "doSetVenueTier" | "doSetTicketMult" | "doSetTourPace" |
   "doFinancialChoice" | "doEditRoute" | "doStartTour" | "doSetSetlist" | "doAcceptOpeningAct" |
   "doDismissOpeningActOffers" | "doAcceptFestival" | "doDismissFestivalOffers"
@@ -56,6 +58,7 @@ export default function LiveTab(game: LiveTabProps) {
   const launchSetlistIssue = state.tourQueue.length > 0 ? getTourSetlistIssue(state) : null;
   const route = getTourRouteSnapshot(state);
   const routeForecast = forecastRoute(state);
+  const statement=useMemo(()=>!state.tourActive&&state.tourQueue.length?routeStatement(state):undefined,[state]);
   const activeStop = state.tourActive ? state.tourActive.shows[state.tourActive.progress] : null;
   const activeForecast = activeStop ? forecastStop(state, activeStop) : null;
   // 38 cities × several rooms is too much to recompute on tab switches.
@@ -83,7 +86,6 @@ export default function LiveTab(game: LiveTabProps) {
   return (
     <div className="animate-fadeIn">
       {sub!=="markets"&&<Heading s={state} title="Live" note={activeStop?.cityName??state.city}/>}
-      {(state.tourActive?.shows??state.tourQueue).length>0&&<ol className="route-line">{(state.tourActive?.shows??state.tourQueue).map((stop,i)=><li key={i} aria-current={state.tourActive?.progress===i?"step":undefined}>{stop.cityName}</li>)}</ol>}
       <div className="subtabs">
         {(["tour", "markets", "setlist", "offers", "festivals", "reputation"] as const).map((t) => (
           <button key={t} className={`subtab-btn ${sub === t ? "active" : ""}`} onClick={() => setSub(t)}>
@@ -96,17 +98,8 @@ export default function LiveTab(game: LiveTabProps) {
       {/* TOUR */}
       {sub === "tour" && (
         <div className="stagger-1">
-          <Showcase room="Live" label={activeStop?"On tour":"Tour planner"} status={activeStop?.cityName??state.city}
-            title={activeStop?.venueName??VENUES.find(v=>v.tier===state.tourVenue)?.name??"Plan a tour"}
-            description={activeStop?"Next show in "+activeStop.cityName:"Choose your stops and check local demand before booking."}
-            facts={[["Stops",state.tourActive?.shows.length??state.tourQueue.length],["Set slots",totalSlots],["Energy",Math.round(state.energy)+"%"],["Fans",fmt(state.fans)]]}
-            action={["Explore markets",()=>setSub("markets")]} list="On the road" rows={[
-              {label:"Opening slots",detail:"Review support offers",image:"/calendar/Tickets.png",run:()=>setSub("offers"),meta:String(state.pendingOpeningActOffers?.length??0)},
-              {label:"Festival dates",detail:"Invitations and bookings",image:"/calendar/Showcase.png",run:()=>setSub("festivals")},
-              {label:"Edit setlist",detail:totalSlots+" song slots",image:"/calendar/Roadcase.png",run:()=>setSub("setlist")},
-              {label:"Live reputation",detail:"Review your track record",image:"/ridgeline/Truck.png",run:()=>setSub("reputation")}
-            ]}/>
-          <ShowControls state={state} configureShow={game.configureShow}/>
+          <TourDesk statement={statement} game={game} markets={()=>setSub("markets")}/>
+          <div id="show-night"><ShowControls state={state} configureShow={game.configureShow}/></div>
           <WeekReport s={state}/>
           {state.tourActive ? (
             <div className="card card-active">
@@ -172,7 +165,7 @@ export default function LiveTab(game: LiveTabProps) {
               )}
             </div>
           ) : (
-            <div className="tour-layout">
+            <div className="tour-layout" id="road-cities">
               <div className="tour-controls">
               <div className="card">
                 <div className="card-title">Venue Tier</div>
@@ -258,27 +251,15 @@ export default function LiveTab(game: LiveTabProps) {
                   </details>
                 )}
               </div>
-              {routeForecast.stops.length > 0 && (
-                <div className="card-sm" style={{ marginBottom: 8 }} aria-label="Forecast by stop">
-                  <div className="card-title">Forecast by stop</div>
-                  {routeForecast.stops.map((stop, index) => (
-                    <div className="scene-forecast" key={`${stop.cityName}-${index}`}>
-                      <span className="scene-fill">{index + 1}. {stop.cityName.split(",")[0]} {stop.lowPct}–{stop.highPct}%</span>
-                      <span className="tip-text">
-                        {state.tourQueue[index]?.offer&&<>{state.tourQueue[index].offer} · {fmtMoney(stop.ticket)} · </>}{state.tourQueue[index]?.capture&&"Recording · "}{stop.venueName}{stop.substitutedFrom ? ` (moved from ${stop.substitutedFrom})` : ""} · ~{fmt(stop.lowSeats)}–{fmt(stop.highSeats)} seats · {stop.rating}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
+              {statement&&<BoxOffice game={game} forecast={routeForecast} statement={statement} markets={()=>setSub("markets")}/>}
               <div className="tip-text" style={{ marginBottom: 8 }}>Upfront route cost: {fmtMoney(route.launchCost)}. Up to {state.tourPace} stops resolve each week — every one builds fatigue.</div>
               {state.streetHustle?.microRouteReady && !state.streetHustle.microRouteUsed && <div className="tip-text" style={{ marginBottom: 8 }}>Street Hustle Micro Route ready: choose up to 3 stops and your street contacts cover the crew advance.</div>}
-              <RouteBudget state={state} choose={game.doFinancialChoice}/>
+              <div id="road-budget"><RouteBudget statement={statement} state={state} choose={game.doFinancialChoice}/></div>
               {launchSetlistIssue && <div className="card-sm" role="status">
                 <p className="tip-text">{launchSetlistIssue}</p>
                 <button type="button" className="btn btn-sm" onClick={() => setSub("setlist")}>Edit Setlist</button>
               </div>}
-              <button className="btn btn-lime btn-block" disabled={state.tourQueue.length === 0 || !!launchSetlistIssue} onClick={() => setConfirmTour(true)}>
+              <button id="road-launch" className="btn btn-lime btn-block" disabled={state.tourQueue.length === 0 || !!launchSetlistIssue} onClick={() => setConfirmTour(true)}>
                 Launch Tour ({fmtMoney(route.launchCost)})
               </button>
               {confirmTour && <div className="modal-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setConfirmTour(false); }}><Dialog titleId="live-tour-confirm" onClose={() => setConfirmTour(false)}><div className="modal-title" id="live-tour-confirm">Launch this tour?</div><p className="tip-text">You will pay {fmtMoney(route.launchCost)} now and commit to {state.tourQueue.length} stop{state.tourQueue.length === 1 ? "" : "s"}. You can still abort later at a reputation cost.</p><div className="modal-footer"><button data-dialog-initial className="btn btn-lime" onClick={() => { doStartTour(); setConfirmTour(false); }}>Launch tour</button><button className="btn btn-ghost" onClick={() => setConfirmTour(false)}>Review route</button></div></Dialog></div>}
@@ -514,7 +495,7 @@ export default function LiveTab(game: LiveTabProps) {
       )}
 
       {/* Tour History (always visible at bottom) */}
-      <div className="sec-div">Tour History</div>
+      <div id="road-history" className="sec-div">Settlement · Tour History</div>
       {(!state.tourHistory || state.tourHistory.length === 0) && <div className="empty-state">No shows yet.</div>}
       {state.tourHistory?.slice(0, 10).map((h, i: number) => (
         <div className="news-item" key={i}>

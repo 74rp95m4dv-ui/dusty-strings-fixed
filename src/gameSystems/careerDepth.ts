@@ -99,9 +99,9 @@ export function getTourRouteSnapshot(state: GameState): TourRouteSnapshot {
     launchCost: launchCost(state),
     fatigue: level?fatigue-state.tourFatigue:stops * 10,
     soldOutDoor: level ? state.tourQueue.reduce((a,q)=>{
-      const ticket=ticketPrice(Math.max(1,Math.floor(baseTicketByTier[q.venueTier-1]*state.tourTicketMult)),q.venueTier,state.currentYear);
+      const ticket=ticketPrice(Math.max(1,Math.floor(baseTicketByTier[q.venueTier-1]*(q.priceFactor??state.tourTicketMult))),q.venueTier,state.currentYear);
       return a+ticketMix(sellable(q.venueCap,level),ticket,audience(state).loyalty,level).gross/100;
-    },0) : state.finance ? state.tourQueue.reduce((a,q)=>a+q.venueCap*ticketPrice(Math.floor(baseTicketByTier[q.venueTier-1]*Math.max(1,state.tourTicketMult)),q.venueTier,state.currentYear),0):Math.floor(seats * tierBase * state.tourTicketMult),
+    },0) : state.finance ? state.tourQueue.reduce((a,q)=>a+q.venueCap*ticketPrice(Math.floor(baseTicketByTier[q.venueTier-1]*(q.priceFactor??Math.max(1,state.tourTicketMult))),q.venueTier,state.currentYear),0):Math.floor(seats * tierBase * state.tourTicketMult),
     weeks: stops > 0 ? schedule.length : 0,
   };
 }

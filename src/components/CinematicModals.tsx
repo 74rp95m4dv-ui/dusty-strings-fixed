@@ -1,3 +1,4 @@
+import {art} from "../art";
 import {Sleeve,venuePhoto} from "./Records";
 import React from "react";
 import { fmt, fmtMoney, getTrackDevelopment } from "../gameLogic";
@@ -14,7 +15,29 @@ export function ReleaseCinematic({ state, doCloseReleasePresentation, doCloseTou
   const presentation = isTourWrap ? state.tourWrapPresentation : state.releasePresentation;
   const onClose = getCinematicCloseHandler(isTourWrap, doCloseReleasePresentation, doCloseTourWrapPresentation);
   if (!presentation) return null;
-  if (isTourWrap) return <div className="modal-overlay" onClick={onClose}><div className="modal-box" onClick={event => event.stopPropagation()}><img className="wrap-photo" src={venuePhoto(state.tourHistory?.[0]?.venueTier??state.tourVenue)} alt=""/><div className="modal-title">Tour Complete</div><div className="signing-title">{presentation.tourName}</div><div className="release-result-grid"><ResultStat label="Shows" value={String(presentation.completedShows)} /><ResultStat label="Net" value={fmtMoney(presentation.netProfit)} /></div><button className="btn btn-lime btn-block" onClick={onClose}>Continue</button></div></div>;
+  if (isTourWrap) {
+    const pres:import("../gameLogic").TourWrapPresentation=presentation;
+    const tier=state.tourHistory?.[0]?.venueTier??state.tourVenue;
+    return <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-box" onClick={event=>event.stopPropagation()}>
+        <img className="wrap-photo" src={tier<=2?art("/venues/honky-tonk.webp"):venuePhoto(tier)} alt=""/>
+        <div className="modal-title">Tour Complete</div>
+        <div className="signing-title">{pres.tourName}</div>
+        <div className="release-result-grid">
+          <ResultStat label="Shows" value={String(pres.completedShows)}/>
+          <ResultStat label="Net" value={fmtMoney(pres.netProfit)}/>
+          <ResultStat label="Revenue" value={fmtMoney(pres.grossRevenue)}/>
+          <ResultStat label="Expenses" value={fmtMoney(pres.totalExpenses)}/>
+        </div>
+        {!!pres.nights?.length&&<section className="road-receipt">
+          <div className="road-kicker">Settlement · Night by night</div>
+          {pres.nights.map((n,i)=>
+            <div key={i}><span>{n.city} · {n.venue}<small>{n.seats} tickets · {n.attendancePct}% full · {fmtMoney(n.merch)} merch{n.crowd!=null?" · Crowd "+n.crowd:""}</small></span><b>{fmtMoney(n.net)}</b></div>)}
+        </section>}
+        <button className="btn btn-lime btn-block" onClick={onClose}>Continue</button>
+      </div>
+    </div>;
+  }
 
   const lead = presentation.leadTrackIndex !== undefined ? presentation.tracks?.[presentation.leadTrackIndex] : null;
   const leadDevelopment = lead ? getTrackDevelopment(lead) : null;

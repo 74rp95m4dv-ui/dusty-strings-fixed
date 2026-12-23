@@ -69,6 +69,7 @@ export interface ShowFillInput {
   sceneMultiplier?: number;
   /** Night-to-night demand swing (1 = expected). */
   demandMultiplier?: number;
+  supportDuo?: boolean;
 }
 
 export interface ShowFillResult {
@@ -111,7 +112,7 @@ export function computeShowFill(input: ShowFillInput): ShowFillResult {
     input.balanceProfile,
   );
   const demand = Math.floor(
-    base *
+    (base + (input.supportDuo ? Math.min(90, Math.round(capacity * .09)) : 0)) *
     (input.regionalMultiplier ?? 1) *
     (input.liveCatalogMultiplier ?? 1) *
     (input.campaignMultiplier ?? 1) *

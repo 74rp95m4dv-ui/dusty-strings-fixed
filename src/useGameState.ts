@@ -811,6 +811,7 @@ function resolveTourShow(
 
   const conditions = showConditions(s, regionalDemand, venueRep.playCount, tourDate.distance, tourDate.run);
   const fillResult = computeShowFill({
+    supportDuo: show.supportDuo,
     competingAct: !!competingShow(s,show.cityName,s.week),
     ...conditions,
     fans: s.fans,
@@ -964,6 +965,8 @@ function finalizeTourIfComplete(s: GameState): boolean {
     ? `${cityList[0]} → ${cityList[Math.floor(cityList.length / 2)]} → ${cityList[cityList.length - 1]}`
     : cityList.join(" → ");
   const wrap: TourWrapPresentation = {
+    nights:recentHistory.map(h=>({city:h.cityName,venue:h.venueName,seats:h.seats,attendancePct:h.attendancePct,
+      net:h.net,merch:(h.receipt?.goods.net??0)/100,crowd:h.live?.excitement})),
     tourName,
     cities: cityList,
     completedShows: recentHistory.length,

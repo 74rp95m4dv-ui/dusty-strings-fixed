@@ -67,14 +67,15 @@ export function ShowSlip({r}:{r:Receipt}) {
   </details>;
 }
 
-export function RouteBudget({state:s,choose}:{state:GameState;choose:Choice}) {
+export function RouteBudget({state:s,choose,statement}:{state:GameState;choose:Choice;statement?:ReturnType<typeof routeStatement>}) {
   if(s.tourActive||!s.tourQueue.length)return null;
-  const report=routeStatement(s);
+  const report=statement??routeStatement(s);
   const {quotes,stops,upfront,min,max,required,net,revenue,goods,days,miles}=report;
   const risk=cents(s.money)<required||cents(s.money)+min<0?"Severe":max<0?"High":min<0?"Moderate":"Low";
   const modern=!!s.career&&!!s.finance;
   const options=availableDeals(s);
   return <section className="book-note">
+    <div className="road-kicker">Road budget · {days} days · {miles} mi</div><h2>Projected net {money(net)}</h2>
     {s.finance && <label>Performance agreement
       <select value={s.finance.deal && options.includes(s.finance.deal)?s.finance.deal:""} onChange={e=>choose("deal",(e.target.value||undefined) as Deal|undefined)}>
         <option value="">Venue default</option>{options.map(d=><option key={d}>{d}</option>)}

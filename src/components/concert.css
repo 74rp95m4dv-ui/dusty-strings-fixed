@@ -443,3 +443,23 @@ dialog.gig:has(.gig-recap) {
     text-shadow: 0 1px 7px black;
   }
 }
+
+/* Keep the singer below the controls and in frame in both orientations. */
+.gig-photo[data-club] { background: #100f0c; --control-space: 68px; }
+.gig-photo[data-club] picture {
+  top: var(--control-space);
+  height: calc(100% - var(--control-space));
+  overflow: hidden;
+}
+.gig-photo[data-club] img {
+  object-position: 40% top;
+  transform-origin: 43% top;
+}
+.gig-photo[data-club=quiet] img { transform: scale(1.28); }
+.gig-photo[data-club=busy] img { transform: scale(1.12); }
+.gig-photo[data-club]:after {
+  background: linear-gradient(transparent 52%, #090b0db0 76%, #090b0df2);
+}
+@media(max-width:760px) {
+  .gig-photo[data-club] { --control-space: calc(52px + env(safe-area-inset-top)); }
+}

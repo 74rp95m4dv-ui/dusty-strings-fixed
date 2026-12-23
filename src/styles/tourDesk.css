@@ -1,0 +1,97 @@
+.road-desk,.road-box,.road-fleet,.road-receipt{--brass:#edbd73;--rule:#d7ae673b;color:var(--ivory);font:14px/1.45 "IBM Plex Sans",sans-serif;min-width:0}
+.road-desk,.road-box,.road-fleet{margin:12px 0 24px}
+.road-desk header,.road-bar,.road-desk footer,.road-add,.road-stop,.road-receipt>div:not(:first-child){display:flex;align-items:center;justify-content:space-between;gap:10px}
+.road-desk header{flex-wrap:wrap;margin:10px 0 15px}
+.road-kicker,.road-desk footer,.road-bar span{font:500 11px/1.5 "IBM Plex Mono",monospace;text-transform:uppercase;letter-spacing:1.35px;color:#edbd73}
+.road-desk h2,.road-box h2,.road-fleet h3,#road-budget h2{font:normal clamp(26px,3vw,40px)/1.12 Georgia,serif;letter-spacing:-.6px;color:var(--ivory);margin:5px 0}
+.road-desk nav,.road-tabs{display:flex;flex-wrap:wrap;gap:5px}
+.road-desk button,.road-chip,.road-extras button,.road-desk select,.road-box select{cursor:pointer;border:1px solid #d7ae6744;border-radius:5px;color:#ebd5b0;font:600 13px/1.4 "IBM Plex Sans",sans-serif;padding:9px 12px;background:#292218}
+.road-desk button:disabled,.road-extras button:disabled{opacity:.47;cursor:default}
+.road-desk button:hover:enabled,.road-chip:hover,.road-extras button:hover:enabled{border-color:var(--amber);color:white;background:#48351f}
+.road-chip[aria-pressed=true],.road-extras button[aria-pressed=true]{color:#ffda94;background:#503717;border-color:#f6bd6e}
+.road-grid,.road-fleet{display:grid;grid-template-columns:minmax(0,1.48fr) minmax(0,1fr);gap:16px}
+.road-grid>*,.road-fleet>*{min-width:0}
+.road-map,.road-list,.road-box,.road-fleet,.road-receipt{background:linear-gradient(145deg,#29231a,#191612);border:1px solid #d7ae6744;border-radius:12px;overflow:hidden}
+.road-map,.road-list{display:flex;flex-direction:column}
+.road-bar,.road-desk footer{min-height:51px;padding:8px 16px}
+.road-bar{border-bottom:1px solid var(--rule)}
+.road-bar strong{font:23px Georgia,serif}
+.road-map select{width:auto;padding:6px 9px}
+.road-map svg{display:block;width:100%;flex:1;background:radial-gradient(ellipse at 42% 36%,#3b5142,#1b322d 80%);box-shadow:inset 0 0 40px #0004}
+.road-label{fill:#fff1d2;font:600 21px "IBM Plex Sans",sans-serif;stroke:#1c302b;stroke-width:5px;paint-order:stroke}
+.road-map g[role=button]{cursor:pointer}
+.road-map g[role=button]:is(:focus,:hover) circle:nth-of-type(2){stroke:white;fill:#ffc265}
+.road-desk footer{border-top:1px solid var(--rule);min-height:45px;letter-spacing:.75px}
+.road-desk footer button,.road-bar button{padding:4px;background:none;border:0;color:var(--brass)}
+.road-scroll{flex:1 1 0;min-height:250px;overflow:auto;scrollbar-color:#866c46 transparent}
+.road-scroll p{color:var(--muted);padding:0 16px}
+.road-scroll .road-add,.road-stop{background:transparent;text-align:left;width:100%;padding:12px 15px;border:0;border-bottom:1px solid var(--rule);border-radius:0;font-size:15px}
+.road-stop>span{flex:1}
+.road-stop b{background:var(--brass);border-radius:50%;color:#241c14;min-width:26px;height:26px;display:grid;place-items:center}
+.road-stop[aria-current=step]{background:#e7b26c20}
+.road-stop button{padding:5px;width:32px;font-size:16px}
+.road-stop>div{display:flex;gap:2px}
+.road-scroll small,.road-receipt small,.road-extras small{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:3px}
+.road-box,.road-fleet,.road-receipt{padding:clamp(12px,2vw,24px)}
+.road-box .road-grid,.road-fleet{align-items:center}
+.road-box img,.road-fleet img{display:block;width:100%;border-radius:8px}
+.road-tabs{margin:12px 0 18px}
+.road-box meter{display:block;width:100%;height:19px;accent-color:var(--sage)}
+.road-box select{display:block;margin-top:6px}
+.road-extras{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:18px}
+.road-extras button{text-align:left}
+.road-fleet{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.road-fleet img{max-height:160px;object-fit:contain}
+.road-fleet h3{font-size:25px}
+.road-fleet button{margin:5px 4px 0 0}
+.road-receipt{margin-bottom:15px;max-height:32vh;overflow:auto}
+.road-receipt>div{padding:7px 0;border-bottom:1px dashed var(--rule)}
+.road-receipt b{color:var(--brass)}
+:is(#road-budget,#show-night,#box-office,#road-history,#road-cities){scroll-margin-top:86px}
+@media(max-width:1000px){
+ .road-grid{grid-template-columns:1fr}
+ .road-scroll{flex:auto;min-height:0;max-height:330px}
+ .road-map svg{flex:auto}
+}
+@media(max-width:650px){
+ .road-extras,.road-fleet{grid-template-columns:1fr}
+ .road-desk nav button,.road-chip{padding:8px;font-size:12px}
+ .road-bar,.road-desk footer,.road-stop{padding:8px;gap:6px}
+ .road-stop{font-size:13px}
+ .road-stop button{width:29px}
+ .road-label{font-size:24px}
+ .road-desk footer{font-size:10px}
+ .road-fleet img{max-height:112px}
+}
+.road-box p,.road-box label{display:block;margin:10px 0}
+.road-map select,.road-box select{appearance:auto}
+.road-map g[role=button]:focus:not(:focus-visible){outline:none}
+.road-box meter::-webkit-meter-bar{border:0;background:#554633}
+.road-box meter::-webkit-meter-optimum-value{background:#dfb374}
+.road-box h2{font-size:clamp(24px,2vw,34px)}
+#road-launch{scroll-margin-bottom:120px}
+@media(max-width:450px){.road-list footer{flex-wrap:wrap;gap:2px}.road-list footer button{font-size:12px}}
+.road-profit{text-align:right;margin-left:auto}
+.road-profit strong,.road-metrics b,.road-transport strong{display:block;font:600 21px/1.3 Georgia,serif;letter-spacing:0;text-transform:none;color:var(--ivory)}
+.road-desk nav{width:100%;border-block:1px solid var(--rule);gap:4px 20px}
+.road-desk nav button{background:none;border:none;border-radius:0;border-bottom:2px solid transparent;padding:9px 0;font:16px Georgia,serif}
+.road-desk nav button:hover:enabled{border-bottom-color:#e4b065;background:none}
+.road-desk .road-metrics{padding:14px 18px}
+.road-transport{border-top:1px solid var(--rule);padding:9px 16px;display:flex;gap:15px;align-items:center}
+.road-transport span{flex:1}
+.road-transport small{color:var(--muted)}
+.road-transport img{width:92px;height:66px;object-fit:contain}
+.road-stop>span,.road-add span{font:600 17px Georgia,serif}
+.road-scroll small{font:12px/1.4 "IBM Plex Sans",sans-serif}
+@media(max-width:650px){
+ .road-desk nav{gap:0 13px}
+ .road-desk nav button{font-size:14px}
+ .road-desk .road-metrics{padding:10px 7px;font-size:9px;letter-spacing:0}
+ .road-metrics b,.road-stop>span,.road-transport strong{font-size:15px}
+ .road-transport{padding:7px;gap:7px}
+ .road-transport img{width:65px;height:54px}
+ .road-transport button{padding:7px}
+ .road-desk header>div:first-child{flex:1;min-width:155px}
+ .road-profit strong{font-size:17px}
+ .road-profit span{font-size:9px}
+}

@@ -12,6 +12,9 @@ export type ConcertMaster={id:string;city:string;venue:string;week:number;qualit
 export type MarketAction=
   | {kind:"offer";city:string;price:number;deal:"Guarantee"|"Door split";extension:boolean}
   | {kind:"capture";index:number}
+  | {kind:"price";index:number;price:number}
+  | {kind:"agreement";index:number;deal:TourStop["dateDeal"]}
+  | {kind:"support";index:number}
   | {kind:"album";id:string};
 
 export function offerStop(s:GameState,cityName:string,priceFactor:number,offer:TourStop["offer"],extension:boolean):TourStop|undefined{
@@ -45,6 +48,25 @@ export function marketAction(s:GameState,a:MarketAction){
     return true;
   }
   if(s.tourActive)return false;
+  if(a.kind==="agreement"){
+    const stop=s.tourQueue[a.index];
+    if(!s.finance||!stop||stop.offer||!Number.isInteger(a.index))return false;
+    if(a.deal!==undefined&&!["Guarantee","Door split","Guarantee vs split"].includes(a.deal))return false;
+    stop.dateDeal=a.deal;
+    return true;
+  }
+  if(a.kind==="price"){
+    const stop=s.tourQueue[a.index];
+    if(!stop||stop.offer||!Number.isInteger(a.index)||![0,.5,.75,1,1.25,1.5,2,2.5].includes(a.price))return false;
+    stop.priceFactor=a.price||undefined;
+    return true;
+  }
+  if(a.kind==="support"){
+    const stop=s.tourQueue[a.index];
+    if(!s.finance||!stop||!Number.isInteger(a.index))return false;
+    stop.supportDuo=!stop.supportDuo;
+    return true;
+  }
   if(a.kind==="capture"){
     const q=s.tourQueue[a.index];
     if(!q||!Number.isInteger(a.index)||!q.capture&&!canRecord(s))return false;

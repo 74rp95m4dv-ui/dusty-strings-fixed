@@ -12,9 +12,8 @@ import "./concert.css";
 type Controls = Pick<GameController, "state" | "configureShow">;
 export function stageArt(seats: number, capacity: number, tier: number, close = false) {
   if (tier > 2) return venuePhoto(tier);
-  const fill = seats / capacity;
-  const band = seats === 0 ? "empty" : fill < 0.33 ? "quiet" : fill < 0.76 ? "busy" : "full";
-  return art("/venues/tonk-" + band + (close ? "-close" : "-wide") + ".webp");
+  if (seats > 0) return art("/venues/honky-tonk.webp");
+  return art("/venues/tonk-empty" + (close ? "-close" : "-wide") + ".webp");
 }
 
 function Frame({ children, reset, exit }: { children: ReactNode; reset: string; exit?: () => void }) {
@@ -132,7 +131,7 @@ function Stage({
   return (
     <Frame exit={exit} reset={n.index + "-" + choices.length}>
       <div className="gig-grid">
-        <div className="gig-photo">
+        <div className="gig-photo" data-club={n.tier <= 2 && n.seats > 0 ? (n.seats / n.capacity < 0.33 ? "quiet" : n.seats / n.capacity < 0.76 ? "busy" : "full") : undefined}>
           <picture>
             <source media="(min-width: 761px)" srcSet={stageArt(n.seats, n.capacity, n.tier, true)} />
             <img alt="" src={stageArt(n.seats, n.capacity, n.tier)} />

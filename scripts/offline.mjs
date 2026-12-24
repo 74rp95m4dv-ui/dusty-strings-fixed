@@ -1,6 +1,6 @@
 import {build} from "vite";
 import react from "@vitejs/plugin-react";
-import {mkdirSync, readdirSync, readFileSync, writeFileSync} from "node:fs";
+import {cpSync, mkdirSync, readdirSync, readFileSync, writeFileSync} from "node:fs";
 
 // Build from source, so the portable edition and web edition share all gameplay.
 const screening=process.argv.includes("--screening");
@@ -26,4 +26,5 @@ const html=readFileSync("index.html","utf8")
   .replace("</head>",()=>"<style>"+css+"</style></head>")
   .replace(/<script type="module"[^>]*><\/script>/,()=>"<script>globalThis.dustyArt="+JSON.stringify(images)+"</script><script type=\"module\">"+js.replace(/<\/script/gi,"<\\/script")+"</script>");
 mkdirSync("dist",{recursive:true});
+if(!screening)cpSync("public/city","dist/city",{recursive:true});
 writeFileSync(screening?"dist/On-the-Air.html":"dist/Dusty-Strings.html",html+"\n<!--\n"+licenses.replaceAll("-->","-- >")+"\n-->");

@@ -17,3 +17,5 @@ MusicCity/SourceArt/Sound/
 *.dat
 *.latents
 *.blend1
+
+/public/city/

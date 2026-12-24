@@ -1,6 +1,7 @@
 import {years,eras,hours,times,seasons,weather,areas,places,describe} from './places.js'
 import {details,position} from './details.js'
 import {createOrbit} from './orbit.js'
+import {visitRoom} from './walk.js'
 const $=id=>document.getElementById(id)
 const small=()=>innerWidth<=700
 const reduce=matchMedia('(prefers-reduced-motion: reduce)')
@@ -25,6 +26,8 @@ const top=title=>'<header><h2>'+title+'</h2>'+close+'</header>'
 for(const b of document.querySelectorAll('[data-i]'))b.insertAdjacentHTML('afterbegin',ico(b.dataset.i))
 const vp=$('viewport'),stage=$('stage'),place=$('place'),room=$('room'),dir=$('directory')
 let era=0,season=0,hour=0,choice=null,clock=0,orbit=null,active3d=false,seq=0,toastTimer,hovered=null
+const careerYear=Number(new URLSearchParams(location.search).get('year'))
+if(careerYear)era=Math.max(0,years.findLastIndex(y=>y<=careerYear))
 const route=[
   ['home',0,0,0],['cafe',0,0,0],['stag',0,1,1],['ridge',1,0,0],['ridge',2,0,1],['palace',3,2,2],['ridge',3,0,0],['depot',3,0,2]
 ]
@@ -186,14 +189,25 @@ function resize(){
 }
 function panel(){
   const p=describe(choice,era),open=p.open[hour]==='1'
+  const walkable=!!window.ART.walk?.[p.room]
   const status=p.open==='000'?'Vacant':open?'Open now':'Closed now'
   const hoursText={'111':'All day','100':'Daytime','011':'Evening & late','110':'Day & evening','000':'Between tenants'}[p.open]
   place.innerHTML='<header><span class="eyebrow">'+p.area+' · '+years[era]+'</span>'+close+'</header><h2>'+p.name+'</h2><div class="tenant">'+p.role+' · '+p.tenant+'</div><div class="hours row"><span class="'+(open?'':'off')+'">'+status+'</span>'+hoursText+'</div><p>'+p.story+'</p>'+
-    (p.room&&asset(p.room)?'<button class="primary" id="enter">'+(open?'Step inside':'Preview interior')+' '+ico('arrow')+'</button>':'')+
+    (walkable?'<button class="primary" id="walk">'+ico('cube')+' Walk inside</button>':'')+
+    (p.room&&asset(p.room)?'<button class="'+(walkable?'second':'primary')+'" id="enter">'+(walkable?'Inspect room':open?'Step inside':'Preview interior')+' '+ico('arrow')+'</button>':'')+
     '<button class="'+(p.room&&asset(p.room)?'second':'primary')+'" id="inspect">'+p.action+'</button><p class="note" id="note" hidden>'+p.preview+'</p>'
   if(step>=0)journeyPanel()
   place.scrollTop=0
   if($('enter'))$('enter').onclick=enter
+  if($('walk'))$('walk').onclick=async e=>{
+    const button=e.currentTarget
+    button.disabled=true
+    try{await visitRoom(p)}
+    catch(error){
+      console.warn(error)
+      message('3D unavailable. Use Inspect room to see the interior.')
+    }finally{button.disabled=false}
+  }
   if($('inspect'))$('inspect').onclick=()=>{
     $('note').hidden=!$('note').hidden
     if(!$('note').hidden)$('note').scrollIntoView({block:'nearest'})
@@ -278,7 +292,7 @@ function directory(){
   $('story').onclick=()=>{dir.close();tourStep(0)}
   search();$('find').oninput=search
   $('find').onkeydown=e=>{if(e.key==='Enter')$('results').querySelector('button')?.click()}
-  if(small())$('find').removeAttribute('autofocus')
+  if(small()||window.parent!==window)$('find').removeAttribute('autofocus')
   dir.showModal();dir.scrollTop=0
 }
 function climate(){
@@ -387,7 +401,7 @@ vp.onpointerup=e=>{
   pointers.delete(e.pointerId)
   if(!pointers.size&&!drag){
     const id=hit(e.clientX,e.clientY)
-    if(id)select(id);else dismiss()
+    if(id&&choice===id&&$('walk'))$('walk').click();else if(id)select(id);else dismiss()
   }
   if(!pointers.size)hideHover()
 }
@@ -397,6 +411,7 @@ vp.oncontextmenu=e=>e.preventDefault()
 vp.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(-clamp(e.deltaY,-180,180)*.0019),e.clientX,e.clientY)},{passive:false})
 window.addEventListener('keydown',e=>{
   if(document.querySelector('dialog[open]'))return
+  if(choice&&e.code==='KeyE'&&!e.repeat&&$('walk')){$('walk').click();return}
   if(e.key==='Escape')dismiss()
   if(e.key==='+'||e.key==='=')zoomAt(1.25)
   if(e.key==='-')zoomAt(.8)
@@ -435,4 +450,3 @@ window.addEventListener('resize',resize)
 resize()
 
 display()
-

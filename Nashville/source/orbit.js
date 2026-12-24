@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {loadData} from './walk.js'
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 const rad=Math.PI/180
 export function createOrbit(el,models,mark){
@@ -267,6 +268,7 @@ export function createOrbit(el,models,mark){
     async update({year,hour,season}){
       const id=++ticket
       if(model?.year!==year){
+        if(!models[year])await loadData('model-'+year)
         const str=atob(models[year])
         const raw=Uint8Array.from(str,c=>c.charCodeAt(0))
         const buf=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()

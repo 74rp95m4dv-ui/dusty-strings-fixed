@@ -1,3 +1,4 @@
+import CityVisit from "./CityVisit";
 import { Scene, exhibits } from "./Scene";
 
 import RoomView from "./scene/RoomView";
@@ -100,6 +101,7 @@ export default function DashboardTab(props: DashboardProps) {
           <p>{lead[2]}</p>
           {p&&<div className="pass"><span>{Array.from({length:Math.max(1,p.totalWeeks)},(_,i)=><i key={i} className={i<wk?"filled":""}/>)}</span>Week {wk} of {p.totalWeeks}</div>}
           <button onClick={openLead}>{lead[3]} <span aria-hidden="true">→</span></button>
+          <CityVisit year={s.currentYear}/>
         </div>
         <div className="atelier-stage home-art" data-art="Home">
           {!showRoom&&!p&&stop?<img className="show-photo" src={venuePhoto(stop.venueTier)} alt=""/>:

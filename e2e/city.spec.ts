@@ -1,0 +1,34 @@
+import {test,expect} from "@playwright/test";
+
+for(const width of [1360,390])test("visit Nashville and return to the same career "+width,async({page})=>{
+  test.setTimeout(60000);
+  await page.setViewportSize({width,height:900});
+  const click=(name:string)=>page.getByRole("button",{name,exact:true}).click();
+  await page.goto(process.env.CITY_GAME_URL??"/");
+  await click("New Career");
+  await page.getByLabel("Artist Name",{exact:true}).fill("June Ellis");
+  await click("Start Career");
+  const week=await page.locator(".clock").first().textContent();
+  await click("Explore Nashville");
+  const city=page.frameLocator('iframe[title="Nashville city"]');
+  await expect(city.locator("#stage img")).toBeVisible();
+  await city.locator("#places").click();
+  await city.locator('[data-id="guitars"]').click();
+  await city.getByRole("button",{name:"Walk inside"}).click();
+  const room=city.locator("#walkthrough canvas");
+  await expect(room).toBeVisible({timeout:10000});
+  const entry=await room.screenshot();
+  await page.keyboard.down("KeyW");
+  await page.waitForTimeout(550);
+  await page.keyboard.up("KeyW");
+  expect((await room.screenshot()).equals(entry)).toBe(false);
+  if(width===390)await city.getByRole("button",{name:/Exit room/}).click();
+  else await page.keyboard.press("KeyE");
+  await expect(room).toHaveCount(0);
+  await city.locator("#enter").click();
+  await expect(city.locator("#room img")).toBeVisible();
+  await city.locator("#room [data-close]").click();
+  await page.getByRole("button",{name:/Back to career/}).click();
+  await expect(page.locator("iframe[title='Nashville city']")).toHaveCount(0);
+  await expect(page.locator(".clock").first()).toHaveText(week!);
+});

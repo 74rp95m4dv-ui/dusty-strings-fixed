@@ -216,20 +216,31 @@ function panel(){
 }
 function enter(){
   const p=describe(choice,era)
-  const source=hour>0&&asset(p.room+'-after')||asset(p.room)
-  const points=details[p.room]
+  const hall=asset('hall-'+p.room)
+  const source=hall||hour>0&&asset(p.room+'-after')||asset(p.room)
+  // Normalized screen coordinates in the live venue photographs.
+  const spots={
+    palace:[[50,65],[63,63],[26,82]], blue:[[42,58],[50,58],[81,81]],
+    rose:[[50,59],[59,58],[76,76]], stag:[[50,56],[59,53],[11,65]],
+    queen:[[50,58],[42,56],[85,42]]
+  }
+  const locate=(point,i)=>hall?spots[p.room][i]:position(p.room,point)
+  const points=details[p.room].slice()
+  if(hall&&p.room==='palace')points[2]=[0,0,0,'Orchestra seats','Sixteen rows flank the center aisle. Another 140 seats overlook the stage from the balcony.']
+  if(hall&&p.room==='queen')points[2]=[0,0,0,'River view','Watch the shoreline pass through the brass portholes.']
   const markers=points.map((point,i)=>{
-    const [px,py]=position(p.room,point)
+    const [px,py]=locate(point,i)
     return '<button class="spot" data-spot="'+i+'" aria-label="'+point[3]+'" title="'+point[3]+'" aria-pressed="false" style="left:'+px+'%;top:'+py+'%">'+ico('plus')+'</button>'
   }).join('')
   room.innerHTML=top(p.name)+'<div class="room-layout"><div class="frame"><div class="room-art"><img alt="'+p.name+' · interior" src="'+source+'">'+markers+'</div></div>'+
     '<section><div class="eyebrow">'+p.role+' · '+years[era]+'</div><div id="observations" aria-live="polite"></div>'+
     '<button id="roomAction" class="primary">'+p.action+'</button><button id="backRoom" class="second" hidden>Room overview</button></section></div>'
+  if(hall)room.querySelector('.room-art').style.aspectRatio='8 / 5'
   const buttons=Array.from(room.querySelectorAll('[data-spot]'))
   let current=null
   function spaceMarkers(){
     const art=room.querySelector('.room-art'),width=art.clientWidth,height=art.clientHeight
-    const targets=points.map(point=>position(p.room,point))
+    const targets=points.map(locate)
     const xy=targets.map(([px,py])=>[px*width/100,py*height/100])
     for(let iter=0;iter<8;iter++)for(let i=0;i<xy.length;i++)for(let j=i+1;j<xy.length;j++){
       const a=xy[i],b=xy[j],dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)

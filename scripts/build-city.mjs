@@ -6,9 +6,9 @@ const read=file=>fs.readFileSync(file,'utf8')
 const b64=file=>fs.readFileSync(file).toString('base64')
 const write=(name,data)=>fs.writeFileSync(out+'/'+name,data)
 const images={},map={},models={},walk={}
-for(const name of fs.readdirSync('Nashville/art').filter(f=>f.endsWith('.webp'))){
+for(const name of fs.readdirSync('Nashville/art').filter(f=>f.endsWith('.webp')||/^hall-.*[.]png$/.test(f))){
   fs.copyFileSync('Nashville/art/'+name,out+'/'+name)
-  images[name.slice(0,-5)]=name
+  images[name.slice(0,name.lastIndexOf('.'))]=name
 }
 // Use classic scripts for on-demand data so the portable file edition works offline.
 for(const y of [1990,2000,2010,2025]){

@@ -43,7 +43,9 @@ def shell(c=teal,left=None,trim=oak,tall=3.45,tiles=False,dado=True):
             for j in range(11):
                 B((j-5)*.066,-.113,0,.039,.024,.18+.62*abs(sin(j*.6+i)),brass)
 palette={}
-for R in 'home90 home25 dottie guitars cafe press radio wheel hard agents smoke rose stag blue pawn vinyl palace queen depot freight ridge25'.split():
+halls='halls' in sys.argv
+if halls:exec((src/'halls.py').read_text(encoding='utf-8-sig'))
+for R in plan.plans if halls else 'home90 home25 dottie guitars cafe press radio wheel hard agents smoke rose stag blue pawn vinyl palace queen depot freight ridge25'.split():
     print('BUILD',R,flush=True)
     interior=R
     designs[R]()
@@ -66,4 +68,4 @@ for R in 'home90 home25 dottie guitars cafe press radio wheel hard agents smoke 
         tag='Paint_'+col+('_lit' if glowval else '')
         slot.material=palette.setdefault(tag,b.data.materials.get(tag) or b.data.materials.new(tag))
     print(obj.name,len(obj.data.vertices),len(obj.material_slots),flush=True)
-b.ops.export_scene.fbx(filepath=str(out/'Suites.fbx'),object_types={'MESH'},apply_unit_scale=True,axis_forward='-Y',axis_up='Z',use_triangles=True,mesh_smooth_type='FACE',bake_anim=False)
+b.ops.export_scene.fbx(filepath=str(out/('Halls.fbx' if halls else 'Suites.fbx')),object_types={'MESH'},apply_unit_scale=True,axis_forward='-Y',axis_up='Z',use_triangles=True,mesh_smooth_type='FACE',bake_anim=False)

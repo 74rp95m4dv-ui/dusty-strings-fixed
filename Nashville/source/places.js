@@ -59,7 +59,7 @@ place('pawn',2,['Second Chance Pawn','Second Chance Pawn','Side B Records','Side
  ['A five-watt combo with a scratchy volume knob. Just loud enough for a one-room café.','The landlord will keep the original wood bins if the next tenant can use them.','Side B files its Nashville records by the street where each artist lived.','The sleeve photo is Apartment 3B, right down to the crooked aerial.'],['pawn',null,'vinyl','vinyl'])
 place('palace',2,'The Palace','Concert theater',late,'Palace Theatre Company',
  ['Tonight’s bill has six writers and one shared microphone. Your name would fit on the bottom line.','The singer on the marquee needs an opener. There’s space for a twenty-minute acoustic set.','June Ellis · Sold out. A stagehand kept your first sign-up sheet in a drawer.','The marquee carries your name again. This time the first slot goes to a new writer from The Verse.'],
- 'Look backstage','A set of three steps leads up to the curtain. Names in chalk on the back wall go all the way down to the floor.')
+ 'Look backstage','Take either staircase beside the stage, then slip behind the curtain to find the flight cases and stage door.')
 place('green',3,'Union Green','Bandstand',day,'City parks department',
  'The green sits halfway between Music Row and the water. A brass plate on the bandstand lists everyone who paid for the roof.',
  'Find a busking spot','The path by the bench catches people on their way to the depot. At sunset the bandstand throws your voice across the lawn.','green')

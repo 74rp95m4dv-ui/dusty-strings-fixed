@@ -51,6 +51,16 @@ def checks():
    tour.log(('walk',year,site,start.y-a.eye.y,a.camera.get_actor_rotation()))
    assert start.y-a.eye.y>30,site
    assert u.SystemLibrary.line_trace_single(a.pc,start,start-u.Vector(0,0,200),u.TraceTypeQuery.TRACE_TYPE_QUERY1,True,[],u.DrawDebugTrace.NONE,True),site
+   if a.hall:
+    for ix,v in enumerate(nav.venue_plan.views(a.hall)):
+     a.visit(ix)
+     assert u.SystemLibrary.line_trace_single(a.pc,a.eye,a.eye-u.Vector(0,0,200),u.TraceTypeQuery.TRACE_TYPE_QUERY1,True,[],u.DrawDebugTrace.NONE,True),(site,v)
+    if site=='Palace':
+     a.visit(0)
+     for dx,dy,steps in ((0,1,122),(1,0,69),(0,1,40)):
+      for k in range(steps):a.walk(dy,dx,.05)
+      tour.log(('Palace route',a.eye-a.origin))
+     assert (a.eye-a.origin).z>245
    a.doorway()
   tour.log('PASS rooms '+year)
   level.editor_request_end_play()

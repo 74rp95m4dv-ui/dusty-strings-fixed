@@ -172,13 +172,26 @@ export async function visitRoom(place){
     drag=[e.clientX,e.clientY]
     dirty=true
   }
-  for(const [key,label,arrow] of [['W','Forward','↑'],['A','Left','←'],['S','Backward','↓'],['D','Right','→']]){
+  const pad=dialog.querySelector('.walk-pad')
+  // Pointer capture drives movement. Keep native long-press actions off this pad only.
+  const suppress=e=>e.preventDefault()
+  pad.addEventListener('touchstart',suppress,{passive:false})
+  pad.addEventListener('contextmenu',suppress)
+  pad.addEventListener('selectstart',suppress)
+  for(const [key,label,angle] of [['W','Forward',0],['A','Left',-90],['S','Backward',180],['D','Right',90]]){
     const b=document.createElement('button')
-    b.textContent=arrow
+    b.type='button'
+    b.draggable=false
+    b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg>'
+    b.firstElementChild.style.transform='rotate('+angle+'deg)'
     b.setAttribute('aria-label','Walk '+label.toLowerCase())
-    b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add('Key'+key)}
-    b.onlostpointercapture=()=>keys.delete('Key'+key)
-    dialog.querySelector('.walk-pad').append(b)
+    b.onpointerdown=e=>{
+      e.preventDefault()
+      b.setPointerCapture(e.pointerId)
+      keys.add('Key'+key)
+    }
+    b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys.delete('Key'+key)
+    pad.append(b)
   }
   const clear=()=>keys.clear()
   window.addEventListener('blur',clear)

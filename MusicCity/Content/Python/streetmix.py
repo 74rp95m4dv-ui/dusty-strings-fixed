@@ -21,7 +21,8 @@ class StreetMix:
   if night:local[3]*=.08
   else:local[1]*=.7
   for c,a,b in zip(self.layers,city,local):
-   if c:c.set_volume_multiplier(a+(b-a)*t)
+   if c:c.set_volume_multiplier((a+(b-a)*t)*(.09 if ride.inside else 1))
+  if ride.inside:return
   if t<.65:return
   cam=ride.camera.get_actor_location()
   for i,parts in enumerate(crowd.people):

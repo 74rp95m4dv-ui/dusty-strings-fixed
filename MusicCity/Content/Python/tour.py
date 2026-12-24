@@ -1,7 +1,7 @@
 """Dusty Strings. The editor owns one camera for the duration of Play In Editor."""
 import math, traceback
 import unreal as u
-import stroll,streetmix
+import stroll,streetmix,rooms_nav
 from places import sites,pick,view
 def point(p):return u.Vector(p[0]*270,-p[1]*270,p[2]*270)
 def local(p):return (p.x/270,-p.y/270,p.z/270)
@@ -28,6 +28,11 @@ class Ride:
    except Exception:log(traceback.format_exc())
   self.left=pc.get_editor_property('click_event_keys')[0]
   self.pan=0
+  self.live='VisitLive' in world.get_name()
+  self.inside=False
+  self.use=key('E')
+  self.using=False
+  self.walk_keys=[key(k) for k in ('W','S','A','D')]
   self.tilt=0
   self.arrows=[key(k) for k in ('Left','Right','Up','Down')]
   self.hover=None
@@ -54,6 +59,10 @@ class Ride:
     log('Approach '+self.target)
     self.direction=1
  def draw(self):
+  if getattr(self,'inside',False):
+   self.camera.set_actor_location_and_rotation(self.eye,u.Rotator(0,self.tilt,self.pan),False,True)
+   self.lens.set_field_of_view(90.)
+   return
   eye=(81,-123,111)
   aim=(3,0,.95)
   width,height=self.pc.get_viewport_size()
@@ -72,6 +81,32 @@ class Ride:
   rot.pitch+=self.tilt*smooth(self.t)
   self.camera.set_actor_location_and_rotation(point(eye),rot,False,True)
   self.lens.set_field_of_view(fov)
+ def doorway(self):
+  self.inside=not self.inside
+  if self.inside:
+   self.origin=u.Vector(*rooms_nav.center(self.target))
+   self.eye=self.origin+u.Vector(0,358,157)
+   self.pan,self.tilt=-90.,-7.
+   u.SystemLibrary.print_string(self.pc,'WASD   Walk     |     Arrows   Look     |     E   Exit',True,False,u.LinearColor(1,.83,.48,1),4.,'DoorHint')
+  else:
+   self.pan=self.tilt=0.
+  log(('Entered' if self.inside else 'Exited',self.target))
+  self.draw()
+ def walk(self,forward,right,dt):
+  angle=math.radians(self.pan)
+  step=170*min(dt,.05)/max(1,math.hypot(forward,right))
+  dx=step*(math.cos(angle)*forward-math.sin(angle)*right)
+  dy=step*(math.sin(angle)*forward+math.cos(angle)*right)
+  # Sweep each axis independently so the camera slides along furniture.
+  for x,y in ((dx,0),(0,dy)):
+   if abs(x)+abs(y)<.001:continue
+   dest=self.eye+u.Vector(x,y,0)
+   local_pos=dest-self.origin
+   if not (-299<local_pos.x<308 and -226<local_pos.y<390):continue
+   waist=u.Vector(0,0,59)
+   if not u.SystemLibrary.capsule_trace_single(self.pc,self.eye-waist,dest-waist,22.,77.,
+      u.TraceTypeQuery.TRACE_TYPE_QUERY1,True,[],u.DrawDebugTrace.NONE,True):
+    self.eye=dest
  def tick(self,dt):
   pc=self.pc
   delta=u.GameplayStatics.get_world_delta_seconds(pc)
@@ -81,6 +116,22 @@ class Ride:
    except Exception:
     self.mix=None
     log(traceback.format_exc())
+  held=pc.is_input_key_down(self.use)
+  use=held and not self.using
+  self.using=held
+  if self.inside:
+   if use or any(pc.is_input_key_down(k) for k in self.back):
+    self.doorway()
+    if not use:self.direction=-1
+    return
+   left,right,up,down=[pc.is_input_key_down(k) for k in self.arrows]
+   self.pan+=(right-left)*min(dt,.05)*100
+   self.tilt=max(-75,min(75,self.tilt+(up-down)*min(dt,.05)*65))
+   w,s,a,d=[pc.is_input_key_down(k) for k in self.walk_keys]
+   self.walk(w-s,d-a,dt)
+   self.down=pc.is_input_key_down(self.left)
+   self.draw()
+   return
   if self.t==0:
    self.pan=self.tilt=0
    pos=pc.get_mouse_position()
@@ -89,6 +140,11 @@ class Ride:
     pc.set_editor_property('current_mouse_cursor',u.MouseCursor.HAND if hover else u.MouseCursor.DEFAULT)
     self.hover=hover
   elif self.t==1:
+   if self.live and self.target in rooms_nav.rooms:
+    if use:
+     self.doorway()
+     return
+    u.SystemLibrary.print_string(pc,'E   Enter     |     Space   City',True,False,u.LinearColor(1,.83,.48,1),.12,'DoorHint')
    left,right,up,down=[pc.is_input_key_down(k) for k in self.arrows]
    self.pan=max(-62,min(62,self.pan+(right-left)*dt*45))
    self.tilt=max(-34,min(38,self.tilt+(up-down)*dt*35))

@@ -1,5 +1,8 @@
 from pathlib import Path
 import rooms_nav as nav
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parent/"Rooms"))
+import room_lights
 root=Path(__file__).resolve().parents[1]
 source=(root/'Tools/import_neighbors.py').read_text(encoding='utf-8-sig')
 import unreal as u
@@ -10,12 +13,30 @@ elif 'ExistingRooms' in u.SystemLibrary.get_command_line():
     exec(source.split('for year in')[0])
     models=[eal.load_asset(path) for path in eal.list_assets('/Game/Interiors/Suites')]
 else:
+    venues=[]
+    if 'AllRooms' in u.SystemLibrary.get_command_line():
+        exec(source.replace('Neighbors','Halls').replace('/Game/Fine/','/Game/Interiors/'))
+        venues=models
     exec(source.replace('Neighbors','Suites').replace('/Game/Fine/','/Game/Interiors/'))
-assert len(models)==(5 if halls else 21)
+    models=models+venues
+assert len(models) in ((5,) if halls else (21,26))
 level=u.get_editor_subsystem(u.LevelEditorSubsystem)
 actors=u.get_editor_subsystem(u.EditorActorSubsystem)
 ml=u.MaterialEditingLibrary
 paints={}
+def interior_master():
+    # Painted, metal and lacquer finishes share this small parent material.
+    path="/Game/Interiors/M_Interior"
+    if eal.does_asset_exist(path):return eal.load_asset(path)
+    m=assets.create_asset("M_Interior","/Game/Interiors",u.Material,u.MaterialFactoryNew())
+    def vec(name,y,prop):
+        n=ml.create_material_expression(m,u.MaterialExpressionVectorParameter,-400,y);put(n,parameter_name=name);assert ml.connect_material_property(n,"",prop)
+    def num(name,y,prop,v):
+        n=ml.create_material_expression(m,u.MaterialExpressionScalarParameter,-400,y);put(n,parameter_name=name,default_value=v);assert ml.connect_material_property(n,"",prop)
+    vec("Pigment",0,u.MaterialProperty.MP_BASE_COLOR);vec("Light",250,u.MaterialProperty.MP_EMISSIVE_COLOR)
+    num("Metal",500,u.MaterialProperty.MP_METALLIC,0.);num("Rough",650,u.MaterialProperty.MP_ROUGHNESS,.62)
+    ml.recompile_material(m);eal.save_loaded_asset(m);return m
+master=interior_master()
 for sm in models:
     body=sm.get_editor_property('body_setup')
     sm.modify()
@@ -28,8 +49,10 @@ for sm in models:
             val=[(int(rgb[j:j+2],16)/255)**2.2 for j in (0,2,4)]
             folder='/Game/Interiors/Paints'
             mat=eal.load_asset(folder+'/'+name) if eal.does_asset_exist(folder+'/'+name) else assets.create_asset(name,folder,u.MaterialInstanceConstant,u.MaterialInstanceConstantFactoryNew())
-            ml.set_material_instance_parent(mat,eal.load_asset('/Game/Finishes/M_District'))
+            ml.set_material_instance_parent(mat,master)
             ml.set_material_instance_vector_parameter_value(mat,'Pigment',u.LinearColor(*val,1))
+            ml.set_material_instance_scalar_parameter_value(mat,"Metal",.8 if name.endswith("_metal") else 0.)
+            ml.set_material_instance_scalar_parameter_value(mat,"Rough",.3 if name.endswith("_metal") else .2 if name.endswith("_gloss") else .62)
             brightness=2.4 if name.endswith('_lit') else .035
             ml.set_material_instance_vector_parameter_value(mat,'Light',u.LinearColor(*[x*brightness for x in val],1))
             ml.update_material_instance(mat)
@@ -61,6 +84,8 @@ for year in ('2025','1990'):
         a.static_mesh_component.set_collision_profile_name('BlockAll')
         accent={'Blue':(.12,.48,1),'Rose':(1,.11,.24),'Palace':(1,.27,.13),'Stag':(1,.32,.08),'Radio':(.14,.65,1)}.get(site,(.5,.75,1))
         lighting=[('Key',(-87,76,288),(1,.72,.47),19),('Fill',(169,-105,242),accent,11),('Entry',(96,301,263),(1,.62,.38),8)]
+        small=room_lights.rooms.get(nav.model(site,year))
+        if small:lighting=[("Key" if j==0 else "Light "+str(j),(x*100,-y*100,z*100),tuple((int(col[k:k+2],16)/255)**2.2 for k in (0,2,4)),power,reach*100) for j,(x,y,z,col,power,reach) in enumerate(small)]
         if nav.rooms[site] in nav.venue_plan.plans:
             lighting=[]
             for j,(x,y,z,col,power,radius) in enumerate(nav.venue_plan.lights(nav.rooms[site])):

@@ -42,10 +42,13 @@ def shell(c=teal,left=None,trim=oak,tall=3.45,tiles=False,dado=True):
             B(0,-.086,0,.86,.033,1.11,[burnt,jade,iron,teal][i])
             for j in range(11):
                 B((j-5)*.066,-.113,0,.039,.024,.18+.62*abs(sin(j*.6+i)),brass)
+for module in ("finishes","looks"):
+    exec(compile((src/(module+".py")).read_text(encoding="utf-8-sig"),module+".py","exec"))
 palette={}
 halls='halls' in sys.argv
-if halls:exec((src/'halls.py').read_text(encoding='utf-8-sig'))
-for R in plan.plans if halls else 'home90 home25 dottie guitars cafe press radio wheel hard agents smoke rose stag blue pawn vinyl palace queen depot freight ridge25'.split():
+if halls:
+    for module in ('halls','stages'):exec(compile((src/(module+'.py')).read_text(encoding='utf-8-sig'),module+'.py','exec'))
+for R in plan.plans if halls else (arg("only").split(",") if arg("only") else "home90 home25 dottie guitars cafe press radio wheel hard agents smoke rose stag blue pawn vinyl palace queen depot freight ridge25".split()):
     print('BUILD',R,flush=True)
     interior=R
     designs[R]()
@@ -65,7 +68,8 @@ for R in plan.plans if halls else 'home90 home25 dottie guitars cafe press radio
         if m.name.startswith('Paint_'):continue
         col=''.join('%02x'%round((1.055*v**(1/2.4)-.055)*255) for v in m.diffuse_color[:3])
         glowval=m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value if m.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value[0]>0 else 0
-        tag='Paint_'+col+('_lit' if glowval else '')
+        surf=m.node_tree.nodes["Principled BSDF"].inputs
+        tag="Paint_"+col+("_lit" if glowval else "_metal" if surf["Metallic"].default_value>.5 else "_gloss" if surf["Roughness"].default_value<.3 else "")
         slot.material=palette.setdefault(tag,b.data.materials.get(tag) or b.data.materials.new(tag))
     print(obj.name,len(obj.data.vertices),len(obj.material_slots),flush=True)
 b.ops.export_scene.fbx(filepath=str(out/('Halls.fbx' if halls else 'Suites.fbx')),object_types={'MESH'},apply_unit_scale=True,axis_forward='-Y',axis_up='Z',use_triangles=True,mesh_smooth_type='FACE',bake_anim=False)

@@ -1,3 +1,4 @@
+import {fmtMoney} from "../gameLogic";
 import {alerts} from "../planner";
 import {Performance} from "./Concert";
 import {StoryScreen} from "./StoryScreen";
@@ -56,6 +57,7 @@ export type DrawerType =
   | null;
 
 export default function GameScreen(game: GameController) {
+const sections=useRef<HTMLDialogElement>(null);
 const [tab, setTab] = useState<TabId>("home");
 const [releaseId,setReleaseId]=useState<string>();
 const [destination,setDestination]=useState<"offers"|"festivals"|"finances"|"songbook"|"calendar">();
@@ -163,36 +165,49 @@ const s = game.state;
     id === "career" && !s.awardState?.season?.campaign ? (s.awardState?.season?.ballots.filter(b=>b.nominees.some(n=>n.player)).length??0) :
     id === "office" ? officeAlerts : id === "live" ? liveAlerts : id === "music" ? musicAlerts : 0;
 
+  const extra=(id:TabId)=>["row","streaming","office","wealth"].includes(id);
+  function renderTab(t:typeof TABS[number], menu=false) {
+      const count = alertCount(t.id);
+      const label = t.id === "streaming" && !hasStreaming(s.currentYear) ? "Charts" : t.label;
+      return (
+        <button
+          key={t.id}
+          data-tab={menu?undefined:t.id} className={`ds-nav ${extra(t.id)?"extra-tab":""} ${tab === t.id ? "is-active" : ""}`}
+          onClick={() => {sections.current?.close();go(t.id);if(t.id==="music"&&s.project){setReview(false);openDrawer("studio")}}}
+          aria-current={tab === t.id ? "page" : undefined}
+          aria-label={label} aria-description={count?count+" pending":undefined}
+        >
+          <Icon name={t.icon} />
+          <span className="ds-nav__label">{label}</span>
+          {count > 0 && <span className="ds-nav__dot" aria-hidden="true" />}
+        </button>
+      );
+  }
+
   return (
     <div className="ds-shell" data-room={tab}>
       {/* Channel rail — vertical on desktop, bottom bar on phones */}
       <aside className="ds-rail" aria-label="Sections">
         <div className="wordmark">Dusty Strings</div>
         <nav className="ds-rail__nav">
-          {TABS.map((t) => {
-            const count = alertCount(t.id);
-            const label = t.id === "streaming" && !hasStreaming(s.currentYear) ? "Charts" : t.label;
-            return (
-              <button
-                key={t.id}
-                data-tab={t.id} className={`ds-nav ${tab === t.id ? "is-active" : ""}`}
-                onClick={() => {go(t.id);if(t.id==="music"&&s.project){setReview(false);openDrawer("studio")}}}
-                aria-current={tab === t.id ? "page" : undefined}
-                aria-label={label} aria-description={count?count+" pending":undefined}
-              >
-                <Icon name={t.icon} />
-                <span className="ds-nav__label">{label}</span>
-                {count > 0 && <span className="ds-nav__dot" aria-hidden="true" />}
-              </button>
-            );
-          })}
+          {TABS.map(t=>renderTab(t))}
+          <button aria-label="More" className={"ds-nav mobile-more"+(extra(tab)?" is-active":"")} aria-haspopup="dialog" onClick={()=>sections.current?.showModal()}>
+            <Icon name="more"/><span>More</span>
+            {officeAlerts>0 && <span className="ds-nav__dot" aria-label="Office alerts"/>}
+          </button>
         </nav>
         <button className="rail-settings" onClick={()=>setSettingsOpen(true)}><Icon name="settings"/>Settings</button>
       </aside>
+      <dialog className="game-menu section-menu" aria-label="More sections" ref={sections} onClick={e=>{if(e.target===e.currentTarget)sections.current?.close()}}>
+        <header>More<button aria-label="Close" onClick={()=>sections.current?.close()}>×</button></header>
+        {TABS.filter(t=>extra(t.id)).map(t=>renderTab(t,true))}
+        <button onClick={()=>{sections.current?.close();setSettingsOpen(true)}}><Icon name="settings"/> Settings</button>
+      </dialog>
       <header className="ds-topbar">
         <strong title={s.artistName}>{s.artistName}</strong>
         <span className="act-details" title={tierName+" · "+era}>{s.currentLabel?.name??"Independent"}　/　{s.genre}</span>
         <span className="clock">Week {s.week}　·　{s.currentYear}</span>
+        {tab==="home" && <span className="home-cash" aria-label="Cash on hand">{fmtMoney(s.money)}</span>}
         <button className="phone-settings" aria-label="Settings" onClick={()=>setSettingsOpen(true)}><Icon name="settings"/></button>
           <button className="ds-endweek" onClick={requestWeek} aria-label="End Week">
             End Week

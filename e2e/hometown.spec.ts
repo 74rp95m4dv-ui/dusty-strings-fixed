@@ -19,5 +19,6 @@ for (const width of [390,1280]) test("choose a hometown at "+width, async ({page
   else {await search.press("ArrowDown");await page.keyboard.press("Enter")}
   await expect(town).toContainText("Austin, TX");
   await click("Start Career");
-  await expect(page.locator(".atelier-heading")).toContainText("Austin, TX");
+  await click(width===390?"Weekly actions":"More");
+  await expect(page.getByRole("dialog",{name:"Weekly actions"})).toContainText("Austin, TX");
 });

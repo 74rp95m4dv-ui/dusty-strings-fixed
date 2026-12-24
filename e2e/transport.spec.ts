@@ -10,7 +10,7 @@ test("a real writing pass starts the deck and reduced motion stops it", async ({
   await button("New Career").click();
   await page.getByRole("textbox", { name: "Artist Name" }).fill("Pearl Walker");
   await button("Start Career").click();
-  await button("Record").click();
+  await button("Start a session").click();
   await button("Start Recording").click();
   await expect(page.locator(".drawer .transport.running")).toHaveCount(0);
   await button("Songs").click();

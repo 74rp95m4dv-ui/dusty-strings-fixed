@@ -1,7 +1,7 @@
 import { Scene, exhibits } from "./Scene";
-import { Heading, Showcase } from "./Showcase";
+
 import RoomView from "./scene/RoomView";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {CalendarSummary} from "./CareerCalendar";
 import {hasStreaming} from "../gameLogic";
 import {Transport,isRecording} from "./scene/Transport";
@@ -80,34 +80,59 @@ export default function DashboardTab(props: DashboardProps) {
   const wk=p?Math.min(p.totalWeeks,Math.max(1,p.totalWeeks-p.weeksLeft+1)):0;
   const activeDeals = s.activeBrandDeals.length + (s.currentLabel ? 1 : 0) + (s.currentManager ? 1 : 0) + (s.currentPublishing ? 1 : 0);
 
+  const menu=useRef<HTMLDialogElement>(null);
+  const calendar=()=>props.onSwitchTab("career","calendar");
+  const tour=()=>props.onSwitchTab("live");
+  const promote=()=>props.onOpenDrawer("promote");
+  const restBlocked=(s.vacationCooldown??0)>0;
+  const view=()=>{setRoom(!showRoom);document.querySelector(".ds-content")?.scrollTo(0,0)};
+  const actions=[
+    {label:"Calendar",run:calendar,icon:"calendar"},
+    {label:"Tour",run:tour,icon:"tour"},
+    {label:"Promote",run:promote,icon:"promote"}
+  ] as const;
   return (
     <div className="ds-dash">
-      <Heading s={s} title="This week" note={s.city+" / "+s.genre}/>
-      <div className="subtabs">
-        <button className={"subtab-btn"+(!showRoom?" active":"")} onClick={()=>setRoom(false)}>Overview</button>
-        <button className={"subtab-btn"+(showRoom?" active":"")} onClick={()=>setRoom(true)} aria-pressed={showRoom}>Studio view</button>
-        <button className="subtab-btn" onClick={()=>props.onOpenDrawer("grind")}>Hustle</button>
-        <button className="subtab-btn" disabled={(s.vacationCooldown??0)>0||s.money<2200}
-          title={(s.vacationCooldown??0)>0?"Rest cooldown is still running":"Take a week off for $2,200"} onClick={props.doTakeVacation}>Rest · $2,200</button>
-      </div>
-      <Showcase room="Home" title={lead[1]} label={lead[0]} status={"Week "+s.week} description={lead[2]}
-        visual={!showRoom&&!p&&stop?<img className="show-photo" src={venuePhoto(stop.venueTier)} alt=""/>:
+      <section className="home-lead">
+        <div className="home-copy">
+          <small>{p||stop||street||s.unreleased.length?lead[0]:"This week"}</small>
+          <h1>{lead[1]}</h1>
+          <p>{lead[2]}</p>
+          {p&&<div className="pass"><span>{Array.from({length:Math.max(1,p.totalWeeks)},(_,i)=><i key={i} className={i<wk?"filled":""}/>)}</span>Week {wk} of {p.totalWeeks}</div>}
+          <button onClick={openLead}>{lead[3]} <span aria-hidden="true">→</span></button>
+        </div>
+        <div className="atelier-stage home-art" data-art="Home">
+          {!showRoom&&!p&&stop?<img className="show-photo" src={venuePhoto(stop.venueTier)} alt=""/>:
           showRoom?<div className="session-hero">{props.obscured?<Transport/>:<RoomView cover rolling={isRecording(p)} inspect={station=>{if(station)props.onSwitchTab("music")}}><Transport rolling={isRecording(p)}/></RoomView>}</div>:
             <Scene views={[[s.awardsWon.length?"Award collection":s.totalReleases?"Record collection":"First apartment",
               s.awardsWon.length?"/desk/Legend.webp":s.totalReleases?"/desk/Established.webp":"/desk/Flat.webp"],...exhibits.Home]}
               pins={[[66,55,"Record at the desk",studio],[67,25,"View career",()=>props.onSwitchTab("career")],
                 [36,56,"Open calendar",()=>props.onSwitchTab("career","calendar")]]}/>}
-        facts={[["Fans",fmt(s.fans)],["Superfans",fmt(s.superfans??0)],["Energy",Math.round(s.energy)+"%"],["Burnout",Math.round(s.burnout??0)+"%"]]}
-        action={[lead[3],openLead]} list="Weekly actions" rows={[
-          {label:"Record",detail:p?.title??"Start a new project",image:"/desk/Home.webp",run:studio,meta:p?"Week "+wk:"Studio"},
-          {label:"Calendar",detail:"Sessions, releases and shows",image:"/calendar/Planner.png",run:()=>props.onSwitchTab("career","calendar")},
-          {label:"Release",detail:s.unreleased[0]?.title??"Review finished projects",image:"/calendar/Single.png",run:()=>props.onOpenDrawer("unreleased"),meta:s.unreleased.length+" ready"},
-          {label:"Tour",detail:stop?.cityName??"Build a route",image:"/calendar/Roadcase.png",run:()=>props.onSwitchTab("live")},
-          {label:"Promote",detail:s.activePromotion?.releaseTitle??latest?.title??"Plan a campaign",image:"/calendar/OnAir.png",run:()=>props.onOpenDrawer("promote")},
-          {label:"Deals",detail:"Offers and opportunities",image:"/calendar/Sponsor.png",run:()=>props.onOpenDrawer("offers")}
-        ]}>
-        {p&&<div className="pass"><span>{Array.from({length:Math.max(1,p.totalWeeks)},(_,i)=><i key={i} className={i<wk?"filled":""}/>)}</span>Week {wk} of {p.totalWeeks}</div>}
-      </Showcase>
+        </div>
+      </section>
+      <dl className="home-facts">
+        {[["Fans",fmt(s.fans)],["Superfans",fmt(s.superfans??0)],["Energy",Math.round(s.energy)+"%"],["Burnout",Math.round(s.burnout??0)+"%"]].map(([label,value])=>
+          <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      </dl>
+      <section className="home-actions">
+        <h2>Weekly actions</h2>
+        {actions.map(a=><button key={a.label} onClick={a.run}><Icon name={a.icon}/>{a.label}</button>)}
+        <button aria-haspopup="dialog" onClick={()=>menu.current?.showModal()}>
+          <Icon name="more"/><span>More</span><b>Weekly actions</b><i aria-hidden="true">›</i>
+        </button>
+      </section>
+      <dialog className="game-menu weekly-menu" ref={menu} aria-label="Weekly actions"
+        onClick={e=>{if(e.target===e.currentTarget||(e.target as Element).closest("button"))menu.current?.close()}}>
+        <header>Weekly actions<button aria-label="Close">×</button></header>
+        <p>{s.city} · {s.genre} · {s.currentLabel?.name??"Independent"}</p>
+        {actions.map(a=><button className="mobile-action" key={a.label} onClick={a.run}>{a.label}</button>)}
+        <button onClick={studio}>Record</button>
+        <button onClick={()=>props.onOpenDrawer("unreleased")}>Release <span>{s.unreleased.length} ready</span></button>
+        <button onClick={()=>props.onOpenDrawer("offers")}>Deals</button>
+        <button onClick={()=>props.onOpenDrawer("grind")}>Hustle</button>
+        <button disabled={restBlocked||s.money<2200} onClick={props.doTakeVacation}>Rest <span>{restBlocked?"On cooldown":"$2,200"}</span></button>
+        <button onClick={view}>{showRoom?"Overview":"Studio view"}</button>
+      </dialog>
       <div className="desk-body">
       <CalendarSummary s={s}/>
       {s.money < 0 && (

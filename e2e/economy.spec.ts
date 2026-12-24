@@ -9,6 +9,7 @@ test("new careers retain team terms, route quotes and settlements",async({page})
   await page.getByRole("textbox",{name:"Artist Name"}).fill("Ivy West");
   await button("Blues").click();
   await button("Start Career").click();
+  await button("More").click();
   await button("Office").click();
   await button(/finances/i).click();
   await page.getByText("Tax & retirement outlook").click();

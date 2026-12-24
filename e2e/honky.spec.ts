@@ -17,8 +17,11 @@ test("motion settings, registration and department navigation", async ({page}) =
   await page.getByRole("button", {name:"Start Career"}).click();
   for (const name of ["Career","Studio","Live","Office","Home"]) {
     const tab = page.getByRole("navigation").getByRole("button",{name, exact:true});
-    await tab.click();
-    await expect(tab).toHaveAttribute("aria-current","page");
+    if(name==="Office"){
+      await page.getByRole("navigation").getByRole("button",{name:"More"}).click();
+      await page.getByRole("dialog").getByRole("button",{name}).click();
+    } else await tab.click();
+    await expect(name==="Office"?page.locator('[data-tab="office"]'):tab).toHaveAttribute("aria-current","page");
     await expect(page.getByRole("main")).toBeVisible();
     if (name === "Studio") await expect(page.getByRole("meter")).toHaveCount(2);
     expect(await page.locator(".ds-content").evaluate(el=>el.scrollWidth <= el.clientWidth+1)).toBeTruthy();

@@ -1,0 +1,2 @@
+import tour
+tour.install()

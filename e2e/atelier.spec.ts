@@ -8,7 +8,10 @@ test("the illustrated departments fit small screens and open their live controls
   await page.getByRole("textbox", {name:"Artist Name"}).fill("June Ellis");
   await click("Start Career");
   for (const [tab,asset] of Object.entries({home:"Home",music:"Studio",streaming:"Streaming",live:"Live",career:"Career",office:"Office"})) {
-    await page.locator('[data-tab="'+tab+'"]').click();
+    if(tab==="streaming"||tab==="office"){
+      await click("More");
+      await click(tab==="streaming"?"Charts":"Office");
+    } else await page.locator('[data-tab="'+tab+'"]').click();
     if (tab === "live") {
       await expect(page.getByRole("group", {name:"Schematic tour map"})).toBeVisible();
     } else {
@@ -20,9 +23,11 @@ test("the illustrated departments fit small screens and open their live controls
   await click("Record contracts");
   await expect(page.locator("#contracts")).toBeFocused();
   await click("Home");
+  await click("Weekly actions");
   await click("Calendar");
   await expect(page.locator(".subtab-btn.active")).toHaveText("Calendar");
   await click("Home");
+  await click("Weekly actions");
   await click("Record");
   await expect(page.locator(".drawer").first()).toBeVisible();
 });

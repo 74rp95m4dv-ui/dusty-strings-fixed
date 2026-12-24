@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<title>Nashville • Dusty Strings</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14120f">
+<style>/* STYLE */</style></head>
+<body>
+<main aria-label="Nashville city study">
+<div id="viewport" tabindex="0" aria-label="City view. Drag to explore. Use plus and minus to zoom. Open Places for keyboard navigation.">
+<div id="stage"></div>
+<div id="orbit"></div>
+<canvas id="weatherFx" aria-hidden="true"></canvas>
+<div id="locator"></div>
+<div id="hover"></div>
+</div>
+<div class="brand">
+  <div class="stamp"><i>✦</i>Dusty Strings</div>
+  <h1>Nashville</h1>
+  <div id="chapter"></div>
+</div>
+<div class="tools">
+ <button id="mode" aria-pressed="false" title="Explore the 3D model" data-i="cube"><span>3D view</span></button>
+ <button id="lighting" aria-haspopup="dialog" aria-label="Time and weather"></button>
+ <button id="help" class="icon" data-i="help" aria-label="Help"></button>
+</div>
+<footer>
+ <button id="places" data-i="list" aria-haspopup="dialog"><span>Places</span></button>
+ <nav id="eras" aria-label="Career year"></nav>
+ <div class="zoom">
+  <button id="out" class="icon" data-i="minus" aria-label="Zoom out"></button>
+  <button id="fit" class="icon" data-i="fit" aria-label="Reset view"></button>
+  <button id="in" class="icon" data-i="plus" aria-label="Zoom in"></button>
+ </div>
+</footer>
+<div id="msg" role="status"></div>
+<dialog id="climate" class="small"></dialog>
+<dialog id="guide" class="small"></dialog>
+<dialog id="directory" class="sheet"></dialog>
+<aside id="place" aria-label="Location" hidden></aside>
+<dialog id="room" class="wide"></dialog>
+<noscript>This map needs JavaScript to open.</noscript>
+</main>
+<script>/* CONTENT */</script>
+<script>/* BUNDLE */</script>
+</body></html>

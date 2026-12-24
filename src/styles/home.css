@@ -1,0 +1,71 @@
+.ds-shell {--ui:"IBM Plex Sans",sans-serif}
+.ds-shell .ds-rail__nav .mobile-more,.home-actions :is(b,i),.game-menu .mobile-action {display:none}
+.ds-rail__nav button,.rail-settings,.home-copy p,.home-actions button,.game-menu {font-family:var(--ui)}
+[data-room=home] .ds-topbar :is(.act-details,.phone-settings,.ds-endweek svg){display:none}
+[data-room=home] .ds-endweek {background:transparent;border:1px solid var(--text2);color:var(--text);font:600 16px var(--ui);padding:9px 22px}
+[data-room=home] .ds-endweek:hover {background:var(--bg4)}
+.home-cash {font:bold 21px var(--font)}
+.home-lead {display:grid;grid-template-columns:45% 55%;align-items:center;padding:clamp(14px,4vh,58px) 0}
+.home-copy {min-width:0;overflow-wrap:anywhere;padding-right:5%}
+.home-copy small,.home-facts dt {color:var(--cyan);font:600 15px var(--ui);text-transform:uppercase;letter-spacing:.08em}
+.home-copy h1 {font:bold clamp(43px,5vw,82px)/1.01 var(--font);letter-spacing:-.045em;margin:18px 0;text-wrap:balance}
+.home-copy p {color:var(--text2);font-size:clamp(18px,1.55vw,25px);line-height:1.4;max-width:32ch;text-wrap:balance}
+.home-copy button {display:flex;align-items:center;justify-content:center;gap:20px;background:#ffca70;color:#171008;border-radius:7px;font:600 clamp(18px,1.45vw,24px) var(--ui);padding:16px 13%;margin-top:30px}
+.home-copy button:hover {background:var(--amber-l)}
+.home-art.atelier-stage {border:0;background:radial-gradient(ellipse closest-side,#75421f88,transparent);border-radius:10px}
+.home-art:before {display:none}
+.home-art.atelier-stage:has(.art-scene) {padding:0}
+.home-art.atelier-stage .art-scene {height:auto}
+.home-art.atelier-stage .art-frame {width:min(110%,80vh);max-width:none;justify-self:center}
+.home-art .art-switch {background:none;border:0;color:var(--muted);font:13px var(--ui)}
+.home-art .art-inspect {font-size:0;min-width:42px;min-height:42px;padding:0}
+.home-art .art-inspect:after {content:"⤢";font:23px var(--ui)}
+.home-art .art-pin {width:30px;height:30px;box-shadow:none;opacity:.8}
+@media(hover:hover){
+ .home-art:not(:hover,:focus-within) :is(.art-pin,.art-switch){opacity:0}
+}
+.home-facts {display:grid;grid-template-columns:repeat(4,1fr);text-align:center;border-block:var(--rule);padding:clamp(18px,2.7vh,34px) 0}
+.home-facts dd {font:bold clamp(22px,2.2vw,36px) var(--font);margin-top:7px;overflow-wrap:anywhere}
+.home-actions {margin-bottom:26px;display:grid;grid-template-columns:2.5fr repeat(4,1fr);align-items:center;padding:clamp(30px,6vh,76px) 0;border-bottom:var(--rule)}
+.home-actions h2,.home-actions b {font:bold clamp(27px,2.6vw,44px) var(--font);letter-spacing:-.035em}
+.home-actions button {display:grid;justify-items:center;gap:8px;font-size:17px}
+.home-actions button+button {border-left:var(--rule)}
+.home-actions button:hover {color:var(--cyan)}
+.home-actions svg {height:30px;width:30px}
+.game-menu {margin:auto;padding:12px 22px 20px;width:min(390px,92vw);max-height:88dvh;background:var(--bg2);color:var(--text);border:var(--rule);border-radius:12px}
+.game-menu::backdrop {background:#080603bb}
+.game-menu header,.game-menu>button {display:flex;align-items:center;gap:14px;width:100%;padding:0 10px}
+.game-menu header {justify-content:space-between;font:bold 24px var(--font);height:60px}
+.weekly-menu p {padding:0 10px 16px;color:var(--muted);font-size:14px}
+.game-menu header button {font-size:28px;width:44px;height:44px}
+.game-menu>button {height:52px;font-size:17px;flex-direction:row;justify-content:flex-start;border-top:var(--rule)}
+.game-menu>button:hover {background:var(--bg4)}
+.game-menu>button:disabled {color:var(--muted)}
+.game-menu>button span:not(.ds-nav__label) {margin-left:auto;color:var(--muted)}
+.game-menu svg {width:22px;height:22px}
+@media(max-width:900px){
+ .ds-shell .ds-rail__nav .ds-nav {width:20%;font-size:13px;display:flex}
+ .ds-shell .ds-rail__nav .extra-tab,.ds-topbar .phone-settings {display:none}
+ [data-room=home] .ds-topbar {display:grid;grid-template-columns:minmax(0,1fr) auto;height:auto;padding:8px 4% 11px;row-gap:10px}
+ [data-room=home] .ds-topbar strong {font-size:21px}
+ [data-room=home] .ds-endweek {grid-column:2;grid-row:1;justify-self:end;padding:7px 14px;font-size:15px}
+ [data-room=home] .clock {margin:0;font-size:13px}
+ .home-cash {text-align:right;font-size:18px}
+}
+@media(max-width:900px){
+ .home-lead {display:flex;flex-direction:column-reverse;align-items:stretch;padding:0 0 24px}
+ .home-copy {padding:0}
+ .home-copy small {display:none}
+ .home-copy h1 {font-size:clamp(26px,8.2vw,42px);margin:10px 0}
+ .home-copy p {font-size:17px}
+ .home-copy button {margin-top:18px;width:100%;padding:13px}
+ .home-art.atelier-stage .art-frame {width:min(108%,48vh)}
+ .home-art .art-switch button {height:40px}
+ .home-facts dt {font-size:clamp(10px,2.9vw,14px);letter-spacing:.03em}
+ .home-facts dd {font-size:20px}
+ .home-actions {display:block;padding:0}
+ .home-actions :is(h2,button:not(:last-child),svg,span) {display:none}
+ .home-actions button:last-child {display:flex;width:100%;align-items:center;justify-content:space-between;min-height:74px;border:0}
+ .home-actions b,.home-actions i {display:block;font-size:23px}
+ .game-menu .mobile-action {display:flex}
+}

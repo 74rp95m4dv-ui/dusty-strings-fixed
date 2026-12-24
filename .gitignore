@@ -6,3 +6,14 @@ dist/
 test-results/
 playwright-report/
 __pycache__/
+
+*.log
+MusicCity/Binaries/
+MusicCity/DerivedDataCache/
+MusicCity/Intermediate/
+MusicCity/Saved/
+MusicCity/Views/
+MusicCity/SourceArt/Sound/
+*.dat
+*.latents
+*.blend1

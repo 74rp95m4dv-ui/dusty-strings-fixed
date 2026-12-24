@@ -14,9 +14,13 @@ export type IconName =
   | "check"
   | "plus"
   | "minus"
-  | "close";
+  | "close" | "more" | "calendar" | "tour" | "promote";
 
 const GLYPHS: Record<IconName, ReactElement> = {
+  more:<><circle cx="4" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="20" cy="12" r="1"/></>,
+  calendar:<path d="M3 5h18v16H3zM3 10h18M7 3v4M17 3v4"/>,
+  tour:<><rect x="2" y="4" width="20" height="13" rx="3"/><path d="M2 12h20M16 4v8"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/></>,
+  promote:<path d="M3 9h6l11-5v16L9 15H3zM9 9v6M5 15l2 6h4l-2-6"/>,
   home:<path d="M3 10 12 3l9 7v11h-6v-7H9v7H3z"/>,
   career:<path d="M3 20V13h4v7H3zm7 0V8h4v12h-4zm7 0V3h4v17h-4z"/>,
   streaming:<><circle cx="12" cy="12" r="2"/><path d="M7 6q-5 6 0 12M17 6q5 6 0 12M4 3q-7 9 0 18M20 3q7 9 0 18"/></>,

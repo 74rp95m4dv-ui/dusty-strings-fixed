@@ -1,13 +1,13 @@
 # Nashville • Entering buildings
 
-Open MusicCity.uproject in Unreal Engine 5.9. Choose Play in the selected viewport. Click a building from the city view. When the camera settles, tap **E** to go inside.
+Open MusicCity.uproject in Unreal Engine 5.9. Choose Play in the selected viewport. Click a building from the city view. Click again anywhere in the viewport or press **E** or **Enter** to go inside. You can do this while the camera moves. Try Six Strings first.
 
 | Control | Action |
 | --- | --- |
 | W S | Walk forward or backward |
 | A D | Sidestep |
 | Arrow keys | Turn or look up and down |
-| E | Return to the building exterior from anywhere inside |
+| E or Enter | Return to the building exterior from anywhere inside |
 | Space or right click | Return to the city overview |
 
 VisitLive2025 opens by default. Open VisitLive1990 in the Content Browser for the earlier city. Both live maps have 18 furnished interiors. Union Green is an outdoor bandstand. The earlier non-live maps retain the exterior tour.

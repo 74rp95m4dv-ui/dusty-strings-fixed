@@ -52,40 +52,17 @@ def probe(p,r):
   if q is not None:yield k,q
 def coords(p):return tuple(round(float(x),2) for x in p)
 def check(year):
- seen=set()
- for i,route in enumerate(stroll.routes(year=='2025')):
-  x,y,z,a,length,r,speed,offset=route
-  if (x,y) in seen:continue
-  seen.add((x,y))
-  report={}
-  ground=[]
-  eyehits=set()
-  for akey in places.sites:
-   pos=places.view(akey,year)[0]
-   if abs(pos[0]-x)<length+1 and abs(pos[1]-y)<length+1:
-    ground.append((akey,pos))
-  for j in range(361):
-   t=j/360*2*(length+math.pi*r)/speed
-   v=stroll.pose(i,route,t)[0][0];v=Vector((v.x/270,-v.y/270,z))
-   for target,pos in ground:
-    if math.hypot(pos[0]-v.x,pos[1]-v.y)<.32:eyehits.add(target)
-   if j%6==0:
-    top=max((q.z for _,tree,_ in nodes if (q:=tree.ray_cast((v.x,v.y,z+.12),(0,0,-1),.28)[0]) is not None),default=-1)
-    if abs(z-top)>.024:report.setdefault('floor',[]).append(coords((v.x,v.y,top)))
-   for height,radius in [(.194,.17),(.38,.192),(.53,.185),(.666,.183)]:
-    for name,q in probe(v+Vector((0,0,height)),radius):
-     report.setdefault(name,[]).append(coords(q))
-  if eyehits:print('EYE',i,eyehits)
-  if report:print('ROUTE',i,x,y,[(k,len(v),coords(map(min,zip(*v))),coords(map(max,zip(*v)))) for k,v in report.items()])
- # Check opposing walkers at closest approach and while turning.
- routes=stroll.routes(year=='2025')
- for i,route in enumerate(routes):
-  for j in range(i):
-   other=routes[j]
-   if abs(route[0]-other[0])>9 or abs(route[1]-other[1])>9:continue
-   if route[:2]!=other[:2]:continue
-   dist=min((stroll.pose(i,route,t/6)[0][0]-stroll.pose(j,other,t/6)[0][0]).length/270 for t in range(240))
-   if dist<.395:print('PEER',i,j,dist)
+ routes=stroll.pedestrians(year,seed=90)
+ for frame in range(1200):
+  for i,walker in enumerate(routes):
+   walker.advance(.08,routes)
+   if frame%3:continue
+   x,y,z=walker.x/8,walker.y/8,walker.z
+   for height in (.23,.44,.65):
+    for name,q in probe(Vector((x,y,z+height)),.155):
+     print('ROUTE',year,i,name,coords(q))
+   for other in routes[:i]:
+    assert math.hypot(other.x-walker.x,other.y-walker.y)>=2.949
  # Confirm the four Palace doorways have uninterrupted sight to the glazing.
  palace=next(t for n,t,_ in nodes if n=='Lot11')
  for dx in (-1.413,-.471,.471,1.413):

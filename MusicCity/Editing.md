@@ -1,8 +1,8 @@
 # Dusty Strings • Nashville
 
-Keep the entire MusicCity folder together. Open MusicCity.uproject in Unreal Engine 5.9. Allow shader compilation to finish. Use Play in Editor in the selected viewport. Click a building, use the arrow keys to look around, and press Space to return.
+Extract the entire MusicCity folder. Open MusicCity.uproject in Unreal Engine 5.9. Allow shader compilation to finish. Use Play in Editor in the selected viewport. On VisitLive2025 or VisitLive1990, click a building and click again to enter. Use WASD to walk, the arrow keys to look around, E to step outside and Space to return to the city. See Interiors.md.
 
-In the Content Browser open VisitLive2025 or VisitLive1990. Use File > Save Current Level As to keep a copy before editing. Keep Visit in the new level name and include the year for the camera script.
+In the Content Browser open Visit2025 or Visit1990. Use File > Save Current Level As to keep a copy before editing. Keep Visit in the new level name and include the year for the camera script.
 
 In the Outliner look under Nashville for parcels, Street detail for trim and lettering, Practicals for lamps, Atmosphere for lighting and Views for cameras. The numbered Overview camera is reused in Play. Material overrides live on the actors. Change them in Details or duplicate a finish in Content/Finishes before changing it.
 
@@ -14,13 +14,13 @@ The Tools folder contains generation scripts. Opening the project does not requi
 
 The startup map is VisitLive2025. Open VisitLive1990 for the daytime version. Visit2025 and Visit1990 preserve the earlier scene. Press Play in the selected viewport to run the walkers and soundscape. Use Space to pull back to the city.
 
-The Pedestrians folder contains one group per walker. Keep the Walker_ labels intact because the controller uses them to locate joints. Adjust routes, cadence and stride in Content/Python/stroll.py. Content/Python/streetmix.py controls the near and far sound levels. Content/Ambience contains four looping Sound Waves and three boot samples. SourceArt/Ambience contains the corresponding WAVs edited from original Sound recordings. The standing patrons baked into venue meshes remain static. Moving pedestrians are a separate layer.
+The Pedestrians folder contains one group per walker. Keep the Walker_ labels intact because the controller uses them to locate joints. Adjust navigation in Content/Python/footpaths.py and gait in Content/Python/stroll.py. Content/Python/streetmix.py controls the near and far sound levels. Content/Ambience contains four looping Sound Waves and three boot samples. SourceArt/Ambience contains the corresponding WAVs edited from original Sound recordings. The standing patrons baked into venue meshes remain static. Moving pedestrians are a separate layer.
 
 For edits to walker counts, regenerate the live maps from Visit1990 and Visit2025 with Tools/life.py in a copy. Save manual changes first. Use Unreal's reference viewer before removing assets. Source WAVs are included, so use Reimport With New File if an original import path points outside the extracted folder.
 
 ## Collision fixes
 
-VisitLive1990 and VisitLive2025 use the corrected Palace meshes in Content/Entrances. The earlier levels retain their original Palace. Static scenery used by the live levels uses Use Complex Collision As Simple. Shared mesh collision applies in any map that uses the asset. Pedestrians follow routed loops with animated feet and do not block players or steer around newly added props.
+VisitLive1990 and VisitLive2025 use the corrected Palace meshes in Content/Entrances. The earlier levels retain their original Palace. Static scenery used by the live levels uses Use Complex Collision As Simple. Shared mesh collision applies in any map that uses the asset. Walkers choose destinations on the sidewalk network, cross at marked corners and yield to one another. They do not block the player. Rebuild the pavement data after adding obstacles.
 
 Tools/clearance.py checks source meshes in Blender against the pedestrian paths and camera approaches. It uses the original parcel transforms. SIGHT entries identify objects along the view toward a building, including its own signs and canopies. Review the corresponding camera when changing the layout.
 
@@ -45,3 +45,11 @@ The VisitLive levels use three meshes per era in Content/Signwork. Fronts_Shopfr
 For poster edits, change the copy list in Tools/individual_fronts.py. Each entry sets the headline, second line and illustration. The identity function controls the eight storefronts. Run Blender in background with --python Tools/individual_fronts.py -- 1990 and repeat for 2025. This uses the Windows fonts named in the script and writes SourceArt/Signs1990.fbx and Signs2025.fbx. Keep Tools/fronts.py and Tools/ornament.py as geometry dependencies.
 
 On a project copy run Tools/install_signs.py in a separate unattended Unreal editor process to reimport both sets, update the three Fronts actors per live level and save. The script takes preview images and closes the editor session. Opening the supplied live maps requires no rebuild.
+
+## Pedestrian navigation
+
+Both VisitLive maps start the crowd on sidewalks. Play in Editor randomizes destinations and speed. Walkers take short local trips and longer trips between blocks, briefly pause at destinations and choose new ones. They plan around scenery on a grid sampled at 33.75 cm intervals. A local search lets them pass or retreat when another pedestrian blocks a narrow section. Distance traveled drives the leg animation and footsteps. Stationary venue customers are part of the original building artwork.
+
+After editing street geometry, run Tools/bake_pavement.py in a separate Unreal editor session using -ExecutePythonScript. This uses Play in Editor capsule traces to update Content/Python/pavement1990.json and pavement2025.json. Restart the editor to reload the data. Tools/test_streets.py checks the live crowd and entry to The Verse in each era. Add -SaveSpawnPoints only to update the saved starting poses on both maps. These scripts close the editor session when done.
+
+Run Tools/test_footpaths.py with Python 3.13 to simulate six minutes of pedestrian traffic in both eras without launching Unreal.

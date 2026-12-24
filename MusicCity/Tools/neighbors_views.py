@@ -12,9 +12,9 @@ end=source.index('            self.target=self.out',begin)
 source=source[:begin]+"""            if key=='Cast':
                 obs={o.get_actor_label():o for o in actors.get_all_level_actors()}
                 cast=[2,19,10,18,20,21,16] if year=='2025' else [2,17,9,22,18,23,15]
-                for i in range(len(stroll.routes(year=='2025'))):
+                for i,walker in enumerate(stroll.routes(year=='2025')):
                     x=6.01+(cast.index(i)-3)*.416 if i in cast else 32
-                    for j,(pos,rot) in enumerate(stroll.pose(i,(x,-4.92,.004,-math.pi/2,.001,.01,0,0),0)):
+                    for j,(pos,rot) in enumerate(stroll.joints(i,walker,0,x,-4.92,.004,-math.pi/2,0)):
                         obs['Walker_%02d_%d'%(i,j)].set_actor_location_and_rotation(pos,rot,False,True)
             eye,at,fov=angles[key]
             self.cam.set_actor_location_and_rotation(point(*eye),u.MathLibrary.find_look_at_rotation(point(*eye),point(*at)),False,True)

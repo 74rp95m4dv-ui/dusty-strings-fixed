@@ -30,8 +30,8 @@ class StreetMix:
    distance=math.hypot(p.x-cam.x,p.y-cam.y)/270
    if distance>3.1:continue
    route=crowd.routes[i]
-   cycle=int(2*stroll.cycle(i,route,crowd.time)+.5)
+   if route.motion<.1:continue
+   cycle=int(2*stroll.cycle(i,route)+.5)
    if self.last.get(i)!=cycle:
     self.last[i]=cycle
     u.GameplayStatics.play_sound2d(self.world,self.boots[(i+cycle)%3],.33*(1-distance/3.1)*t,.94+.038*(i%4))
-

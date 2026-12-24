@@ -8,6 +8,39 @@ def checks():
   yield 3
   a=tour.active
   assert a and not tour.failed and a.year==year and a.live
+  def key(k):
+   u.SystemLibrary.execute_console_command(a.pc,'Input.'+k,a.pc)
+  for enter in ('LeftMouseButton','E','Enter'):
+   x,y,w,d,h,*_=tour.sites['Strings']
+   pos=u.GameplayStatics.project_world_to_screen(a.pc,tour.point((x,y-d*.45,h*.82)))
+   a.pc.set_mouse_location(int(pos.x),int(pos.y))
+   yield .25
+   key('+key LeftMouseButton')
+   yield .18
+   key('-key LeftMouseButton')
+   yield .25
+   assert a.target=='Strings' and a.t>0,(a.target,a.t)
+   if enter=='Enter':yield 2.7
+   key('+key '+enter)
+   yield .18
+   key('-key '+enter)
+   yield 2.8
+   assert a.inside and not tour.failed,(enter,a.t,a.target)
+   key('+key W')
+   yield .45
+   key('-key W')
+   assert (a.eye-a.origin).y<335
+   key('+key E')
+   yield .2
+   key('-key E')
+   yield .15
+   assert not a.inside and a.t==1
+   key('+key SpaceBar')
+   yield 2.3
+   key('-key SpaceBar')
+   yield .25
+   assert not a.target and not tour.failed
+   tour.log('PASS input '+enter+' '+year)
   for site in nav.rooms:
    a.target=site
    a.t=1
@@ -19,29 +52,6 @@ def checks():
    assert start.y-a.eye.y>30,site
    assert u.SystemLibrary.line_trace_single(a.pc,start,start-u.Vector(0,0,200),u.TraceTypeQuery.TRACE_TYPE_QUERY1,True,[],u.DrawDebugTrace.NONE,True),site
    a.doorway()
-  a.target='Strings'
-  def key(k):
-   tour.log(('Input.'+k,a.target,a.t,a.use.export_text(),a.pc.is_input_key_down(a.use),a.inside,a.using,tour.active==a))
-   u.SystemLibrary.execute_console_command(a.pc,'Input.'+k,a.pc)
-  yield .35
-  key('+key E')
-  yield .35
-  key('-key E')
-  yield .15
-  assert a.inside and not tour.failed
-  key('+key W')
-  yield .45
-  key('-key W')
-  assert (a.eye-a.origin).y<335
-  key('+key E')
-  yield .3
-  key('-key E')
-  yield .15
-  assert not a.inside and a.t==1
-  key('+key SpaceBar')
-  yield 2.5
-  key('-key SpaceBar')
-  assert not a.target and not tour.failed
   tour.log('PASS rooms '+year)
   level.editor_request_end_play()
   yield 1

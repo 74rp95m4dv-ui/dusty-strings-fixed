@@ -30,7 +30,8 @@ class Ride:
   self.pan=0
   self.live='VisitLive' in world.get_name()
   self.inside=False
-  self.use=key('E')
+  self.use=[key('E'),key('Enter')]
+  self.pending=False
   self.using=False
   self.walk_keys=[key(k) for k in ('W','S','A','D')]
   self.tilt=0
@@ -52,7 +53,9 @@ class Ride:
   if ray:return pick(local(ray[0]),local(ray[1]),self.year)
  def press(self,x,y):
   if self.target:
-   self.direction=-1
+   if self.live and self.target in rooms_nav.rooms and self.direction>=0:
+    self.pending=True
+   else:self.direction=-1
   else:
    self.target=self.hit(x,y)
    if self.target:
@@ -116,23 +119,28 @@ class Ride:
    except Exception:
     self.mix=None
     log(traceback.format_exc())
-  held=pc.is_input_key_down(self.use)
+  held=any(pc.is_input_key_down(k) for k in self.use)
   use=held and not self.using
   self.using=held
+  pressed=pc.is_input_key_down(self.left)
+  clicked=pressed and not self.down
+  self.down=pressed
+  back=any(pc.is_input_key_down(k) for k in self.back)
   if self.inside:
-   if use or any(pc.is_input_key_down(k) for k in self.back):
+   if use or back:
     self.doorway()
-    if not use:self.direction=-1
+    if back:self.direction=-1
     return
    left,right,up,down=[pc.is_input_key_down(k) for k in self.arrows]
    self.pan+=(right-left)*min(dt,.05)*100
    self.tilt=max(-75,min(75,self.tilt+(up-down)*min(dt,.05)*65))
    w,s,a,d=[pc.is_input_key_down(k) for k in self.walk_keys]
    self.walk(w-s,d-a,dt)
-   self.down=pc.is_input_key_down(self.left)
    self.draw()
    return
   if self.t==0:
+   if self.live:
+    u.SystemLibrary.print_string(pc,'Click a building to visit it',True,False,u.LinearColor(1,.83,.48,1),.12,'DoorHint')
    self.pan=self.tilt=0
    pos=pc.get_mouse_position()
    hover=self.hit(*pos) if pos else None
@@ -140,24 +148,28 @@ class Ride:
     pc.set_editor_property('current_mouse_cursor',u.MouseCursor.HAND if hover else u.MouseCursor.DEFAULT)
     self.hover=hover
   elif self.t==1:
-   if self.live and self.target in rooms_nav.rooms:
-    if use:
-     self.doorway()
-     return
-    u.SystemLibrary.print_string(pc,'E   Enter     |     Space   City',True,False,u.LinearColor(1,.83,.48,1),.12,'DoorHint')
    left,right,up,down=[pc.is_input_key_down(k) for k in self.arrows]
    self.pan=max(-62,min(62,self.pan+(right-left)*dt*45))
    self.tilt=max(-34,min(38,self.tilt+(up-down)*dt*35))
-  pressed=pc.is_input_key_down(self.left)
-  if not self.down and (pressed or pc.was_input_key_just_pressed(self.left)):
+  if clicked and self.direction>=0:
    pos=pc.get_mouse_position()
-   if pos:self.press(*pos)
-   elif self.target:self.direction=-1
-  self.down=pressed
-  if self.target and any(pc.is_input_key_down(k) for k in self.back):self.direction=-1
+   if self.target:self.press(0,0)
+   elif pos:self.press(*pos)
+  if self.target and back:self.direction=-1
+  if self.direction<0:self.pending=False
+  elif self.live and self.target:
+   if self.target in rooms_nav.rooms:
+    self.pending |= use
+    hint='Entering...' if self.pending else 'Click again or press E / Enter to go inside     |     Space   City'
+   else:hint='Union Green is outdoors     |     Space   City'
+   u.SystemLibrary.print_string(pc,hint,True,False,u.LinearColor(1,.83,.48,1),.12,'DoorHint')
   self.t=max(0,min(1,self.t+min(dt,.06)*self.direction/(2.35 if self.direction>0 else 1.65)))
   if self.t==0:self.target=None
   if self.t in (0,1):self.direction=0
+  if self.t==1 and self.pending:
+   self.pending=False
+   self.doorway()
+   return
   self.draw()
 active=None
 failed=False
@@ -182,4 +194,3 @@ def install():
  if 'handle' in globals():u.unregister_slate_post_tick_callback(handle)
  handle=u.register_slate_post_tick_callback(tick)
  log('installed')
-

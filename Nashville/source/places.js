@@ -75,6 +75,13 @@ place('ridge',3,['Cumberland Freight','Warehouse for sale','Ridgeline Studio','R
  ['Bales of cotton occupy a warehouse beside the bridge. Clap outside the loading door and hear it come back from across the street.','The last tenant moved out. The listing mentions high ceilings, a loading dock and room for two live floors.','Your first commercial room is open. Mae Collins is threading tape while the first client unloads a piano.','The new wing faces the river. Out by the depot, the city has put up a sign for June Ellis Way.'],
  ['Inspect the dock','Read the listing','Check the bookings','See the dedication'],
  ['The timber frame could support a control room above the main floor.','Two loading doors, clear span, concrete slab. A songwriter has penciled a console into the floor plan.','Monday · June Mercer. Wednesday · The Harlan Sisters. Friday is still yours.','“June Ellis Way · For the songs that carried this city home.” The street runs in front of Union Depot.'],['freight','lease','ridge10','ridge25'])
+import broadway from './broadway.json'
+areas.push('Lower Broadway')
+for(const {id,name,address,levels} of broadway){
+  place(id,4,name,'Lower Broadway',all,address+' Broadway',
+    levels.length?'Upstairs · '+levels.join(' · '):'Explore the ground floor on Lower Broadway.',
+    'Find your way','Use the floor buttons inside or follow the stairs at the back of the room.')
+}
 export const places=Object.values(data)
 export function describe(id,i){
   let p=data[id]

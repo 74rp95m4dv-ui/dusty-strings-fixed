@@ -1,11 +1,13 @@
 import * as T from 'three'
+import {startStreet} from './street.js'
+import avenues from './avenues.json'
 import {loadData} from './walk.js'
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 const rad=Math.PI/180
 export function createOrbit(el,models,mark){
   const renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'})
   renderer.setClearColor(0,0)
-  renderer.shadowMap.enabled=true
+  renderer.shadowMap.enabled=innerWidth>700
   renderer.shadowMap.type=T.PCFSoftShadowMap
   renderer.shadowMap.autoUpdate=false
   renderer.outputColorSpace=T.SRGBColorSpace
@@ -19,7 +21,7 @@ export function createOrbit(el,models,mark){
   const sun=new T.DirectionalLight(0xffd9a7,2.63)
   sun.position.set(-24,-35,42)
   sun.castShadow=true
-  sun.shadow.mapSize.set(2048,2048)
+  sun.shadow.mapSize.set(1024,1024)
   Object.assign(sun.shadow.camera,{left:-40,right:40,bottom:-40,top:40,near:.5,far:124})
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.bias=-.00016;sun.shadow.normalBias=.018
@@ -33,24 +35,25 @@ export function createOrbit(el,models,mark){
     shader.fragmentShader='varying vec3 lampColor;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=lampColor;')
   }
   const center=new T.Vector3(3,.4,2.25)
-  const initial=()=>({cx:3,cy:.4,cz:2.25,yaw:32.1,elev:35.17,zoom:1,ox:0,oy:0})
+  const initial=()=>({cx:5,cy:3,cz:3,yaw:46,elev:26,zoom:1,ox:0,oy:0})
   let current=initial(),end=initial(),cameraBefore=null,selected=null,model=null,ticket=0,playing=false,frame=0,last=0,dt=0,span=78
+  let street=null,extra,grid
   const objects=new T.Group(),traffic=new T.Group()
   scene.add(objects,traffic)
   const ray=new T.Raycaster()
   let halos,pools,boxes={},geos=[],parts={},motion=[],boat=null,cachedHour=-1,cachedSeason=-1
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   function resize(){
-    renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<720?1.6:1.4))
+    renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<720?1.5:1.4))
     renderer.setSize(innerWidth,innerHeight)
-    span=Math.max(innerWidth<701?53:76,45*innerWidth/Math.max(260,innerHeight-102))
+    span=Math.max(innerWidth<701?112:170,105*innerWidth/Math.max(260,innerHeight-102))
     sync()
     dirty()
   }
   function sync(){
     const {yaw,elev,zoom,ox,oy,cx,cy,cz}=current
     const w=span/zoom,h=w*innerHeight/innerWidth
-    const a=yaw*rad,t=elev*rad,dist=106
+    const a=yaw*rad,t=elev*rad,dist=207
     center.set(cx,cy,cz)
     cam.position.set(dist*Math.sin(a)*Math.cos(t),-dist*Math.cos(a)*Math.cos(t),dist*Math.sin(t)).add(center)
     cam.lookAt(center);cam.updateMatrixWorld()
@@ -122,23 +125,26 @@ export function createOrbit(el,models,mark){
     return result
   }
   function clear(){
+    const road=objects.getObjectByName('avenues')
+    if(road){road.geometry.dispose();road.material.dispose();road.dispose()}
     objects.clear();traffic.clear();motion=[]
     for(const {geo} of geos)geo.dispose()
     parts={};geos=[];boat=null;boxes={}
   }
-  function decode(bytes){
-    clear()
+  function decode(bytes,scale,base){
     const len=new DataView(bytes).getUint32(0,true)
     const header=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,4,len)))
     let off=len+4
+    const offset=base?.palette.length||0
+    const lamps=base?[...base.lights,...header.lights]:header.lights
     for(const [id,points] of Object.entries(header.sites))boxes[id]=new T.Box3().setFromPoints(points.map(p=>new T.Vector3(...p)))
     for(const [id,n,ni] of header.groups){
       const v=new Int16Array(bytes,off,n*4);off+=n*8
       const idx=new Uint32Array(bytes,off,ni);off+=ni*4
       const pos=new Float32Array(n*3),key=new Uint16Array(n)
       for(let i=0;i<n;i++){
-        pos[i*3]=v[i*4]/800;pos[i*3+1]=v[i*4+1]/800;pos[i*3+2]=v[i*4+2]/800
-        key[i]=v[i*4+3]
+        pos[i*3]=v[i*4]/scale;pos[i*3+1]=v[i*4+1]/scale;pos[i*3+2]=v[i*4+2]/scale
+        key[i]=v[i*4+3]+offset
       }
       const geo=new T.BufferGeometry()
       geo.setAttribute('position',new T.BufferAttribute(pos,3))
@@ -150,9 +156,24 @@ export function createOrbit(el,models,mark){
       if(['Car','Van','Coach','Truck','Patron','Guest'].includes(id))parts[id]=ob
       else objects.add(ob)
       if(id.startsWith('11 '))boat=ob
-      geos.push({geo,key,field:lightField(pos,parts[id]?[]:header.lights)})
+      geos.push({geo,key,field:lightField(pos,parts[id]?[]:lamps)})
     }
-    lightSprites(header.lights)
+    if(!base)return header
+    header.palette=base.palette.concat(header.palette)
+    for(const [name,x,y] of avenues.copies){
+      const copy=objects.getObjectByName(name).clone()
+      copy.position.set(x,y,0)
+      objects.add(copy)
+    }
+    const road=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),avenues.slabs.length)
+    const colors={Asphalt:0x282638,Gold:0xc49440,Jade:0x19546a,Stone:0x75685d,Slate:0x555068,Honey:0xffbd62,Steel:0x736d81,Cream:0xe0d8c2}
+    avenues.slabs.forEach(([x,y,z,w,d,h,key],i)=>{
+      road.setMatrixAt(i,new T.Matrix4().makeScale(w,d,h).setPosition(x,y,z))
+      road.setColorAt(i,new T.Color(colors[key]))
+    })
+    road.name='avenues'
+    objects.add(road)
+    lightSprites(lamps)
     addLife()
     cachedHour=cachedSeason=-1
     return header
@@ -163,9 +184,9 @@ export function createOrbit(el,models,mark){
     const dark=hour===2,late=hour===1
     sky.color.setHex([0xfff9f1,0xf6dcff,0x89baff][hour])
     sky.groundColor.setHex([0xe9ae84,0xfd8967,0x695e94][hour])
-    sky.intensity=[1.76,1.21,.83][hour]
+    sky.intensity=[1.76,1.21,1.24][hour]
     sun.color.setHex([season===3?0xebf2ff:0xffe0ae,0xff924d,0x92baff][hour])
-    sun.intensity=[season===3?1.38:3.14,2.88,.79][hour]
+    sun.intensity=[season===3?1.38:3.14,2.88,1.25][hour]
     sun.position.set(late?-42:-24,-35,late?16:42)
     rim.intensity=[.73,.83,.76][hour]
     rim.color.setHex([0xffe4c4,0xffbb8a,0x6da8ff][hour])
@@ -175,7 +196,7 @@ export function createOrbit(el,models,mark){
       let emit=new T.Color(0)
       if(code===2||code===3){
         if(code===2&&hour===0)c.setHex(i%3?0x354e5c:0x935932)
-        else emit.copy(c).multiplyScalar(code===3?[.28,1.39,3.01][hour]:[0,.55,1.65][hour])
+        else emit.copy(c).multiplyScalar(code===3?[.28,1.15,2.05][hour]:[0,.55,1.65][hour])
       }
       if(code===4&&season!==0){
         const shades=[null,[0xca4419,0xe69724,0xcf6819,0x933321,0xd5ad32],[0x8da3b6,0xc9d7e8,0x496f70,0xb6cbcc],[0x77aa55,0xe8a8ac,0x91b846,0x468043]][season]
@@ -242,7 +263,7 @@ export function createOrbit(el,models,mark){
   function animate(now){
     if(!playing)return
     frame=requestAnimationFrame(animate)
-    if(document.hidden||now-last<22)return
+    if(document.hidden||now-last<32)return
     const delta=Math.min(.09,(now-last)*.001);last=now
     const ease=reduced.matches?1:1-Math.exp(-delta*13)
     for(const k in end)current[k]+=(end[k]-current[k])*ease
@@ -252,7 +273,9 @@ export function createOrbit(el,models,mark){
       for(const update of motion)update(dt)
       if(boat)boat.position.z=.042*Math.sin(dt*1.57)
     }
-    renderer.render(scene,cam)
+    if(document.querySelector('#walkthrough'))return
+    if(street)street.tick(delta)
+    renderer.render(scene,street?.camera||cam)
   }
   function show(on){
     playing=on;cancelAnimationFrame(frame)
@@ -262,18 +285,28 @@ export function createOrbit(el,models,mark){
     end=initial();selected=null;cameraBefore=null;mark(-1,-1)
     if(!playing)current={...end}
   }
+  async function data(key){
+    if(!models[key])await loadData(typeof key==='number'?'model-'+key:key)
+    const str=atob(models[key]),raw=new Uint8Array(str.length)
+    for(let i=0;i<str.length;i++)raw[i]=str.charCodeAt(i)
+    return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  }
   resize()
   return {
+    walk(vp,enter,title){
+      if(!grid||street)return
+      street=startStreet(vp,grid,enter,title,()=>{street=null})
+    },
     get year(){return model?.year},
     async update({year,hour,season}){
       const id=++ticket
       if(model?.year!==year){
-        if(!models[year])await loadData('model-'+year)
-        const str=atob(models[year])
-        const raw=Uint8Array.from(str,c=>c.charCodeAt(0))
-        const buf=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+        const [buf,outer,surface]=await Promise.all([data(year),extra??data('district'),grid??data('grid')])
         if(id!==ticket)return
-        model={...decode(buf),year}
+        extra=outer
+        grid=grid||new Uint8Array(surface)
+        clear()
+        model={...decode(outer,350,decode(buf,800)),year}
       }
       paint(hour,season)
     },
@@ -290,12 +323,12 @@ export function createOrbit(el,models,mark){
       return which
     },
     rotate(dx,dy){end.yaw-=dx*.33;end.elev=clamp(end.elev+dy*.28,13,83)},
-    zoom(f){end.zoom=clamp(end.zoom*f,.62,6.5)},
+    zoom(f){end.zoom=clamp(end.zoom*f,.45,18)},
     pan(dx,dy){
       const factor=span/innerWidth/end.zoom,a=end.yaw*rad
       dy/=Math.max(.32,Math.sin(end.elev*rad))
-      end.cx=clamp(end.cx-(dx*Math.cos(a)+dy*Math.sin(a))*factor,-27,35)
-      end.cy=clamp(end.cy+(-dx*Math.sin(a)+dy*Math.cos(a))*factor,-20,23)
+      end.cx=clamp(end.cx-(dx*Math.cos(a)+dy*Math.sin(a))*factor,-85,85)
+      end.cy=clamp(end.cy+(-dx*Math.sin(a)+dy*Math.cos(a))*factor,-52,63)
     },
     focus(id,a,street=false){
       if(!boxes[id])return
@@ -303,9 +336,8 @@ export function createOrbit(el,models,mark){
       selected=street?'street':id
       const p=street?new T.Vector3(15.8,-16.5,.06):boxes[id].getCenter(new T.Vector3())
       Object.assign(end,{cx:p.x,cy:p.y,cz:p.z,elev:street?62:33,yaw:Math.round(end.yaw/360)*360+(street?3:26),
-        zoom:clamp(span/innerWidth*Math.min(a.width/17,a.height/14),.93,5.3),ox:a.cx-innerWidth*.5,oy:a.cy-innerHeight*.5})
+        zoom:clamp(span/innerWidth*Math.min(a.width/17,a.height/14),.93,18),ox:a.cx-innerWidth*.5,oy:a.cy-innerHeight*.5})
     },
     unfocus(restore){if(restore&&cameraBefore)end=cameraBefore;else{end.ox=end.oy=0}selected=null;cameraBefore=null;mark(-1,-1)}
   }
 }
-

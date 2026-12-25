@@ -200,3 +200,25 @@ small{color:var(--muted)}
  #walkthrough .venue-areas{top:70px;left:12px;right:auto;max-width:calc(100% - 24px)}
  .venue-areas button{padding:0 9px;font-size:13px}
 }
+.destinations{display:flex;gap:8px;align-items:center;justify-self:start}
+#roam,#streetDoor{background:var(--gold);color:#241606;border-radius:12px;min-height:48px;box-shadow:var(--shadow)}
+#streetUI{position:absolute;inset:0;pointer-events:none;z-index:4}
+#streetUI button{pointer-events:auto;touch-action:none}
+#leaveStreet,#streetDoor{position:absolute;top:16px}
+#leaveStreet{left:14px;background:var(--panel);border:var(--line);border-radius:12px}
+#streetDoor{right:14px;max-width:53%;line-height:1.2}
+.roaming :is(.tools,.brand,footer,#locator,#hover){display:none!important}
+body.roaming #viewport{background:linear-gradient(#0a1743 0%,#734574 40%,#f29276 56%,#21192b 66%)}
+.roaming #viewport::before{display:none}
+#walkthrough .venue-areas button[aria-pressed=true]{color:#281a0c;background:var(--gold)}
+@media(max-width:840px){
+ .destinations{gap:5px}
+ #places,#roam{padding-inline:10px}
+ #walkthrough .venue-areas{max-width:calc(100% - 24px);overflow-x:auto}
+ .venue-areas button{white-space:nowrap}
+}
+@media(max-width:380px){
+ #places svg{display:none}
+ .zoom button.icon{min-width:36px;width:36px}
+ footer{gap:5px}
+}

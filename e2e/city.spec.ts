@@ -1,7 +1,7 @@
 import {test,expect} from "@playwright/test";
 
 for(const width of [1360,390])test("visit Nashville and return to the same career "+width,async({page})=>{
-  test.setTimeout(60000);
+  test.setTimeout(115000);
   await page.setViewportSize({width,height:900});
   const click=(name:string)=>page.getByRole("button",{name,exact:true}).click();
   await page.goto(process.env.CITY_GAME_URL??"/");
@@ -11,6 +11,16 @@ for(const width of [1360,390])test("visit Nashville and return to the same caree
   const week=await page.locator(".clock").first().textContent();
   await click("Explore Nashville");
   const city=page.frameLocator('iframe[title="Nashville city"]');
+  await expect(city.locator("#orbit canvas")).toBeVisible({timeout:20000});
+  await expect(city.locator("#roam")).toBeEnabled({timeout:20000});
+  await city.locator("#roam").click();
+  await expect(city.locator("#streetDoor")).toContainText("Tootsie");
+  await city.locator("#streetDoor").click();
+  await city.getByRole("button",{name:"Rooftop",exact:true}).click();
+  await expect(city.getByRole("button",{name:"Rooftop",exact:true})).toHaveAttribute("aria-pressed","true");
+  await city.getByRole("button",{name:/Exit room/}).click();
+  await city.locator("#leaveStreet").click();
+  await city.locator("#mode").click();
   await expect(city.locator("#stage img")).toBeVisible();
   await city.locator("#places").click();
   await city.locator('[data-id="guitars"]').click();

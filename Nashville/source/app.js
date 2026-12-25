@@ -25,7 +25,7 @@ const close='<button class="icon" aria-label="Close" data-close>'+ico('close')+'
 const top=title=>'<header><h2>'+title+'</h2>'+close+'</header>'
 for(const b of document.querySelectorAll('[data-i]'))b.insertAdjacentHTML('afterbegin',ico(b.dataset.i))
 const vp=$('viewport'),stage=$('stage'),place=$('place'),room=$('room'),dir=$('directory')
-let era=0,season=0,hour=0,choice=null,clock=0,orbit=null,active3d=false,seq=0,toastTimer,hovered=null
+let era=0,season=0,hour=2,choice=null,clock=0,orbit=null,active3d=true,seq=0,toastTimer,hovered=null
 const careerYear=Number(new URLSearchParams(location.search).get('year'))
 if(careerYear)era=Math.max(0,years.findLastIndex(y=>y<=careerYear))
 const route=[
@@ -79,6 +79,7 @@ function refresh(){
   $('mode').title=active3d?'Return to the rendered map':'Explore the 3D model'
   $('mode').setAttribute('aria-label',$('mode').title)
   $('orbit').hidden=!active3d;stage.hidden=active3d
+  $('roam').hidden=!active3d
   if(choice)panel()
   climate()
   particles()
@@ -88,15 +89,17 @@ async function display(){
   if(active3d){
     try{
       if(!orbit)orbit=createOrbit($('orbit'),window.ART.models,marker)
+      if(orbit.year!==years[era])$('roam').disabled=true
       if(orbit.year!==years[era])message('Opening the model…',0)
       await orbit.update(state())
       if(turn!==seq)return
       orbit.show(true)
+      $('roam').disabled=false
       if(choice)orbit.focus(choice,available(),street())
       message('')
     }catch(e){
       if(turn!==seq)return
-      console.warn(e);active3d=false;message('3D needs WebGL 2. The illustrated map is available.');display()
+      console.warn(e);active3d=false;if(choice?.startsWith('bway'))dismiss(false);message('3D needs WebGL 2. The illustrated map is available.');display()
     }
     return
   }
@@ -275,6 +278,7 @@ function enter(){
   room.scrollTop=0
 }
 function select(id,touring=false){
+  if(!active3d&&id.startsWith('bway')){active3d=true;display()}
   if(!touring)step=-1
   hideHover()
   if(!choice)lastView=[zoom,x,y]
@@ -320,7 +324,7 @@ $('places').onclick=directory
 $('lighting').onclick=()=>{climate();$('climate').showModal()}
 $('mode').onclick=()=>{dismiss(false);active3d=!active3d;reset(false);hideHover();display()}
 $('help').onclick=()=>{
-  $('guide').innerHTML=top('Explore Nashville')+'<p>This is a visual study of June Ellis’s career. It never reads or writes a game save.</p><h3>Visit a place</h3><p>Choose a building or search Places. Follow the freight warehouse by the bridge from 1990 to 2025.</p><h3>Move around</h3><p>Drag the map to pan. Pinch or scroll to zoom. In 3D, drag to orbit and use two fingers or Shift + drag to pan. The center zoom button resets the view.</p><h3>Change the scene</h3><p>Pick a year below or use the clock to change the light and season. The illustrated map shows the full seasonal artwork. The live model uses simplified lighting and foliage.</p>'
+  $('guide').innerHTML=top('Explore Nashville')+'<p>This is a visual study of June Ellis’s career. It never reads or writes a game save.</p><h3>Visit a place</h3><p>Choose Walk to explore the streets. Drag to turn, use the arrow pad to move, and tap the venue name to go inside. Choose a building or search Places. Follow the freight warehouse by the bridge from 1990 to 2025.</p><h3>Move around</h3><p>Drag the map to pan. Pinch or scroll to zoom. In 3D, drag to orbit and use two fingers or Shift + drag to pan. The center zoom button resets the view.</p><h3>Change the scene</h3><p>Pick a year below or use the clock to change the light and season. The illustrated map shows the full seasonal artwork. The live model uses simplified lighting and foliage.</p>'
   $('guide').showModal()
 }
 $('in').onclick=()=>zoomAt(1.32)
@@ -350,6 +354,7 @@ function hit(px,py){
   const u=(px-x)/(w*zoom),v=(py-y)/(h*zoom)
   let best=null,score=1e8
   for(const p of places){
+    if(!city()[p.id])continue
     const {corners:c,roof,entry}=city()[p.id]
     const vs=[c[1],c[3],c[7],c[6],c[4],c[0]]
     let inside=true
@@ -421,7 +426,7 @@ vp.onpointerleave=hideHover
 vp.oncontextmenu=e=>e.preventDefault()
 vp.addEventListener('wheel',e=>{e.preventDefault();zoomAt(Math.exp(-clamp(e.deltaY,-180,180)*.0019),e.clientX,e.clientY)},{passive:false})
 window.addEventListener('keydown',e=>{
-  if(document.querySelector('dialog[open]'))return
+  if(document.querySelector('dialog[open]')||document.body.classList.contains('roaming'))return
   if(choice&&e.code==='KeyE'&&!e.repeat&&$('walk')){$('walk').click();return}
   if(e.key==='Escape')dismiss()
   if(e.key==='+'||e.key==='=')zoomAt(1.25)
@@ -456,6 +461,10 @@ function particles(){
     }
   }
   fxFrame=requestAnimationFrame(frame)
+}
+$('roam').onclick=()=>{
+  stop();dismiss(false);hideHover()
+  orbit.walk(vp,id=>visitRoom(describe(id,era)),id=>describe(id,era).name)
 }
 window.addEventListener('resize',resize)
 resize()

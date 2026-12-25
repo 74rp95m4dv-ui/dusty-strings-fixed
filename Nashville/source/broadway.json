@@ -1,0 +1,150 @@
+[
+  {
+    "id": "bway428",
+    "name": "Legends Corner",
+    "address": "428",
+    "x": -45.19995766698024,
+    "side": 1,
+    "levels": []
+  },
+  {
+    "id": "bway422",
+    "name": "Tootsie's Orchid Lounge",
+    "address": "422",
+    "x": -42.67380056444026,
+    "side": 1,
+    "levels": [
+      "Orchid upstairs",
+      "Orchid rooftop"
+    ]
+  },
+  {
+    "id": "bway420",
+    "name": "Second Fiddle",
+    "address": "420",
+    "x": -40.498635936030105,
+    "side": 1,
+    "levels": []
+  },
+  {
+    "id": "bway418",
+    "name": "Layla's Honky Tonk",
+    "address": "418",
+    "x": -38.56570555032926,
+    "side": 1,
+    "levels": [
+      "Stage overlook"
+    ]
+  },
+  {
+    "id": "bway416B",
+    "name": "Robert's Western World",
+    "address": "416B",
+    "x": -36.425145813734716,
+    "side": 1,
+    "levels": [
+      "Balcony"
+    ]
+  },
+  {
+    "id": "bway412",
+    "name": "The Stage",
+    "address": "412",
+    "x": -33.908875823142054,
+    "side": 1,
+    "levels": [
+      "Second floor stage",
+      "The Stage rooftop"
+    ]
+  },
+  {
+    "id": "bway410",
+    "name": "Big Time Boots",
+    "address": "410",
+    "x": -31.511251175917216,
+    "side": 1,
+    "levels": [
+      "Western boots",
+      "Hats and apparel"
+    ]
+  },
+  {
+    "id": "bway408",
+    "name": "Lucky Bastard",
+    "address": "408",
+    "x": -29.434957666980246,
+    "side": 1,
+    "levels": [
+      "Upper saloon"
+    ]
+  },
+  {
+    "id": "bway400",
+    "name": "Whiskey Row",
+    "address": "400",
+    "x": -26.94834901222954,
+    "side": 1,
+    "levels": [
+      "Dance floor and DJ",
+      "Whiskey Row rooftop"
+    ]
+  },
+  {
+    "id": "bway421",
+    "name": "AJ's Good Time Bar",
+    "address": "421",
+    "x": -44.75998118532455,
+    "side": -1,
+    "levels": [
+      "AJ's G.T. Bar",
+      "Hullbilly Karaoke",
+      "AJ's Star Bar"
+    ]
+  },
+  {
+    "id": "bway419",
+    "name": "Boogie Bar",
+    "address": "419",
+    "x": -41.294548447789275,
+    "side": -1,
+    "levels": [
+      "Boogie overlook",
+      "Waltrip sports bar",
+      "Boogie rooftop"
+    ]
+  },
+  {
+    "id": "bway411",
+    "name": "Friends in Low Places",
+    "address": "411",
+    "x": -36.929388523047976,
+    "side": -1,
+    "levels": [
+      "Honky-tonk mezzanine",
+      "Trisha's Studio Kitchen - private",
+      "The Oasis"
+    ]
+  },
+  {
+    "id": "bway409",
+    "name": "Nudie's Honky Tonk",
+    "address": "409",
+    "x": -32.36154280338664,
+    "side": -1,
+    "levels": [
+      "Upstairs honky-tonk",
+      "Nudie's rooftop"
+    ]
+  },
+  {
+    "id": "bway401",
+    "name": "Merchants",
+    "address": "401",
+    "x": -27.966721542803388,
+    "side": -1,
+    "levels": [
+      "Upstairs dining",
+      "Private events"
+    ]
+  }
+]

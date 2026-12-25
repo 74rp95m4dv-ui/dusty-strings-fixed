@@ -23,7 +23,7 @@ async function unpack(name){
     const length=new DataView(data,grid.byteOffset).getUint32(0,true)
     hall=JSON.parse(new TextDecoder().decode(grid.subarray(4,4+length)))
     grid=grid.subarray(4+length)
-    if(grid.length!==(20*hall.w+1)*(20*hall.d+1))throw Error('Invalid venue floor')
+    if(!hall.broadway&&grid.length!==(20*hall.w+1)*(20*hall.d+1))throw Error('Invalid venue floor')
   }
   const pos=new Float32Array(nf*9),colors=new Float32Array(nf*9),color=new T.Color()
   for(let f=0;f<nf;f++){
@@ -72,16 +72,23 @@ export async function visitRoom(place){
   fill.position.set(1.69,1.05,2.42)
   const entry=new T.PointLight(0xffce91,12,6)
   entry.position.set(.96,-3.01,2.63)
+  const camera=new T.PerspectiveCamera(65,1,.035,hall?75:25)
   scene.add(ambient)
   if(hall){
-    ambient.intensity=.83
+    ambient.intensity=hall.broadway?1.62:.83
+    if(hall.broadway){
+      scene.background=new T.Color(0x242047)
+      const glow=new T.PointLight(0xffb679,24,10)
+      camera.add(glow);scene.add(camera)
+      renderer.shadowMap.enabled=false
+    }
     for(const [x,y,z,color,power,radius] of hall.lights){
       const light=new T.PointLight('#'+color,power*1.55,radius)
       light.position.set(x,y,z)
       scene.add(light)
     }
   }else scene.add(lamp,fill,entry)
-  const camera=new T.PerspectiveCamera(65,1,.035,hall?75:25)
+
   camera.up.set(0,0,1)
   camera.position.set(0,-3.58,1.57)
   const canvas=renderer.domElement
@@ -99,6 +106,7 @@ export async function visitRoom(place){
     yaw=a*Math.PI/180
     pitch=t*Math.PI/180
     floor=z
+    dialog.querySelectorAll(".venue-areas button").forEach((b,i)=>b.setAttribute("aria-pressed",i===area))
     dirty=true
     keys.clear()
     canvas.focus()
@@ -109,7 +117,8 @@ export async function visitRoom(place){
     places.setAttribute('aria-label','Jump to venue area')
     for(const [index,view] of hall.views.entries()){
       const button=document.createElement('button')
-      button.textContent=view[5]
+      button.textContent=hall.broadway?(index===0?'Main':hall.types[index]==='roof'?'Rooftop':'Floor '+(index+1)):view[5]
+      button.title=view[5]
       button.onclick=()=>visit(index)
       places.append(button)
     }
@@ -125,6 +134,34 @@ export async function visitRoom(place){
   }
   function free(x,y){
     if(hall){
+      if(hall.broadway){
+        const {w,d,views,types}=hall
+        const v=-y-d
+        // Same switchback stair dimensions and floor heights as strip_plan.py.
+        if(v>0){
+          if(views.length===1||x<-.72||x>2.84||v>9.09)return false
+          if(v<=2.15)return views.some(a=>Math.abs(a[4]-floor)<.17)
+          if(v>2.15&&v<7.4&&x>.68&&x<1.44)return false
+          const t=T.MathUtils.clamp((v-2.15)/5.25,0,1)
+          let best=Infinity
+          for(let j=1;j<views.length;j++){
+            const z=views[j-1][4],top=views[j][4]
+            const next=z+(top-z)*.5*(x<1.06?t:2-t)
+            if(Math.abs(next-floor)<Math.abs(best-floor))best=next
+          }
+          if(Math.abs(best-floor)>.17)return false
+          floor=best;return true
+        }
+        const j=views.findIndex(a=>Math.abs(a[4]-floor)<.17)
+        if(j<0||Math.abs(x)>w-.24||y>d-.24||(types[j]==='gallery'&&y>-d+3.09))return false
+        const nx=Math.round(20*w)+1,ny=Math.round(20*d)+1
+        if(grid[(j*ny+Math.round((y+d)*10))*nx+Math.round((x+w)*10)])return false
+        if(area!==j){
+          area=j
+          dialog.querySelectorAll('.venue-areas button').forEach((b,i)=>b.setAttribute('aria-pressed',i===area))
+        }
+        floor=views[j][4];return true
+      }
       if(hall.views[area][5]==='Balcony')return Math.abs(x)<12.6&&y>-12.26&&y<-10.56
       const {w,d}=hall
       if(Math.abs(x)>w-.3||Math.abs(y)>d-.3)return false
@@ -172,7 +209,29 @@ export async function visitRoom(place){
     drag=[e.clientX,e.clientY]
     dirty=true
   }
-  const pad=dialog.querySelector('.walk-pad')
+  mountPad(dialog.querySelector('.walk-pad'),keys)
+  const clear=()=>keys.clear()
+  window.addEventListener('blur',clear)
+  window.addEventListener('resize',resize)
+  dialog.querySelector('header button').onclick=()=>dialog.close()
+  dialog.onclose=()=>{
+    window.removeEventListener('resize',resize)
+    window.removeEventListener('blur',clear)
+    cancelAnimationFrame(frame)
+    geometry.dispose()
+    material.dispose()
+    lamp.shadow.dispose()
+    renderer.dispose()
+    renderer.forceContextLoss()
+    dialog.remove()
+  }
+  dialog.showModal()
+  canvas.focus()
+  resize()
+  draw(performance.now())
+}
+
+export function mountPad(pad,keys){
   // Pointer capture drives movement. Keep native long-press actions off this pad only.
   const suppress=e=>e.preventDefault()
   pad.addEventListener('touchstart',suppress,{passive:false})
@@ -193,23 +252,4 @@ export async function visitRoom(place){
     b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys.delete('Key'+key)
     pad.append(b)
   }
-  const clear=()=>keys.clear()
-  window.addEventListener('blur',clear)
-  window.addEventListener('resize',resize)
-  dialog.querySelector('header button').onclick=()=>dialog.close()
-  dialog.onclose=()=>{
-    window.removeEventListener('resize',resize)
-    window.removeEventListener('blur',clear)
-    cancelAnimationFrame(frame)
-    geometry.dispose()
-    material.dispose()
-    lamp.shadow.dispose()
-    renderer.dispose()
-    renderer.forceContextLoss()
-    dialog.remove()
-  }
-  dialog.showModal()
-  canvas.focus()
-  resize()
-  draw(performance.now())
 }

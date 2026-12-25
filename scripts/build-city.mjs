@@ -20,6 +20,9 @@ for(const file of fs.readdirSync('Nashville/walk').filter(f=>f.endsWith('.gz')))
   walk[key]=true
   write(key+'.js','window.ART.walk['+JSON.stringify(key)+']="'+b64('Nashville/walk/'+file)+'"')
 }
+for(const id of ['district','grid']){
+  write(id+'.js','window.ART.models.'+id+'="'+b64('Nashville/art/'+id+'.gz')+'"')
+}
 let css=read('Nashville/source/style.css')
 for(const weight of [400,600]){
   const font='node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-'+weight+'-normal.woff2'

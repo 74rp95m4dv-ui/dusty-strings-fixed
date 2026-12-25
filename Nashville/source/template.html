@@ -25,7 +25,7 @@
  <button id="help" class="icon" data-i="help" aria-label="Help"></button>
 </div>
 <footer>
- <button id="places" data-i="list" aria-haspopup="dialog"><span>Places</span></button>
+ <div class="destinations"><button id="places" data-i="list" aria-haspopup="dialog"><span>Places</span></button><button id="roam" hidden>Walk</button></div>
  <nav id="eras" aria-label="Career year"></nav>
  <div class="zoom">
   <button id="out" class="icon" data-i="minus" aria-label="Zoom out"></button>
@@ -33,6 +33,12 @@
   <button id="in" class="icon" data-i="plus" aria-label="Zoom in"></button>
  </div>
 </footer>
+<div id="streetUI" hidden>
+ <button id="leaveStreet">← City map</button>
+ <div class="walk-pad"></div>
+ <button id="streetDoor"></button>
+ <div class="walk-help">WASD to walk · Shift to run · Drag to look · E to enter</div>
+</div>
 <div id="msg" role="status"></div>
 <dialog id="climate" class="small"></dialog>
 <dialog id="guide" class="small"></dialog>

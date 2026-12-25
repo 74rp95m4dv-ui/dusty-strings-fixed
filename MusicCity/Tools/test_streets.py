@@ -4,7 +4,7 @@ level=u.get_editor_subsystem(u.LevelEditorSubsystem)
 actors=u.get_editor_subsystem(u.EditorActorSubsystem)
 
 def run():
- for year in ('1990','2025'):
+ for year in [y for y in ('1990','2025') if '-Year=' not in u.SystemLibrary.get_command_line() or '-Year='+y in u.SystemLibrary.get_command_line()]:
   assert level.load_level('/Game/VisitLive'+year)
   walkers=stroll.routes(year=='2025')
   labels={a.get_actor_label():a for a in actors.get_all_level_actors()}

@@ -18,6 +18,10 @@ The Pedestrians folder contains one group per walker. Keep the Walker_ labels in
 
 For edits to walker counts, regenerate the live maps from Visit1990 and Visit2025 with Tools/life.py in a copy. Save manual changes first. Use Unreal's reference viewer before removing assets. Source WAVs are included, so use Reimport With New File if an original import path points outside the extracted folder.
 
+## Shop landmarks
+
+The upper storeys and rooftop signs that set the shops apart (the Blue saxophone, Verse coffee cup, Strings banjo and others) are separate actors in the Landmarks folder of both live maps. Tools/Rooms/city_landmarks.py has one function per shop and writes SourceArt/CityLandmarks.fbx in Blender 5.3 with -- room=strip halls. Tools/install_landmarks.py imports them and replaces the Landmarks folder in both live maps. The record shop's piece appears in 2025 and the pawn shop's in 1990. Run it on a copy. It also applies the night sky in Content/Finishes/M_NightSky.
+
 ## Collision fixes
 
 VisitLive1990 and VisitLive2025 use the corrected Palace meshes in Content/Entrances. The earlier levels retain their original Palace. Static scenery used by the live levels uses Use Complex Collision As Simple. Shared mesh collision applies in any map that uses the asset. Walkers choose destinations on the sidewalk network, cross at marked corners and yield to one another. They do not block the player. Rebuild the pavement data after adding obstacles.

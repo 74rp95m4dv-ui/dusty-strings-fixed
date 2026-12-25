@@ -1,7 +1,7 @@
 import time,traceback,tour,rooms_nav as nav,unreal as u
 level=u.get_editor_subsystem(u.LevelEditorSubsystem)
 def checks():
- for year in ('2025','1990'):
+ for year in [y for y in ('2025','1990') if '-Year=' not in u.SystemLibrary.get_command_line() or '-Year='+y in u.SystemLibrary.get_command_line()]:
   assert level.load_level('/Game/VisitLive'+year)
   yield 1
   level.editor_request_begin_play()

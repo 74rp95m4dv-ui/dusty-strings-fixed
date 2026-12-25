@@ -37,9 +37,9 @@ def city_checks(a):
    p=r.eye.copy()
    for _ in range(12):r.walk(1,0,.04)
    assert p.y-r.eye.y>60,site
+   for view in city.rooms_nav.areas(r.model):
+    press('V');assert trace(r,0,-200),(site,view)
    if r.hall:
-    for view in city.rooms_nav.venue_plan.views(r.hall):
-     press('V');assert trace(r,0,-200),(site,view)
     _,_,_,front,_,steps,sx,_=city.rooms_nav.venue_plan.plans[r.hall]
     for side in (-1,1):
      r.visit(0);r.pan=-90

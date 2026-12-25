@@ -37,8 +37,8 @@ class Walk:
     x=self.eye.x+(1485-sign*661.5-self.eye.y)/dy*math.cos(r)
     return min((i for i,(_,s) in enumerate(plan.doors) if s==sign),key=lambda i:abs(plan.doors[i][0]-x))
  def view(self,j):
-    self.stop=j%4
-    x,y,self.pan,self.tilt=plan.views(self.index)[self.stop]
+    views=plan.views(self.index);self.stop=j%len(views)
+    x,y,self.pan,self.tilt=views[self.stop]
     self.eye=self.origin+u.Vector(x*100,-y*100,157)
  def info(self):
     q=self.eye-self.origin
@@ -134,7 +134,7 @@ class Walk:
                 if z is None or abs(z-old)>.12:continue
                 p.z=self.origin.z+z*100+157
                 # Analytic treads avoid the capsule hitting a riser. Keep wall and furniture sweeps on the floor.
-                if q.y>d*100:
+                if q.y>d*100 and not plan.in_back(plan.rows[self.index][0],q.x*.01,-q.y*.01):
                     self.eye=p;continue
             elif abs(q.x)>w*100-25 or abs(q.y)>d*100-25:continue
             waist=u.Vector(0,0,61)
@@ -184,7 +184,8 @@ class Walk:
     if self.inside and self.multi:
         x,y,z,k,fs=self.info()
         v=-y-row[4]
-        if len(fs)>1:
+        if z<.2 and plan.in_back(row[0],x,y):title=row[0]+' | '+plan.backs[row[0]][0]
+        elif len(fs)>1:
             title=row[0]+' | '+str(k+1)+'  '+fs[k][1]
             if v>=plan.END:hint='Landing   |   Cross to the other flight and turn back'
             elif v>=plan.START:hint='Stairs    |    W/S walk    Arrows turn'

@@ -21,9 +21,9 @@ The browser uses the Nashville map and 25 room designs exported from the MusicCi
 
 Rebuild the city after changing source assets. The browser loads district.gz and grid.gz with the era model and loads each Broadway venue on demand. export_district.py uses Blender 5.3 with the original After Hours SourceArt folder as its final argument (AfterHours.blend and Study.json). The checked-in assets are ready to serve. MusicCity/Tools/export_city_grid.py samples the combined level in UE 5.9. The original standalone Nashville.html and the Unreal project are separate applications.
 
-The Palace has a main floor, stage, balcony and lobby. Use the area buttons or V to switch areas. Walk up the illuminated side steps to reach the stage. The balcony is a separate viewing aisle. The other four expanded performance venues have floor and stage buttons.
+The Palace has a main floor, stage, balcony and lobby. Use the area buttons or V to switch areas. Walk up the illuminated side steps to reach the stage. The balcony is a separate viewing aisle. The other four expanded performance venues have floor and stage buttons. Every venue, shop, studio, office and home also has rooms behind the first one, and each Broadway bar has a back room. Walk through the doorways, use the room buttons or press V.
 
-After exporting the standard rooms, run the command again with halls appended after room=home90. Run python Nashville/source/test_halls.py to check the routes through the five venues.
+After exporting the standard rooms, run the command again with halls appended after room=home90. Run python Nashville/source/test_halls.py to check the routes through the five venues and into every added room.
 
 ## Shared with Unreal
 
@@ -31,9 +31,9 @@ The browser reads the same sources as the MusicCity project. Run these from the 
 
 | Script | Run with | Makes |
 | --- | --- | --- |
-| export_walk.py | Blender | Room geometry, floor grids and the seat list in work/seats. Add only=cafe,press for some rooms. home00, home10, lease and ridge10 are browser-only designs. |
+| export_walk.py | Blender | Room geometry, floor grids, room plans and the seat list in work/seats. suite_grid.py adds the rooms behind the first one. Add only=cafe,press for some rooms. home00, home10, lease and ridge10 are browser-only designs. |
 | export_nightlife.py | Python 3 | nightlife.json. Room lights, bands, guests and walking routes. |
-| export_district.py | Blender | The city, with the roofs and rear walls from broadway_roofs.py. |
+| export_district.py | Blender | The city, with the roofs and rear walls from broadway_roofs.py, and the Broadway rooms. Add rooms before the folder to export only the rooms. |
 | export_bend.py | Blender | New Orleans, from Tools/NewOrleans/quarter.py. |
 | export_sound.py | Blender | Compressed ambience in art/sound. |
 | room_photos.cjs | Node | The Inspect room photographs, taken in the built city. Marker positions are in details.js. |

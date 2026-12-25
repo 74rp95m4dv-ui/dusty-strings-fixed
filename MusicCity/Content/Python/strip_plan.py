@@ -1,4 +1,6 @@
 """Shared dimensions in metres. Address, business, frontage weight, half width/depth, ceiling, paint, neon."""
+import json
+from pathlib import Path
 rows=[
 ('428','Legends Corner',2.65,4.5,7.2,4.6,'6d3922','ffc343'),
 ('422',"Tootsie's Orchid Lounge",2.46,3.68,7,3.93,'884797','ff63ce'),
@@ -25,7 +27,8 @@ def views(i):
  code,name,_,w,d,h,*rest=rows[i]
  side=-1 if code in ('421','419','420','408','409','401') else 1
  entry=(2.76,d-1.08,101,-3) if code in ('422','416B') else (0,-d+.94,-90,-4)
- return [entry,(0,0,-90,-2),(0,-1,0 if side==1 else -180,7),(0,1.2,90,0)]
+ x,y,yaw,tilt=json.loads((Path(__file__).parent/'suites'/('bw'+code+'.json')).read_text())['views'][1][:4]
+ return [entry,(0,0,-90,-2),(0,-1,0 if side==1 else -180,7),(0,1.2,90,0),(x,y,yaw-90,tilt)]
 
 
 # Stair plan in local metres, shared by geometry, controller and PIE tests.
@@ -67,6 +70,7 @@ def elevation(i,x,y,last):
  _,_,_,w,d,*_=rows[i]
  fs=floors(i)
  v=-y-d
+ if in_back(rows[i][0],x,y) and last<.2:return 0.
  if v<=0:
   if abs(x)>w-.245 or y>d-.245:return
   z,name,kind=min(fs,key=lambda a:abs(a[0]-last))
@@ -82,3 +86,24 @@ def elevation(i,x,y,last):
   options.append(z+(top-z)*.5*(t if x<LANE/2 else 2-t))
  return min(options,key=lambda z:abs(z-last))
 
+# A back room behind each main floor: name, size along x and y, ceiling. Its door is in the middle of its near wall.
+backs={
+'428':('Gold record room',6.0,5.6,3.6),'422':('Alley dressing room',5.4,5.2,3.3),'420':('Barn radio studio',5.4,5.4,3.6),
+'418':('Silver trailer',6.8,3.4,2.95),'416B':('Grill',5.6,5.2,3.4),'412':('Prop store',6.0,5.6,4.2),
+'410':('Bootmaker',5.6,5.2,3.4),'408':('High rollers',5.6,5.4,3.4),'400':('Barrel cellar',7.6,5.0,3.1),
+'421':('Duckpin lanes',9.6,5.4,3.3),'419':('Tattoo parlour',5.4,5.0,3.4),'411':('Bull ring',8.0,8.0,4.4),
+'409':('Little chapel',6.0,4.8,3.45),'401':('Apothecary',5.4,5.2,3.5)}
+def back(code):
+ """Name, x0, y0, x1, y1, ceiling and door y, all in metres from the middle of the main floor."""
+ w,d=next(r for r in rows if r[0]==code)[3:5]
+ label,lx,ly,tall=backs[code]
+ side=-1 if code in ('421','419','420','408','409','401') else 1
+ # Between the first two high tables, or clear of the booths and the second bar.
+ y={'401':-5.7,'411':-8.1}.get(code,round(-d+2.58+(2*d-7.72)/4,2))
+ near=side*(w+.5);far=near+side*lx
+ return label,min(near,far),y-ly/2,max(near,far),y+ly/2,tall,y
+def in_back(code,x,y,pad=.25):
+ """True on the back room's floor or in its doorway."""
+ _,x0,y0,x1,y1,_,door=back(code)
+ w=next(r for r in rows if r[0]==code)[3]
+ return (x0+pad<x<x1-pad and y0+pad<y<y1-pad) or (w-.3<abs(x)<w+.8 and (x>0)==(x0>0) and abs(y-door)<.62)

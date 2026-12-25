@@ -42,7 +42,7 @@ export const details={
 }
 // Marker positions in the room photographs, as percentages. A title and text here replace the ones above.
 export const markers={
- home90:[[47,50],[41,61],[22,61]],
+ home90:[[47,50],[55,75],[22,61]],
  home25:[[76,57,'House piano','The middle keys are worn smooth. Most of the last record started on this bench before anyone else was awake.'],[50.5,28],[33,64]],
  dottie:[[40,54],[81,38],[49,36]],
  guitars:[[85,66],[30,59],[81,49]],

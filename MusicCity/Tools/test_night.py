@@ -3,6 +3,21 @@ import broadway_walk as walk,strip_plan as plan,unreal as u,time,traceback,tour,
 level=u.get_editor_subsystem(u.LevelEditorSubsystem)
 def trace(a,z0,z1):
     return u.SystemLibrary.line_trace_single(a.pc,a.eye+u.Vector(0,0,z0),a.eye+u.Vector(0,0,z1),u.TraceTypeQuery.TRACE_TYPE_QUERY1,True,[],u.DrawDebugTrace.NONE,True)
+def reach_back(a):
+    """Walk the main floor from the entrance; count the places reached in the back room."""
+    keep=(a.eye.copy(),a.pan);a.pan=-90;seen={(0,0)};todo=[((0,0),a.eye.copy())];found=0
+    while todo:
+        cell,pos=todo.pop(0)
+        for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
+            c=(cell[0]+dx,cell[1]+dy)
+            if c in seen:continue
+            a.eye=pos.copy()
+            for _ in range(4):a.move(dy,dx,.04)
+            q=a.eye-a.origin
+            if (a.eye-pos).length()<28 or -q.y*.01<-plan.rows[a.index][4] and not plan.in_back(plan.rows[a.index][0],q.x*.01,-q.y*.01):continue
+            seen.add(c);todo.append((c,a.eye.copy()));found+=abs(q.x)>plan.rows[a.index][3]*100+80
+    a.eye,a.pan=keep
+    return found
 def checks(map_path='/Game/BroadwayWalkLevelsLive2025',walk=walk,city_checks=None):
     assert level.load_level(map_path);yield 1
     level.editor_request_begin_play()
@@ -63,6 +78,8 @@ def checks(map_path='/Game/BroadwayWalkLevelsLive2025',walk=walk,city_checks=Non
             a.street(i);pt=a.eye.copy();press('E')
             assert a.index==i and a.inside and a.pc.get_view_target()==a.camera
             assert trace(a,-112,-183)
+            back=reach_back(a);assert back>12,('back room',back)
+            u.log('LEVELTEST BACK ROOM '+code+' '+str(back))
             if len(fs)>1:
                 if code in ('422','416B'):
                     travel(2.76,d-3.93);travel(0,d-3.93)

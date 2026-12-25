@@ -25,7 +25,7 @@ def attic():
     with local(-2.15,.95,0,0,.93):bed(0,0,'6d8a7c')
     for i in range(5):
         for j in range(4):B(-2.9+i*.36,-.15+j*.36,.735,.34,.34,.03,['b6432f','e8c878','2f6470','f1e6cb'][(i+j*2)%4],.006)
-    crate(-.95,1.75,0,.42,.36);crt(-2.75,-1.55,.37,pi/2+.25,.95);crate(-2.75,-1.55,0,.52,.36)
+    crate(-.95,1.75,0,.42,.36);crt(-2.75,-1.28,.37,pi/2+.25,.95);crate(-2.75,-1.28,0,.52,.36)
     with wall('left'):
         poster(-1.05,1.5,.5,.68,'e19c33',ink,'HONKY','TONK','boot',tilt=-.04)
         line([(-2.8,-.04,1.75),(-1.9,-.04,1.68),(-.6,-.04,1.72)],.006,ink)
@@ -44,10 +44,16 @@ def attic():
         B(-.95,-.14,1.62,1.6,.26,.04,'9a6a42')
         for i in range(8):C(-1.6+i*.19,-.14,1.72,.05,.16,pick([red,cream,teal,ochre]),12)
     # Dressing at the front of the room
-    acoustic(2.7,-1.95,0,-.6,'c98236');radiator(3.15,-2.9,pi/2)
-    for x,y,z,a in ((-2.6,-2.75,0,.2),(-2.65,-2.72,.42,-.12),(-1.95,-3.1,0,-.3)):
+    acoustic(2.75,-1.55,0,-1.1,'c98236');openCase(1.55,-3.72,pi/2,'2b3038','7a2f3d');radiator(1.75,-4.08,0,8)
+    flamp(-1.05,-3.85,0,1.65)
+    for i in range(7):   # shoebox of cassettes and a row of paperbacks under the eaves
+        B(-2.4+i*.09,1.98,.02+.024*(i%3),.08,.12,.022,pick([cream,teal,red,ochre]),0,(0,0,U(-.4,.4)))
+    with wall('back'):
+        B(2.55,-.13,1.98,1.05,.22,.035,'9a6a42');bookRow(2.45,-.13,2.0,.8,['7a3b2c','c9a66b','2f6470','e6d9bd','a8483a'],.24)
+        stringLights((-3.1,-.1,2.35),(3.1,-.1,2.6),16,.25)
+    for x,y,z,a in ((-2.95,-2.0,0,.05),(-2.95,-2.0,.42,-.08),(-1.75,-3.95,0,-.1)):
         B(x,y,z+.21,.62,.46,.4,'c89a63',.008,rot=(0,0,a));B(x,y,z+.415,.1,.46,.006,'e9d8ae',rot=(0,0,a))
-    with local(-2.6,-2.98,.22,.2):text(0,0,0,'KITCHEN',.1,ink)
+    with local(-2.95,-2.24,.22,.05):text(0,0,0,'KITCHEN',.1,ink)
     roundRug(.35,-.35,1.15,['a9472f','e8c878','2f6470','f1e6cb','a9472f','d99a4e'])
     pages(.35,-.35,.045,.4,4);pendant(.05,-.9,2.75,3.55,gun,'bulb')
 def hilltop():
@@ -114,10 +120,10 @@ def dottieRoom():
         for i in range(3):poster(-1.8+i*1.05,2.1,.78,1.1,['e8806a','23546b','e8c060'][i],[cream,cream,ink][i],['MAE','SOUL','GOLD'][i],'45 RPM','rings','8a5534')
         for i in range(4):disc(1.65+(i%2)*.62,2.4-(i//2)*.68,.26,shiny,['e8806a','e8c060','8cc6b1','f3ead2'][i])
     entry('panel','e8806a','f3ead2','TAKE ONE')
-    goboPanel(2.55,.45,-.9,'8a5534','e8c060',1.15,1.45);goboPanel(-2.65,-2.5,1.1,'8a5534','8cc6b1',1.1,1.45)
+    goboPanel(3.18,.15,-pi/2,'8a5534','e8c060',1.15,1.45);goboPanel(-2.65,-2.5,1.1,'8a5534','8cc6b1',1.1,1.45)
     roundRug(1.75,-.95,1.05,['8a3b52','e8c060','f3ead2','c9685a','8a3b52']);mic(1.75,-.75,.04,1.45);barstool(1.75,-.2,'e8806a')
-    scaled(drum,-2.3,.55,0,.75,.85,c='e8c060');amp(2.95,-1.75,0,-pi/2,'d9a45c','7a4b33');acoustic(2.85,-2.55,0,-.9,'c9685a')
-    amp(2.7,1.95,0,-.4,'2f7f78','c9b58c',.8,.7)
+    scaled(drum,-2.3,.55,0,.75,.85,c='e8c060');amp(2.95,-1.75,0,-pi/2,'d9a45c','7a4b33');acoustic(2.95,-1.12,0,-1.2,'c9685a')
+    amp(-2.85,2.15,0,.35,'2f7f78','c9b58c',.8,.7)
     pendant(-1.2,-1.9,2.45,3.3,'e8806a','drum',.3);pendant(1.75,-.9,2.35,3.3,'2f7f78','drum',.34);pendant(-2.3,.6,2.55,3.3,'d9a45c','dome',.2)
     cable([(1.7,-.7,.03),(1.1,-.3,.02),(.8,.5,.02),(.7,1.4,.02)])
 def luthier():
@@ -164,13 +170,13 @@ def luthier():
     with wall('right'):
         for i in range(9):
             for j in range(6):B(-1.8+i*.24,-.06,1.55+j*.2,.21,.09,.16,['c2492e','e8c060','1f6f72','f1e6cb','22456b'][(i+j)%5]);B(-1.8+i*.24,-.108,1.55+j*.2,.12,.006,.03,ink)
-        poster(1.15,2.1,.75,1.1,'1f6f72',cream,'RESTRING','WHILE YOU WAIT','guitar','5a3822');poster(2.1,2.1,.75,1.1,'e8c060',ink,'FRETS','SETUPS $25','bars','5a3822')
+        poster(.75,2.1,.75,1.1,'1f6f72',cream,'RESTRING','WHILE YOU WAIT','guitar','5a3822');poster(1.6,2.1,.75,1.1,'e8c060',ink,'FRETS','SETUPS $25','bars','5a3822')
     B(2.6,.75,.5,.75,2.5,1,'7f5230',.015);B(2.6,.75,1.03,.9,2.65,.07,'c9925a',.015)
     for i in range(9):B(2.21,-.38+i*.28,.5,.03,.24,.8,'9a6a42')
     with local(2.65,1.2,1.07,-pi/2):B(0,0,.13,.42,.36,.26,'c9c1a8',.03);B(0,-.14,.33,.36,.06,.16,ink);text(0,-.175,.33,'8.50',.1,ice);B(0,-.2,.08,.34,.12,.04,ink)
     mug(2.5,.35,1.07,teal);pages(2.6,.02,1.07,1.4)
-    acoustic(1.75,-1.2,0,-.5,'5a2c1a');barstool(1.45,-.15,'a8291f',gun,.6);amp(2.85,-1.55,0,-1.2);openCase(2.75,-2.75,.2)
-    for i in range(6):B(-2.95+U(-.1,.1),-2.25-i*.16,.85+U(-.1,.15),.3,.04,1.7+U(-.2,.3),pick(['d9b276','c18a4e','8a4a2a','e6cfa0']),rot=(0,-.08,0))
+    acoustic(1.75,-1.2,0,-.5,'5a2c1a');barstool(1.45,-.15,'a8291f',gun,.6);amp(2.85,-1.55,0,-1.2);openCase(2.75,-2.3,.2)
+    for i in range(6):B(-2.95+U(-.1,.1),-1.75-i*.12,.85+U(-.1,.15),.3,.04,1.7+U(-.2,.3),pick(['d9b276','c18a4e','8a4a2a','e6cfa0']),rot=(0,-.08,0))
     for i in range(5):B(-.9+i*.45,-1.6,3.08,.3,3.2,.04,pick(['d9b276','c18a4e','e6cfa0']))
     persian(.35,.1,2.1,1.9,'7a2f2a','e8c060','22456b');entry('panel','1f6f72','5a3822')
     with wall('front'):
@@ -213,24 +219,24 @@ def verse():
     def cafeSet(x,y,c):
         C(x,y,.03,.24,.05,gun,16);C(x,y,.38,.03,.7,gun,8);C(x,y,.74,.36,.04,gloss('efe9dc'),24);mug(x-.12,y+.05,.76,c);scaled(pages,x+.12,y-.05,.765,0,.45,0,.3)
         C(x+.02,y+.2,.8,.035,.09,glass,8);ball(x+.02,y+.2,.89,.05,'c2694a')
-    for x,y,c in ((-1.75,-1,'c2694a'),(2.3,-.75,'3c5148'),(2.35,-2.6,'e8c060')):
+    for x,y,c in ((-1.75,-1,'c2694a'),(2.3,-.75,'3c5148'),(1.0,-1.75,'e8c060')):
         cafeSet(x,y,c)
         for s_ in (-1,1):scaled(seat,x,y+s_*.62,0,0 if s_>0 else pi,.72,c,0,True)
     # small songwriter corner
     C(-2.55,1.55,.07,.95,.14,'8a5a36',28);C(-2.55,1.55,.145,.9,.012,'a8743f',28);mic(-2.4,1.15,.15,1.4);barstool(-2.6,1.65,walnut,gun,.68);amp(-3,2.15,.15,.6);acoustic(-1.85,2.15,0,.2,'c98236')
     with wall('left'):
-        for i in range(12):B(-2.5+(i%4)*.44,-.02,2.75-(i//4)*.48,.32,.012,.4,pick([bone,'f3e2b8','dfe6d3']),rot=(0,U(-.09,.09),0))
-        for i in range(12):
+        for i in [q for q in range(12) if q%4>1]:B(-2.5+(i%4)*.44,-.02,2.75-(i//4)*.48,.32,.012,.4,pick([bone,'f3e2b8','dfe6d3']),rot=(0,U(-.09,.09),0))
+        for i in [q for q in range(12) if q%4>1]:
             for k in range(5):B(-2.5+(i%4)*.44,-.03,2.86-(i//4)*.48-k*.05,.2-.05*(k%2),.004,.008,ink)
         for i in range(3):poster(.05+i*.85,2.3,.66,.95,['3c5148','c2694a','e8c060'][i],[cream,cream,ink][i],['VERSE','CHORUS','BRIDGE'][i],'WRITERS ROUND','rings' if i%2 else 'sun','8a5a36')
     with wall('right'):
-        for u in (-1.9,.35,2.1):win(u,2.2,1.35,1.55,'3c5148','dusk',(2,1))
+        for u in (-1.9,.35):win(u,2.2,1.35,1.55,'3c5148','dusk',(2,1))
         for i in range(4):fern(-3+i*1.95,-.18,2.95,.38)
         B(0,-.18,2.86,6.4,.22,.03,'8a5a36')
     entry('glass','3c5148','f2ecdb','WRITERS AT SIX')
-    for x,y in ((-1.75,-1),(2.3,-.75),(2.35,-2.6)):pendant(x,y,2.25,3.5,gold,'globe',.2)
+    for x,y in ((-1.75,-1),(2.3,-.75),(1.0,-1.75)):pendant(x,y,2.25,3.5,gold,'globe',.2)
     for x in (-1.35,2.6):pendant(x,1.5,2.15,3.5,copper,'dome',.19)
-    cornerPlant(-2.85,-2.9,1)
+    cornerPlant(-2.85,-2.35,.8)
     fern(-1.6,-.2,2.75,.42);tube((-1.6,-.2,2.8),(-1.6,-.2,3.5),.006,cream)
 def paperMoon():
     # Publisher's library at midnight: lacquer blue, brass stars, a crescent moon and song files.
@@ -272,7 +278,7 @@ def paperMoon():
     keyboard(2.75,.1,0,-pi/2,1.75)
     scaled(sofa,-2.55,-1.35,0,pi/2,.68,'7a2f3d');C(-2.2,-.2,.55,.22,.04,'5a3424',20);C(-2.2,-.2,.28,.03,.55,gold,10);mug(-2.2,-.2,.57,cream)
     with local(2.75,-1.75):C(0,0,.25,.03,.5,gold,10);C(0,0,.02,.2,.04,gold,16);ball(0,0,.82,.3,'365e58',n=3);hoop(0,0,.82,.33,.014,gold,True,30)
-    flamp(-2.9,-2.85,0,1.7);entry('arch','5a3424','c9983f')
+    flamp(-1.35,-3.95,0,1.7);entry('arch','5a3424','c9983f')
     for x,y,r in ((-.95,-.5,.2),(1.15,-.2,.24),(-1.9,.9,.26)):ball(x,y,2.75+.2*r,r,glowing('ffe9bf'),1,.92,2);tube((x,y,2.9),(x,y,3.68),.006,gold)
 def onAir():
     # WDST: cream and signal-red deco air studio with circular lights and a curved desk.
@@ -312,7 +318,7 @@ def onAir():
         with local(-1.6,0):shelving(2.6,2.35,6,'5a3424',lambda j,z,w,h:(sleeves(z,w,['b83a2c','23546b','d9b98a','365e58','ead9b5'],-.14,.27,.19) if j in (2,3) else bookRow(0,-.15,z,w*.97,['b83a2c','ead9b5','23546b','d9a45c','2b3038'],.31)),.32,'33201a')
         poster(1.25,2.1,.85,1.2,'23546b',cream,'WDST','REQUEST LINE','bars','7a4a2c');poster(2.35,2.1,.85,1.2,'d9a45c',ink,'LIVE','EVERY DAWN','sun','7a4a2c')
     scaled(reels,-2.75,1.1,0,pi/2,.95,0,1,'b83a2c');scaled(reels,-2.75,-.35,0,pi/2,.95,0,1,'23546b')
-    scaled(vinylBin,2.7,-1.5,0,-pi/2,.9);scaled(vinylBin,2.7,-2.6,0,-pi/2,.9);scaled(sofa,-2.6,-2.4,0,pi/2,.68,'8f2a22')
+    scaled(vinylBin,2.7,-1.5,0,-pi/2,.9);scaled(sofa,-2.6,-2.4,0,pi/2,.68,'8f2a22')
     entry('steel','7a4a2c','d9a45c','QUIET',cream)
 def bigWheel():
     # 1970s label suite: supergraphic stripes, a bulb-lit wagon wheel, smoked mirrors and shag.
@@ -355,8 +361,8 @@ def bigWheel():
     with wall('front'):
         for s_ in (-1,1):poster(s_*1.9,2.35,.95,1.25,cols[1 if s_>0 else 3],cream,'BIG WHEEL','NASHVILLE 1974','rings','4a2717');sconce(s_*2.8,2.3)
     for x,y,z in ((-1.55,-.55,2.35),(-1.95,-.25,2.65),(-1.3,-.95,2.75),(2.3,-1.2,2.35),(2.3,.1,2.35)):pendant(x,y,z,3.55,gold,'globe',.24)
-    cornerPlant(2.9,1.9,1);cornerPlant(-2.9,1.75,1.05);cornerPlant(-2.85,-2.8,.9)
-    acoustic(2.75,-2.6,0,-.8,'b5422a')
+    cornerPlant(2.9,1.9,1);cornerPlant(-2.9,1.75,1.05);cornerPlant(-2.7,-2.45,.8)
+    acoustic(2.95,-2.35,0,-1.2,'b5422a')
 def hardCountry():
     # Contemporary label: board-formed concrete, black steel, a cyan data wall and a neon steer.
     hull('8f9496',3.9,'4b5054','23282c',{'right':'1b2024'})
@@ -427,7 +433,7 @@ def bookingLine():
     with wall('left'):   # letterpress show posters, floor to rail
         T=[('TULSA','star'),('MACON','guitar'),('BOISE','boot'),('RENO','sun'),('WACO','bars'),('MOBILE','rings')]
         for i in range(12):
-            t,a=T[i%6];poster(-2.75+(i%6)*1.05,(2.6 if i<6 else 1.62),.8,.92 if i<6 else .82,['e8c060','b5472f','e9e2c8','35513d','23546b','d9742e'][(i*5+i//6)%6],[ink,cream,'b5472f',cream,cream,ink][(i*5+i//6)%6],t,'SOLD OUT' if i%3==0 else 'ON SALE',a,None)
+            t,a=T[i%6];poster(-1.85+(i%6)*.9,(2.6 if i<6 else 1.62),.8,.92 if i<6 else .82,['e8c060','b5472f','e9e2c8','35513d','23546b','d9742e'][(i*5+i//6)%6],[ink,cream,'b5472f',cream,cream,ink][(i*5+i//6)%6],t,'SOLD OUT' if i%3==0 else 'ON SALE',a,None)
     with wall('right'):
         B(-.6,-.05,2.0,3.1,.08,1.75,'8a6a42');B(-.6,-.095,2.0,2.95,.02,1.6,'f2efe0');text(-.6,-.11,2.68,'WEEK OF THE 14TH',.17,'b5472f','georgiab')
         for i in range(6):
@@ -437,7 +443,7 @@ def bookingLine():
         for j in range(5):B(-.6,-.108,2.54-j*.26,2.7,.006,.008,'8f9f7c')
     for i in range(5):filing(3.08,1.95-i*.5,['6f7d62','5f6d55'][i%2],-pi/2,3)
     B(3.05,.95,1.07,.6,2.5,.03,'8a6a42');fern(3.05,1.7,1.15,.35);[B(3.05,.2+i*.3,1.17,.3,.22,U(.12,.22),pick([bone,'c49a62'])) for i in range(4)]
-    scaled(sofa,-2.6,-1.35,0,pi/2,.8,'8a4a2a');radiator(-3.05,.6,pi/2,10);cornerPlant(-2.85,-3,.85)
+    scaled(sofa,-2.6,-1.35,0,pi/2,.8,'8a4a2a');radiator(-3.05,.6,pi/2,10);cornerPlant(-1.5,-3.9,.7)
     B(2.8,-2.5,.42,.7,1.1,.84,'8a6a42',.01);C(2.75,-2.3,.98,.12,.28,chrome,16);C(2.75,-2.3,1.13,.09,.04,ink,16);[C(2.7,-2.75-i*.1,.89,.035,.08,cream,10) for i in range(3)]
     B(2.75,-1.45,.45,.4,.4,.9,'d8d5c4',.02);C(2.75,-1.45,1.12,.17,.42,glass,18);C(2.75,-1.45,1.35,.06,.06,cool,12)
     entry('glass','8a6a42','e9e2c8','AGENTS')
@@ -466,11 +472,11 @@ def chapel():
             for i in range(3):B(s_*2.05+(i-1)*.6,-.455,.72,.5,.03,1,'7e5233');C(s_*2.05+(i-1)*.6,-.475,.95,.13,.02,gold,16,front=True)
     for k,g in (('left',glassB),('right',glassA)):
         with wall(k):
-            for u in (-1.85,-.1,1.65):archWindow(u,2.35,1,2,'4a3020',g)
+            for u in ((-.1,1.65) if k=='left' else (-1.85,-.1)):archWindow(u,2.35,1,2,'4a3020',g)
     B(.05,1.55,.07,3.2,1.6,.14,'5f3b24');B(.05,.74,.12,3.2,.03,.04,gold);persian(.05,1.5,2.6,1.3,'7a2a26','d8ab55','1f3f4f')
     scaled(drum,.05,1.55,.15,0,.92,c='7a2a26')
     keyboard(-2.6,.55,0,pi/2,1.7);mic(.95,.35,0,1.5)
-    for s_,ys in ((-1,(-1.35,-2.35)),(1,(-.55,-1.55,-2.55))):   # pews turned to face centre
+    for s_,ys in ((-1,(-1.2,)),(1,(-.45,-1.35))):   # pews turned to face centre
         for y in ys:
             with local(s_*2.35,y,0,-s_*pi/2*0):
                 B(0,0,.44,1.5,.44,.06,'7e5233',.012);B(0,-.2,.75,1.5,.05,.62,'7e5233',.012);[B(q*.75,-.02,.5,.07,.52,1,'5f3b24',.02) for q in (-1,1)];B(0,.05,.49,1.36,.36,.05,'7a2a26',.02)
@@ -503,7 +509,7 @@ def secondChance():
                 elif kind=='camera':
                     if i%2==0:B(u+.05,0,.71,.2,.12,.14,ink,.01);C(u+.05,-.09,.71,.05,.08,chrome,14,front=True);B(u+.05,0,.8,.07,.08,.04,chrome)
                 else:B(u,-.02,.665,.12,.3,.05,pick([red,teal,ochre,bone,blue]),.006)
-    case(-2.75,-.35,2,pi/2,'camera');case(-2.75,-2.4,1.7,pi/2,'tapes')
+    case(-2.75,-.35,2,pi/2,'camera');case(-2.75,-2.25,1.6,pi/2,'tapes')
     # Barred cashier
     with local(2.45,.35,0,-pi/2):
         B(0,0,.52,2.9,.6,1.04,'6b4a2c',.012);B(0,-.02,1.07,3,.72,.06,'8a6a42')
@@ -513,11 +519,11 @@ def secondChance():
         B(.1,-.21,1.3,.62,.05,.36,'2a2f2a');B(.1,-.23,2.55,2,.06,.34,'365e58');text(.1,-.27,2.55,'LOANS',.26,lemon)
         with local(-.9,.02,1.1):B(0,0,.16,.42,.34,.32,metal('8a6a3a'),.03);B(0,-.05,.38,.34,.1,.14,gold);[C(-.12+q*.08,-.18,.12+.06*p,.02,.03,bone,8,front=True) for q in range(4) for p in range(2)]
     with wall('right'):
-        poster(1.0,2.05,1,1.1,'e8c060','8d2f2a','WE BUY','GOLD  SILVER  STRINGS','star','6b5a3a');poster(2.35,2.05,1,1.1,'365e58',cream,'NO LEMONS','ALL SALES FINAL','sun','6b5a3a')
+        poster(.75,2.05,1,1.1,'e8c060','8d2f2a','WE BUY','GOLD  SILVER  STRINGS','star','6b5a3a');poster(1.8,2.05,1,1.1,'365e58',cream,'NO LEMONS','ALL SALES FINAL','sun','6b5a3a')
         clock(-2.55,2.55,.24,ink,5,40)
     B(2.8,2.05,.55,.8,.75,1.1,gun,.03);C(2.8,1.655,.62,.13,.05,chrome,20,front=True);[beam((2.8,1.62,.62),(2.8+cos(q*tau/3)*.17,1.62,.62+sin(q*tau/3)*.17),.022,chrome) for q in range(3)]
     with wall('left'):
-        for i in range(6):
+        for i in range(1,6):
             u=-2.6+i*1.02;B(u,-.05,2.6,.05,.1,.05,gun)
             if i%3==0:hoop(u,-.09,2.28,.31,.022,ink,True,28);[beam((u,-.09,2.28),(u+cos(q*pi/4)*.3,-.09,2.28+sin(q*pi/4)*.3),.008,chrome) for q in range(8)]
             elif i%3==1:hungGuitar(u,1.72,['2f6470','8d2f2a'][i//3],True,.52)
@@ -525,7 +531,7 @@ def secondChance():
         B(1.55,-.03,1.35,.9,.03,.42,'f1e6cb');text(1.55,-.055,1.35,'CASH TODAY',.15,'8d2f2a')
     scaled(speaker,-1.95,1.75,0,0,.95);scaled(speaker,-1.95,1.75,.86,0,.8);amp(-1.15,1.95,0,0);amp(-1.12,1.95,.53,0,'2b3038','8a8470',.55,.42)
     scaled(drum,1.1,1.75,0,-.15,.78,c='365e58');acoustic(-.25,1.95,0,0,'e6d2a0')
-    with local(2.65,-2.35,0,-pi/2-.15):   # bicycle
+    with local(2.75,-2.0,0,-pi/2-.1):   # bicycle
         for s_ in (-1,1):hoop(s_*.52,0,.34,.32,.02,ink,True,28);[beam((s_*.52,0,.34),(s_*.52+cos(q*pi/5)*.31,0,.34+sin(q*pi/5)*.31),.005,chrome) for q in range(10)]
         for p,q in (((-.52,.34),(-.2,.82)),((-.2,.82),(.36,.8)),((.36,.8),(.52,.34)),((0,.32),(.36,.78)),((0,.32),(-.2,.82)),((-.52,.34),(0,.32))):tube((p[0],0,p[1]),(q[0],0,q[1]),.018,gloss('b5472f'),8)
         B(-.22,0,.92,.24,.13,.05,ink,.02);tube((.36,-.22,.98),(.36,.22,.98),.014,chrome)
@@ -560,7 +566,7 @@ def sideB():
                 B(u,-.03,1.05,1.5,.05,2.1,'1f5f63' if k=='left' else 'e8725a');C(u,-.03,2.1,.75,.05,'1f5f63' if k=='left' else 'e8725a',36,front=True)
                 for i in range(15):a=i*pi/14;ball(u+cos(a)*.79,-.05,2.1+sin(a)*.79,.026,warm,n=1)
     with wall('left'):   # listening stations
-        for u in (-2.15,0,2.15):
+        for u in (2.15,):
             B(u,-.25,.93,1.2,.5,.05,'d9b98a',.01);B(u,-.25,.99,.46,.36,.07,ink,.01);C(u-.04,-.25,1.035,.15,.015,shiny,28);C(u-.04,-.25,1.045,.05,.006,'e8b04a',14);line([(u+.17,-.12,1.04),(u+.15,-.26,1.07),(u+.06,-.32,1.05)],.008,chrome)
             hoop(u,-.1,1.85,.12,.018,'f0e6d6',True,20);[B(u+s_*.13,-.1,1.8,.045,.07,.12,ink,.012) for s_ in (-1,1)];C(u,-.05,2.0,.02,.1,gold,8,front=True);text(u,-.07,2.42,['LISTEN','CLOSE','TWICE'][int(u/2.15)+1],.19,cream)
             C(u,-.85,.3,.18,.6,'e8b04a',20);C(u,-.85,.63,.2,.06,'1f5f63',20)
@@ -572,7 +578,7 @@ def sideB():
                 for i in range(10):B(-.42+c*.42,-.29+i*.06,.84,.37,.016,.36,pick(['e8725a','1f5f63','e8b04a','2b3038','f0e6d6','c98a9a','4f9a94']),rot=(.2,0,0))
                 B(-.42+c*.42,-.385,.78,.3,.012,.13,'1f5f63');text(-.42+c*.42,-.395,.78,pick(['SOUL','TWANG','BLUES','LOCAL','GOSPEL']),.075,cream)
     bin_(-1.2,.75);bin_(1.05,.75);bin_(-1.45,-.75);bin_(1.25,-.75)
-    with local(2.6,-2.1,0,-pi/2):   # checkout
+    with local(-2.6,-2.95,0,pi/2):   # checkout
         B(0,0,.5,2,.62,1,'20474c',.02);B(0,0,1.03,2.1,.74,.06,'e9d2ac',.012)
         for i in range(17):C(-.92+i*.115,-.32,.5,.05,.92,'2a6c70',10)
         B(-.4,0,1.22,.36,.03,.26,ink,rot=(-.2,0,0));B(-.4,-.02,1.22,.32,.02,.22,ice,rot=(-.2,0,0));[B(.4+q*.03,0,1.1+q*.012,.32,.32,.01,pick(['e8725a','e8b04a'])) for q in range(5)]
@@ -584,8 +590,8 @@ def sideB():
     ball(.05,-.7,2.95,.26,chrome,n=3);tube((.05,-.7,3.2),(.05,-.7,3.58),.008,ink)
     for z in range(-3,4):
         r=.262*cos(z*.4);[B(.05+cos(q*tau/16)*r,-.7+sin(q*tau/16)*r,2.95+.262*sin(z*.4),.055,.055,.055,metal(pick(['e6eef2','b9c6cc','f4dcc0']),.1),rot=(0,0,q*tau/16)) for q in range(16)]
-    for x,y in ((-1.3,.7),(1.15,.7),(2.35,-2.1)):pendant(x,y,2.4,3.5,'e8725a','dome',.2)
-    cornerPlant(-2.8,-3.25,.9);entry('glass','1f5f63','e8725a','FLIP IT')
+    for x,y in ((-1.3,.7),(1.15,.7),(-2.35,-2.95)):pendant(x,y,2.4,3.5,'e8725a','dome',.2)
+    cornerPlant(2.9,2.1,.9);entry('glass','1f5f63','e8725a','FLIP IT')
 def unionDepot():
     # Waiting hall: limestone arches, vault ribs, departure board, brass wickets and long benches.
     tall=4.7;stone=['ded2b8','d5c8ac','e4dac2']
@@ -628,16 +634,15 @@ def unionDepot():
     benchLong(-1.75,-.45,2.4);benchLong(1.85,-.45,2.4)
     for s_ in (-1,1):C(.05+s_*1.8,-1.95,.9,.035,1.8,gold,10);C(.05+s_*1.8,-1.95,.03,.18,.06,gold,16);ball(.05+s_*1.8,-1.95,1.92,.16,warm)
     # luggage barrow
-    with local(2.75,-2.7,0,pi/2+.1):
+    with local(2.8,1.0,0,pi/2+.05):
         B(0,0,.3,1.4,.62,.05,'8a5a36');[hoop(s_*.45,-.33,.16,.15,.025,gun,True,18) for s_ in (-1,1)];line([(-.7,-.28,.32),(-.7,-.28,1.25),(-.7,.28,1.25),(-.7,.28,.32)],.022,gold)
         for x,y,z,w,h,c in ((-.3,0,.33,.7,.42,'7a3b2c'),(.4,0,.33,.6,.34,'2f5d56'),(-.25,0,.75,.58,.3,'c9983f'),(.38,0,.67,.5,.26,'5c4a3a')):
             B(x,y,z+h/2,w,.44,h,c,.03);[B(x+q*w*.3,y,z+h/2,.04,.455,h+.01,'d9b98a') for q in (-1,1)];B(x,y-.23,z+h*.62,.14,.03,.04,gold)
     with wall('left'):
         routeMap(-.9,-.05,2.2,2.1,1.35)
-        poster(1.1,2.2,.95,1.4,'23546b',cream,'GULF','BY MORNING','sun',gold);poster(2.6,2.2,.8,1.4,'b5472f',cream,'WEST','THE LONG WAY','star',gold)
     with wall('right'):
-        for u in (-1.9,.05,2):win(u,2.35,1.3,2,'2f5d56','dusk',(3,3));
-        for u in (-.93,1.02):poster(u,2.1,.5,1.0,'e8c060',ink,'RAIL','UNION DEPOT','bars',gold)
+        for u in (-1.9,.05):win(u,2.35,1.3,2,'2f5d56','dusk',(3,3));
+        for u in (-.93,):poster(u,2.1,.5,1.0,'e8c060',ink,'RAIL','UNION DEPOT','bars',gold)
     with local(-2.75,-2.75,0,pi/2):B(0,.1,1.05,.85,.75,2.1,'6e4a2e',.02);B(0,-.25,1.25,.65,.06,1.5,glass);B(0,-.29,2.0,.7,.04,.2,warm);text(0,-.32,2,'PHONE',.13,ink);[B(q*.36,-.28,1.05,.07,.05,2,gold) for q in (-1,1)]
     entry('glass','5a3b25','c4b48f','TO TRAINS',lemon,1.5,2.5)
     pendant(.05,-2.2,3.65,4.6,gold,'globe',.34)
@@ -648,7 +653,7 @@ def freight():
     ribs(['7d8a8c','748183','87959a'],0,tall,('left','right','front'),.2)
     brickwork(['8a4a35','7d4230','96543c','a05e44'],0,tall,('back',),.36,.125)
     for i in range(12):B(.05+(i-5.5)*.56,-.85,4.27,.34,6.9,.05,'5d6467')
-    for y in (-3.2,-1.2,.8):   # steel trusses
+    for y in (-2.78,-1.2,.8):   # steel trusses
         for z in (3.55,4.05):B(.05,y,z,6.7,.1,.09,'b5472f')
         for i in range(12):beam((-3.3+i*.56,y,3.55 if i%2 else 4.05),(-3.3+(i+1)*.56,y,4.05 if i%2 else 3.55),.05,'b5472f')
         for s_ in (-1,1):B(.05+s_*3.24,y,2,.14,.2,4,'b5472f')
@@ -680,7 +685,7 @@ def freight():
                     B(u+w/2,0,z+.08+h/2,w,U(.46,.6),h,pick(['c89a63','b98a55','d6ac74','6b7d72','8a4a35']),.008);B(u+w/2,-.3,z+.08+h*.6,w*.4,.012,h*.25,bone);u+=w+.05
     rack(-2.8,.35,pi/2);rack(2.9,.55,-pi/2,2.7)
     # crates, drum barrels, hand truck
-    for x,y,z,s_,a in ((-2.55,-2.5,0,.95,.1),(-2.6,-2.45,.96,.7,-.15),(2.65,-2.75,0,.9,-.08)):
+    for x,y,z,s_,a in ((-2.45,-2.15,0,.95,.05),(-2.5,-2.12,.96,.7,-.1),(2.6,-2.33,0,.85,-.05)):
         with local(x,y,z,a):
             B(0,0,s_/2,s_,s_,s_,'b98352',.01)
             for q in (-1,1):
@@ -742,8 +747,7 @@ def ridgeline():
         with local(x,.1,0,pi,.95):B(0,0,.48,.56,.54,.12,'6b2f22',.04);B(0,.26,.9,.54,.12,.72,'6b2f22',.05);[B(q*.32,.02,.68,.07,.4,.05,ink,.02) for q in (-1,1)];C(0,0,.24,.03,.44,chrome);[beam((0,0,.06),(dx*.32,dy*.32,.05),.035,chrome) for dx,dy in ringverts(5)]
     for i,x in enumerate((2.75,)):rackUnit(x,.35,.0,9,-pi/2-.15,.55);rackUnit(x,-.45,.0,9,-pi/2-.05,.55);B(x,-.05,1.02,.55,1.5,.05,'8a5a36');C(2.8,.2,1.12,.05,.16,gold,12);scaled(pages,2.75,-.4,1.05,1.5,.6,0,0)
     scaled(sofa,-2.5,-.9,0,pi/2,.92,'9a6238');B(-1.6,-.9,.2,.62,1.1,.28,'5a3822',.02);scaled(pages,-1.6,-.75,.35,.3,.5,0,0);bottles(-1.55,-1.2,.34,2)
-    scaled(sofa,2.6,-2.35,0,-pi/2,.7,'32454b')
     with wall('front'):
         for s_ in (-1,1):[disc(s_*(1.55+i*.8),2.15,.29,gold if i==0 else chrome,['b5472f','2f7f88'][i],-.03,'5a3822') for i in range(2)]
-    cornerPlant(-2.75,1.3,.95);cornerPlant(-2.8,-3.05,1);flamp(2.95,-3.4,0,1.55);entry('glass','5a3822','2b3034','RECORDING',coral)
+    cornerPlant(-2.75,1.3,.95);cornerPlant(-2.35,-3.85,.85);flamp(2.95,-3.75,0,1.55);entry('glass','5a3822','2b3034','RECORDING',coral)
 designs.update(home90=attic,home25=hilltop,dottie=dottieRoom,guitars=luthier,cafe=verse,press=paperMoon,radio=onAir,wheel=bigWheel,hard=hardCountry,agents=bookingLine,smoke=chapel,pawn=secondChance,vinyl=sideB,depot=unionDepot,freight=freight,ridge25=ridgeline)

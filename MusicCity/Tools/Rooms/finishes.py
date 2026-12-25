@@ -4,6 +4,7 @@ wall(side) moves into wall space: x runs along the wall, -y points into the room
 Wall surfaces sit at x -3.3 / 3.4 and y -4.3 / 2.6. The visitor walks between them,
 so keep x within +-.5 clear from the door (y -4.3) to about y -1."""
 WL,WR,WF,WB=-3.3,3.4,-4.3,2.6
+CX,CY,LX,LY=.05,-.85,6.7,6.9
 ALL=('back','left','right','front')
 def metal(c,rough=.3):return color_tag(c,'metal',.85,rough)
 def gloss(c):return color_tag(c,'gloss',0,.18)
@@ -15,13 +16,13 @@ gold=metal('d9a441');chrome=metal('c3ccd1');copper=metal('b8693d');gun=metal('3a
 warm=glowing('ffd08a');cool=glowing('d3ecff')
 @contextmanager
 def wall(side):
-    p={'back':(.05,WB,0,0),'left':(WL,-.85,0,pi/2),'right':(WR,-.85,0,-pi/2),'front':(.05,WF,0,pi)}[side]
-    with local(*p):yield 6.7 if side in ('back','front') else 6.9
+    p={'back':(CX,WB,0,0),'left':(WL,CY,0,pi/2),'right':(WR,CY,0,-pi/2),'front':(CX,WF,0,pi)}[side]
+    with local(*p):yield LX if side in ('back','front') else LY
 def hull(walls,tall,floor,ceiling,side=None):
     begin('Room '+R)
     side=side or {}
-    B(.05,-.85,-.16,7.3,7.5,.24,floor)
-    B(.05,-.85,tall+.1,7.3,7.5,.2,ceiling)
+    B(CX,CY,-.16,LX+.5,LY+.5,.24,floor)
+    if ceiling:B(CX,CY,tall+.1,LX+.5,LY+.5,.2,ceiling)
     for k in ALL:
         with wall(k) as w:B(0,.12,tall/2,w+.5,.24,tall,side.get(k,walls))
 def trim(c,tall,base=.18,crown=.14,sides=ALL,depth=.06):
@@ -35,52 +36,56 @@ def trim(c,tall,base=.18,crown=.14,sides=ALL,depth=.06):
                 B(0,-.09,tall-.035,w,.18,.07,c)
 # Floors
 def planksFloor(cols,width=.19,along='y'):
-    n=int((6.9 if along=='x' else 6.7)/width)+1
-    L=6.7 if along=='x' else 6.9
+    n=int((LY if along=='x' else LX)/width)+1
+    L=LX if along=='x' else LY
     for i in range(n):
         a=-L/2-U(0,1.2)
         while a<L/2:
             e=a+U(1.1,2.4);lo=max(a,-L/2);hi=min(e,L/2)
             if hi>lo:
                 m=(lo+hi)/2;c=pick(cols);o=(i+.5)*width
-                if along=='x':B(.05+m,-4.3+o,-.012,hi-lo-.007,width-.007,.024,c)
-                else:B(-3.3+o,-.85+m,-.012,width-.007,hi-lo-.007,.024,c)
+                if along=='x':B(CX+m,WF+o,-.012,hi-lo-.007,width-.007,.024,c)
+                else:B(WL+o,CY+m,-.012,width-.007,hi-lo-.007,.024,c)
             a=e
 def checkFloor(c1,c2,size=.48,gap=.007):
-    for i in range(int(6.7/size)+1):
-        for j in range(int(6.9/size)+1):
-            B(-3.3+(i+.5)*size,-4.3+(j+.5)*size,-.012,size-gap,size-gap,.024,c1 if (i+j)%2 else c2)
+    for i in range(int(LX/size)+1):
+        for j in range(int(LY/size)+1):
+            x0,y0=WL+i*size,WF+j*size;x1,y1=min(WR,x0+size-gap),min(WB,y0+size-gap)
+            if x1-x0>.02 and y1-y0>.02:B((x0+x1)/2,(y0+y1)/2,-.012,x1-x0,y1-y0,.024,c1 if (i+j)%2 else c2)
 def herringbone(cols,l=.6,w=.12):
     s=.7071
-    for i in range(-9,10):
-        for j in range(-24,25):
+    nx,ny=int(LX/.84)+2,int(LY/.17)+2
+    for i in range(-nx//2,nx//2+1):
+        for j in range(-ny//2,ny//2+1):
             for k in (0,1):
                 # Alternate boards on two diagonals.
                 cx=i*l*2*s*.5*2;cy=j*w*2*s
-                x=.05+cx+(l*s if k else 0);y=-.85+cy
-                if abs(x-.05)<3.5 and abs(y+.85)<3.6:
+                x=CX+cx+(l*s if k else 0);y=CY+cy
+                if abs(x-CX)<LX/2-.02 and abs(y-CY)<LY/2-.02:
                     B(x,y,-.013+.001*k,l+w*.98,w-.006,.024,pick(cols),rot=(0,0,pi/4 if k else -pi/4))
 def hexFloor(c,accent,r=.2,every=5):
     dx=r*1.732;dy=r*1.5
-    for i in range(int(6.9/dx)+2):
-        for j in range(int(7/dy)+2):
-            x=-3.4+i*dx+(j%2)*dx/2;y=-4.35+j*dy
+    B(CX,CY,-.02,LX,LY,.02,c)
+    for i in range(int(LX/dx)+2):
+        for j in range(int(LY/dy)+2):
+            x=WL-.1+i*dx+(j%2)*dx/2;y=WF-.05+j*dy
+            if not(WL<x<WR and WF<y<WB):continue
             with local(x,y,0,pi/6):C(0,0,-.012,r-.007,.024,accent if (i+2*(j//2))%every==0 and j%2==0 else c,6)
 def slabFloor(c,joint,size=1.7,chips=None):
-    B(.05,-.85,-.014,6.7,6.9,.02,c)
-    for i in range(1,int(6.9/size)+1):
-        if size*i<6.7:B(-3.3+size*i,-.85,-.002,.014,6.9,.006,joint)
-        if size*i<6.9:B(.05,-4.3+size*i,-.002,6.7,.014,.006,joint)
+    B(CX,CY,-.014,LX,LY,.02,c)
+    for i in range(1,int(LY/size)+1):
+        if size*i<LX:B(WL+size*i,CY,-.002,.014,LY,.006,joint)
+        if size*i<LY:B(CX,WF+size*i,-.002,LX,.014,.006,joint)
     if chips:
-        for _ in range(620):
-            a=U(.018,.05);B(U(-3.25,3.35),U(-4.25,2.55),-.001,a,a*U(.6,1.6),.007,pick(chips),rot=(0,0,U(0,3)))
+        for _ in range(int(LX*LY*13)):
+            a=U(.018,.05);B(U(WL+.05,WR-.05),U(WF+.05,WB-.05),-.001,a,a*U(.6,1.6),.007,pick(chips),rot=(0,0,U(0,3)))
 def carpet(c,mark=None,step=.58,kind='dot'):
-    B(.05,-.85,-.002,6.7,6.9,.02,c)
+    B(CX,CY,-.002,LX,LY,.02,c)
     if mark:
-        for i in range(int(6.7/step)+1):
-            for j in range(int(6.9/step)+1):
-                x=-3.15+i*step+(j%2)*step/2;y=-4.15+j*step
-                if x>3.3:continue
+        for i in range(int(LX/step)+1):
+            for j in range(int(LY/step)+1):
+                x=WL+.15+i*step+(j%2)*step/2;y=WF+.15+j*step
+                if x>WR-.1 or y>WB-.1:continue
                 if kind=='dot':C(x,y,.008,.06,.008,mark,8)
                 elif kind=='diamond':B(x,y,.008,.2,.2,.008,mark,rot=(0,0,pi/4))
                 else:
@@ -168,31 +173,31 @@ def ribs(cols,z0=0,z1=3.6,sides=ALL,step=.17):
 # Ceilings
 def beams(c,tall,n=4,size=.2,along='x'):
     for i in range(n):
-        if along=='x':B(.05,-4.3+(i+.5)*6.9/n,tall-size/2,6.7,size*.8,size,c,.012)
-        else:B(-3.3+(i+.5)*6.7/n,-.85,tall-size/2,size*.8,6.9,size,c,.012)
+        if along=='x':B(CX,WF+(i+.5)*LY/n,tall-size/2,LX,size*.8,size,c,.012)
+        else:B(WL+(i+.5)*LX/n,CY,tall-size/2,size*.8,LY,size,c,.012)
 def coffers(c,inner,tall,nx=4,ny=4,boss=None):
-    for i in range(nx+1):B(-3.3+i*6.7/nx,-.85,tall-.1,.17,6.9,.2,c)
-    for j in range(ny+1):B(.05,-4.3+j*6.9/ny,tall-.1,6.7,.17,.2,c)
+    for i in range(nx+1):B(WL+i*LX/nx,CY,tall-.1,.17,LY,.2,c)
+    for j in range(ny+1):B(CX,WF+j*LY/ny,tall-.1,LX,.17,.2,c)
     for i in range(nx):
         for j in range(ny):
-            x=-3.3+(i+.5)*6.7/nx;y=-4.3+(j+.5)*6.9/ny
-            B(x,y,tall-.012,6.7/nx-.34,6.9/ny-.34,.024,inner)
+            x=WL+(i+.5)*LX/nx;y=WF+(j+.5)*LY/ny
+            B(x,y,tall-.012,LX/nx-.34,LY/ny-.34,.024,inner)
             if boss:C(x,y,tall-.04,.1,.07,boss,10)
 def tinCeiling(c,c2,tall,size=.56):
-    for i in range(int(6.7/size)):
-        for j in range(int(6.9/size)):
-            x=-3.3+(i+.5)*6.7/int(6.7/size);y=-4.3+(j+.5)*6.9/int(6.9/size)
+    for i in range(int(LX/size)):
+        for j in range(int(LY/size)):
+            x=WL+(i+.5)*LX/int(LX/size);y=WF+(j+.5)*LY/int(LY/size)
             B(x,y,tall-.012,size-.02,size-.02,.024,c);B(x,y,tall-.03,size*.62,size*.62,.024,c2)
             C(x,y,tall-.05,size*.16,.03,c,8)
 def gridCeiling(c,frame,tall,panels=((-1.6,-2.6),(1.7,-2.6),(-1.6,.6),(1.7,.6))):
-    for i in range(12):B(-3.3+i*.61,-.85,tall-.012,.025,6.9,.02,frame)
-    for j in range(12):B(.05,-4.3+j*.63,tall-.012,6.7,.025,.02,frame)
+    for i in range(int(LX/.61)+1):B(WL+i*.61,CY,tall-.012,.025,LY,.02,frame)
+    for j in range(int(LY/.63)+1):B(CX,WF+j*.63,tall-.012,LX,.025,.02,frame)
     for x,y in panels:
         B(x,y,tall-.03,.6,1.22,.05,frame);B(x,y,tall-.06,.52,1.14,.02,cool)
 def duct(y,z,c,r=.19):
-    tube((-3.3,y,z),(3.4,y,z),r,c,16)
-    for i in range(8):tube((-3+i*.85,y,z),(-2.95+i*.85,y,z),r+.02,c,16)
-    for x in (-1.9,1.9):B(x,y,z-r-.03,.42,.22,.1,c)
+    tube((WL,y,z),(WR,y,z),r,c,16)
+    for i in range(int((LX-.35)/.85)+1):tube((WL+.3+i*.85,y,z),(WL+.35+i*.85,y,z),r+.02,c,16)
+    for x in (CX-LX*.29,CX+LX*.29):B(x,y,z-r-.03,.42,.22,.1,c)
 # Doors and windows
 def entry(style='panel',c=walnut,frame=cream,plate=None,ink_=cream,w=1.25,h=2.35):
     with wall('front'):

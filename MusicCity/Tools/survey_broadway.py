@@ -36,6 +36,7 @@ def shots():
         a.street(i);a.door()
         fs=plan.floors(i)
         yield from shot(a,'%s_0'%row[0])
+        a.view(4);a.draw();yield from shot(a,'%s_back'%row[0]);a.view(0)
         for k,(z,title,kind) in enumerate(fs[1:],1):
             d=row[4];a.eye=a.origin+u.Vector(0,(d-1.4)*100,z*100+157);a.pan=-90;a.tilt=-3
             yield from shot(a,'%s_%d'%(row[0],k))

@@ -8,7 +8,8 @@ import numpy as np
 dest=Path(__file__).resolve().parents[1]/'walk'
 dest.mkdir(exist_ok=True)
 sys.path.insert(0,str(dest.parents[1]/'MusicCity/Content/Python'))
-import venue_plan as plan
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import venue_plan as plan,suite_grid
 def save_walkable(obj,name,places):
     if name in plan.plans and 'halls' not in sys.argv:return
     folder=dest.parent/'work/seats'
@@ -21,6 +22,8 @@ def save_walkable(obj,name,places):
     tree=BVHTree.FromPolygons(verts,faces,all_triangles=True)
     large=name in plan.plans
     grid=bytearray()
+    rooms=suite_grid.load(name);order=None
+    if rooms:head,cells,order=suite_grid.pack(rooms,verts,faces,tree,int(large),.1 if large else .05)
     if large:
         w,d,*_=plan.plans[name]
         width,depth=20*w+1,20*d+1
@@ -33,8 +36,11 @@ def save_walkable(obj,name,places):
         for x,y,_,_,height,label in plan.views(name):
             if label!='Balcony':
                 assert grid[round((y+d)*10)*width+round((x+w)*10)]!=255,(name,label)
-        meta=json.dumps(dict(w=w,d=d,views=plan.views(name),lights=plan.lights(name))).encode()
-        grid=struct.pack('<I',len(meta))+meta+grid
+        meta=json.dumps(dict(w=w,d=d,views=plan.views(name),lights=plan.lights(name),plan=head)).encode()
+        grid=struct.pack('<I',len(meta))+meta+grid+cells
+    elif rooms:
+        meta=json.dumps(dict(plan=head)).encode()
+        grid=struct.pack('<I',len(meta))+meta+cells
     else:
         for j in range(141):
             for i in range(141):
@@ -46,8 +52,10 @@ def save_walkable(obj,name,places):
     pos=np.rint(np.asarray(verts)*1000).astype('<i2')
     raw=bytearray(struct.pack('<II',len(verts),len(faces)))
     raw.extend(pos.tobytes())
-    raw.extend(np.asarray(faces,dtype='<u4').tobytes())
-    raw.extend(b''.join(colors[t.material_index] for t in mesh.loop_triangles))
+    order=range(len(faces)) if order is None else order
+    raw.extend(np.asarray(faces,dtype='<u4')[order].tobytes())
+    paint=[t.material_index for t in mesh.loop_triangles]
+    raw.extend(b''.join(colors[paint[i]] for i in order))
     raw.extend(grid)
     (dest/(name+'.gz')).write_bytes(gzip.compress(raw,compresslevel=6,mtime=0))
 generator=dest.parents[1]/'MusicCity/Tools/Rooms/interiors.py'
@@ -57,14 +65,16 @@ source=source.replace('for R in plan.plans if halls else','for R in (arg("only")
 # Remember where the generator puts chairs and stools so export_nightlife.py can seat guests on them.
 log='''
 places=[]
-def sit(fn,back,top):
+cushion=dict(club=.5,office=.55)
+def sit(fn,back,top,turn=1):   # turn is where the angle comes after x and y
     def wrapped(x,y,*args,**k):
-        m=basis@Matrix.Translation((x,y,0))@Matrix.Rotation(k.get('a',args[1] if back and len(args)>1 else 0),4,'Z')
+        m=basis@Matrix.Translation((x,y,0))@Matrix.Rotation(k.get('a',args[turn] if back and len(args)>turn else 0),4,'Z')
         p=m@Vector((0,0,top(args,k)));q=m.to_3x3()@Vector((0,-1 if back else 1,0))
         places.append([round(v,3) for v in (p.x,p.y,p.z)]+[round(atan2(q.y,q.x),3)])
         return fn(x,y,*args,**k)
     return wrapped
 seat=sit(seat,True,lambda a,k:.75)
+chair=sit(chair,True,lambda a,k:cushion.get(a[2] if len(a)>2 else k.get('kind','wood'),.47),0)
 barstool=sit(barstool,False,lambda a,k:(a[2] if len(a)>2 else k.get('h',.72))+.045)
 palette={}
 '''

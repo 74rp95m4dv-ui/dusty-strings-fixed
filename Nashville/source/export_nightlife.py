@@ -12,41 +12,57 @@ def load(name):
     data=gzip.decompress(Path('Nashville/walk/%s.gz'%name).read_bytes())
     nv,nf=struct.unpack_from('<II',data)
     rest=data[8+6*nv+16*nf:]
-    if len(rest)==141*141:return None,rest
     n,=struct.unpack_from('<I',rest)
-    return json.loads(rest[4:4+n]),rest[4+n:]
+    meta=json.loads(rest[4:4+n]);extra=meta['plan']['grid']
+    return meta,rest[4+n:len(rest)-extra[2]*extra[3]]
 seats={p.stem:json.loads(p.read_text()) for p in Path('Nashville/work/seats').glob('*.json')}
 out=dict(rooms={},broadway={})
-# The sixteen shops, studios, offices and halls. Homes stay private.
+# Shops, studios and offices. Homes stay private. Each person has a role and a spot, and "seat" after it means the nearest chair.
 S,N,E,W=-90,90,0,180
+seat='seat'
 shops=dict(
- dottie=[('sit',1.75,-.2,S,.765),('mix',-.15,.98,N,.712),('browse',-2.1,-2.9,65)],
- guitars=[('strum',1.45,-.15,-125,.645),('browse',.1,.9,N),('idle',-1.3,-1.1,20)],
- cafe=[('sit',-.55,.98,N,.745),('sit',1.35,.98,N,.745),('sit',-1.75,-1.62,N,.54),('sit',-1.75,-.38,S,.54),('strum',-2.6,1.65,-60,.725),('pour',.35,1.95,S)],
- press=[('sit',.1,1.6,S,.75),('idle',.9,-.5,115)],
- radio=[('sit',.05,1.45,S,.75),('bass',-.75,-1.1,60)],
- wheel=[('sit',0,1.85,S,.84),('sit',2.23,-.55,E,.745),('idle',1.35,-1.9,125)],
- hard=[('idle',2.3,.8,190),('idle',1.75,-1.2,140)],
- agents=[('sit',-1.25,1.7,S,.712),('sit',1.35,1.7,S,.712),('idle',.05,-.35,100)],
- smoke=[('lead',.1,-.75,S),('bass',-1.0,-.35,-60),('beat',.05,2.12,S,.75)],
- pawn=[('browse',.4,.4,N),('browse',-1.1,-1.8,170),('idle',.9,-2.9,130)],
- vinyl=[('browse',-1.2,-1.6,N),('browse',.55,-.2,E),('idle',2.4,1.6,215)],
- depot=[('sit',-2.02,-.2,W,.49),('sit',-1.48,-.9,E,.49),('sit',1.58,-.1,W,.49),('idle',.2,1.3,N)],
- freight=[('idle',.7,.3,150),('browse',-1.2,-.9,100)],
- ridge25=[('mix',.35,.3,N),('strum',-2.3,-.85,E,.63)])
+ dottie=[('sit',1.75,-.2,seat),('mix',-.15,.98,N,.712),('browse',-2.1,-2.9,65),('sit',-.3,5.4,seat),('sit',7.95,-3.05,seat),('sit',-4.45,-1.4,seat)],
+ guitars=[('strum',1.45,-.15,seat),('browse',.1,.9,N),('idle',-1.3,-1.1,20),('sit',-8.15,-2.2,seat),('strum',-7.1,3.3,seat),('browse',6.4,-2.2,60)],
+ cafe=[('sit',-.55,.98,seat),('sit',1.35,.98,seat),('sit',-1.75,-1.62,seat),('sit',-1.75,-.38,seat),('strum',-2.6,1.65,-60,.725),('pour',.35,1.95,S),
+  ('strum',-6.41,-.06,seat),('strum',-7.79,-1.44,seat),('sit',-8.93,-2.98,seat),('toast',-9.52,-3.76,seat),('sit',-7.2,-2.9,seat),('sit',-6.65,4.7,seat),('sit',5.91,-1.25,seat),('toast',4.84,-1.33,seat),('sit',8.35,-3.42,seat)],
+ press=[('sit',.1,1.6,seat),('idle',.9,-.5,115),('strum',-6.65,-1.0,seat),('sit',-5.1,1.7,seat),('sit',5.25,4.75,seat),('browse',6.6,-2.3,60)],
+ radio=[('sit',.05,1.45,seat),('bass',-.75,-1.1,60),('lead',8.6,-1.5,-60),('bass',7.4,-1.5,-60),('browse',-6.0,-2.0,120)],
+ wheel=[('sit',0,1.85,seat),('sit',2.23,-.55,seat),('idle',1.35,-1.9,125),('browse',-6.2,-2.0,100),('idle',6.8,-2.4,60),('sip',-6.4,2.8,60)],
+ hard=[('idle',2.3,.8,190),('idle',1.75,-1.2,140),('lead',7.4,-.9,-90),('idle',-7.0,-1.8,110)],
+ agents=[('sit',-1.25,1.7,seat),('sit',1.35,1.7,seat),('idle',.05,-.35,100),('browse',7.0,-1.6,80),('sit',-8.35,-2.05,seat),('sit',-7.1,1.9,seat)],
+ smoke=[('lead',.1,-.75,S),('bass',-1.0,-.35,-60),('beat',.05,2.12,S,.75),('sit',-6.65,-1.8,seat),('sit',5.42,-1.07,seat),('toast',5.98,.17,seat),('strum',8.53,4.44,seat),('toast',7.24,4.53,seat)],
+ pawn=[('browse',.4,.4,N),('browse',-1.1,-1.8,170),('idle',.9,-2.9,130),('sit',6.7,4.1,seat),('sit',-7.85,-1.65,seat),('browse',6.2,-2.3,60)],
+ vinyl=[('browse',-1.2,-1.6,N),('browse',.55,-.2,E),('idle',2.4,1.6,215),('lead',-9.4,-.8,E),('idle',-6.4,-1.5,180),('sip',-6.1,-.4,190),('browse',6.6,-2.2,70)],
+ depot=[('sit',-2.02,-.2,W,.49),('sit',-1.48,-.9,E,.49),('sit',1.58,-.1,W,.49),('idle',.2,1.3,N),('idle',8.6,-1.5,100),('browse',10.6,.6,60),('idle',7.4,5.8,80)],
+ freight=[('idle',.7,.3,150),('browse',-1.2,-.9,100),('idle',8.4,-1.2,120),('browse',-6.2,-2.0,100)],
+ ridge25=[('mix',.35,.3,N),('strum',-2.3,-.85,E,.63),('lead',-3.2,7.0,-90),('bass',-4.6,7.4,-70),('idle',-6.2,-1.5,60)])
+def open_floor(name,grid,plan):
+    """Points in a shop with room for a person to stand."""
+    x0,y0,nx,ny,step=plan['grid']
+    clear=lambda i,j:not any(grid[(j+b)*nx+i+a] for a in (-3,0,3) for b in (-3,0,3))
+    return [(x0+i*step,y0+j*step) for j in range(3,ny-3) for i in range(3,nx-3) if clear(i,j)]
 for name,people in shops.items():
-    _,grid=load(name)
+    data=gzip.decompress(Path('Nashville/walk/%s.gz'%name).read_bytes());nv,nf=struct.unpack_from('<II',data);rest=data[8+6*nv+16*nf:]
+    n,=struct.unpack_from('<I',rest);plan=json.loads(rest[4:4+n])['plan'];floor=open_floor(name,rest[4+n:],plan)
+    inside=lambda x,y:next((k for k,r in enumerate(plan['rooms']) if r[1]<=x<=r[3] and r[2]<=y<=r[4]),None)
     cast=[]
     for p in people:
         role,x,y,yaw=p[:4]
-        # Seats and the space behind a counter are inside the furniture. Everyone else moves to the nearest open floor.
+        if yaw==seat:
+            off,x,y,top,a=min((math.hypot(q[0]-x,q[1]-y),*q) for q in seats[name]);assert off<.45,(name,p,off)
+            cast.append([role,r3(x),r3(y),0,round(math.degrees(a)),r3(top)]);continue
+        # Seats and the space behind a counter are inside the furniture. Everyone else moves to the nearest open floor of that room.
         if len(p)==4 and role not in ('pour','mix'):
-            spots=[(math.hypot(i*.05-3.5-x,j*.05-4.25-y),i,j) for i in range(4,137) for j in range(4,137) if not any(grid[(j+b)*141+i+a] for a in (-3,0,3) for b in (-3,0,3))]
-            off,i,j=min(spots);assert off<.7,(name,p,off)
-            x,y=r3(i*.05-3.5),r3(j*.05-4.25)
+            # Keep out of doorways and out of the first look into each room.
+            away=[(*v[:2],1.75) for v in plan['views']]+[(*d[:2],.85) for d in plan['doors']]
+            off,x,y=min((math.hypot(a-x,b-y),a,b) for a,b in floor if inside(a,b)==inside(*p[1:3]) and all(math.hypot(a-c,b-d)>r for c,d,r in away) and all(math.hypot(a-q[1],b-q[2])>.6 for q in cast))
+            print(name,plan['rooms'][inside(x,y)][0],role,'moved',round(off,2)) if off>.5 else None
+            assert off<2.6,(name,p,off);x,y=r3(x),r3(y)
         cast.append([role,x,y,0,yaw,*p[4:]])
     out['rooms'][name]=dict(cast=cast)
-for name,lights in room_lights.rooms.items():out['rooms'].setdefault(name,{})['lights']=lights
+# The rooms without an extension keep the older lamps. The others carry theirs in the walk file.
+for name in ('home00','home10','lease','ridge10'):
+    if name in room_lights.rooms:out['rooms'].setdefault(name,{})['lights']=room_lights.rooms[name]
 # Music venues: a band on stage, guests on about half of the seats, dancers by the stage and somebody pouring.
 for name,(w,d,h,front,half,n,_,_) in venue_plan.plans.items():
     rng=random.Random(name)
@@ -67,13 +83,17 @@ for name,(w,d,h,front,half,n,_,_) in venue_plan.plans.items():
         chairs=[(side*(bank+i*.64),5.2-row*1.02,.525,math.pi/2) for row in range(16) for side in (-1,1) for bank in (1.58,7.22) for i in range(7)]
         chairs=[c for c in chairs if c[1]>-6.5 and abs(c[0])<9]
         count=38
-    else:chairs=seats[name];count=11
+    else:chairs=[c for c in seats[name] if abs(c[0])<w and abs(c[1])<d];count=11
+    # Two or three people have found the rooms behind the hall.
+    for _,x0,y0,x1,y1,_ in meta['plan']['rooms'][1:]:
+        behind=[c for c in seats[name] if x0<c[0]<x1 and y0<c[1]<y1];rng.shuffle(behind)
+        for x,y,top,yaw in behind[:3]:add(rng.choice(('sit','toast')),x,y,math.degrees(yaw),r3(top))
     rng.shuffle(chairs)
     for x,y,top,yaw in chairs[:count]:add('sit' if rng.random()<.6 or name=='palace' else 'toast',x,y,math.degrees(yaw),r3(top))
     # A row of stools marks each bar. The bartender stands 1.62 m past them.
     rows={}
     for x,y,top,yaw in seats[name]:
-        if top>.7:rows.setdefault((round(x,1),round(yaw,1)),[]).append(y)
+        if top>.7 and abs(x)<w and abs(y)<d:rows.setdefault((round(x,1),round(yaw,1)),[]).append(y)
     for (x,yaw),ys in rows.items():
         if len(ys)<5:continue
         ys.sort();a=1.62*round(math.cos(yaw))

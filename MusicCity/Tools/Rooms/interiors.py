@@ -42,16 +42,29 @@ def shell(c=teal,left=None,trim=oak,tall=3.45,tiles=False,dado=True):
             B(0,-.086,0,.86,.033,1.11,[burnt,jade,iron,teal][i])
             for j in range(11):
                 B((j-5)*.066,-.113,0,.039,.024,.18+.62*abs(sin(j*.6+i)),brass)
-for module in ("finishes","looks"):
+sys.path.insert(0,str(src));import room_lights
+for module in ("finishes","looks","suites","parts","homes","studios","offices","shops"):
     exec(compile((src/(module+".py")).read_text(encoding="utf-8-sig"),module+".py","exec"))
 palette={}
 halls='halls' in sys.argv
 if halls:
-    for module in ('halls','stages'):exec(compile((src/(module+'.py')).read_text(encoding='utf-8-sig'),module+'.py','exec'))
-for R in plan.plans if halls else (arg("only").split(",") if arg("only") else "home90 home25 dottie guitars cafe press radio wheel hard agents smoke rose stag blue pawn vinyl palace queen depot freight ridge25".split()):
+    for module in ('halls','stages','annexes'):exec(compile((src/(module+'.py')).read_text(encoding='utf-8-sig'),module+'.py','exec'))
+for R in [r for r in plan.plans if not arg('only') or r in arg('only').split(',')] if halls else (arg("only").split(",") if arg("only") else "home90 home25 dottie guitars cafe press radio wheel hard agents smoke rose stag blue pawn vinyl palace queen depot freight ridge25".split()):
     print('BUILD',R,flush=True)
     interior=R
+    lamps[:]=[[0,*l] for l in room_lights.rooms.get(R,())]
+    stands.clear();stands[0]=[0,-3.58,0,-7]
+    if halls:lamps[:]=[[0,*l] for l in plan.lights(R)];stands[0]=[0,plan.plans[R][7],0,3]
+    now=0
+    if R in plans_:clear_doors(R)
     designs[R]()
+    for more in extra.get(R,()):more()
+    if R in plans_:
+        hang_doors(R)
+        folder=src.parents[1]/'Content/Python/suites';folder.mkdir(exist_ok=True)
+        rooms_=plans_[R][0]
+        assert len(stands)==len(rooms_),(R,'every room needs a stand')
+        (folder/(R+'.json')).write_text(json.dumps(dict(rooms=[[*r] for r in rooms_],views=[[*stands[i][:3],stands[i][3],0,rooms_[i][0]] for i in range(len(rooms_))],doors=door_list(R),lights=sorted((l for l in lamps if l[0] or not halls),key=lambda l:l[0])),separators=(',',':'))+'\n',newline='\n')
     finish()
     b.ops.object.select_all(action='DESELECT')
     parts=[o for o in s.objects if o.type in ('MESH','FONT') and not o.name.startswith('Suite_')]

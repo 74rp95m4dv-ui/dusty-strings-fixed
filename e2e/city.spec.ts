@@ -62,6 +62,15 @@ for(const width of [1360,390])test("visit Nashville and return to the same caree
   await page.waitForTimeout(550);
   await page.keyboard.up("KeyW");
   expect((await room.screenshot()).equals(entry)).toBe(false);
+  // Jump to a back room, then walk through its doorway from the shop.
+  const vault=city.getByRole("button",{name:"Vintage vault",exact:true});
+  await vault.click();
+  await expect(vault).toHaveAttribute("aria-pressed","true");
+  await city.getByRole("button",{name:"Shop floor",exact:true}).click();
+  await expect(vault).toHaveAttribute("aria-pressed","false");
+  await page.keyboard.down("KeyD");
+  await expect(vault).toHaveAttribute("aria-pressed","true",{timeout:9000});
+  await page.keyboard.up("KeyD");
   if(width===390)await city.getByRole("button",{name:/Exit room/}).click();
   else await page.keyboard.press("KeyE");
   await expect(room).toHaveCount(0);

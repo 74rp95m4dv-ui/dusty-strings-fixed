@@ -4,6 +4,8 @@ import path from "path";
 export default defineConfig({
   plugins: [react()],
   resolve: { alias: { "@": path.resolve(__dirname, "src") } },
+  // Unreal locks its files while saving, which stops a watcher that looks at them.
+  server: { watch: { ignored: ["**/MusicCity/**"] } },
   build: {
     rollupOptions: {
       output: {

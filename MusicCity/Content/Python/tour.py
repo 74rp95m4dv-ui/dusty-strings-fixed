@@ -92,23 +92,21 @@ class Ride:
    self.origin=u.Vector(*rooms_nav.center(self.target))
    self.eye=self.origin+u.Vector(0,358,157)
    self.pan,self.tilt=-90.,-7.
-   self.hall=rooms_nav.model(self.target,self.year)
-   if self.hall in rooms_nav.venue_plan.plans:self.visit(0)
-   else:
-    self.hall=None
-    u.SystemLibrary.print_string(self.pc,'WASD   Walk     |     Arrows   Look     |     E   Exit',True,False,u.LinearColor(1,.83,.48,1),4.,'DoorHint')
+   self.model=rooms_nav.model(self.target,self.year)
+   self.hall=self.model if self.model in rooms_nav.venue_plan.plans else None
+   self.visit(0)
   else:
    self.pan=self.tilt=0.
   log(('Entered' if self.inside else 'Exited',self.target))
   self.draw()
  def visit(self,index):
-  views=rooms_nav.venue_plan.views(self.hall)
+  views=rooms_nav.areas(self.model)
   self.stop=index%len(views)
   x,y,yaw,self.tilt,z,label=views[self.stop]
   self.balcony=label=='Balcony'
   self.eye=self.origin+u.Vector(x*100,-y*100,157+z*100)
   self.pan=yaw-90
-  u.SystemLibrary.print_string(self.pc,label+'    |    WASD walk    |    Arrows look    |    V change area    |    E exit',True,False,u.LinearColor(1,.83,.48,1),6.,'DoorHint')
+  u.SystemLibrary.print_string(self.pc,label+'    |    WASD walk    |    Arrows look    |    V next room    |    E exit',True,False,u.LinearColor(1,.83,.48,1),6.,'DoorHint')
  def walk(self,forward,right,dt):
   angle=math.radians(self.pan)
   step=(240 if self.hall else 170)*min(dt,.05)/max(1,math.hypot(forward,right))
@@ -122,12 +120,13 @@ class Ride:
    if self.hall:
     a,b=local_pos.x/100,-local_pos.y/100
     w,d=rooms_nav.venue_plan.plans[self.hall][:2]
-    if abs(a)>w-.3 or abs(b)>d-.3:continue
+    beside=not self.balcony and rooms_nav.within(self.model,a,b,1)
+    if not beside and (abs(a)>w-.3 or abs(b)>d-.3):continue
     if self.balcony and (abs(a)>12.6 or not -12.26<b<-10.56):continue
-    z=rooms_nav.venue_plan.elevation(self.hall,a,b,self.balcony)
+    z=0. if beside else rooms_nav.venue_plan.elevation(self.hall,a,b,self.balcony)
     if abs(z*100+157-local_pos.z)>17:continue
     dest.z=self.origin.z+157+z*100
-   elif not (-299<local_pos.x<308 and -226<local_pos.y<390):continue
+   elif not rooms_nav.within(self.model,local_pos.x/100,-local_pos.y/100):continue
    waist=u.Vector(0,0,53 if self.hall else 59)
    if not u.SystemLibrary.capsule_trace_single(self.pc,self.eye-waist,dest-waist,22.,70. if self.hall else 77.,
       u.TraceTypeQuery.TRACE_TYPE_QUERY1,True,[],u.DrawDebugTrace.NONE,True):
@@ -149,7 +148,7 @@ class Ride:
   self.down=pressed
   back=any(pc.is_input_key_down(k) for k in self.back)
   switch=pc.is_input_key_down(self.view_key)
-  if self.inside and self.hall and switch and not self.view_held:self.visit(self.stop+1)
+  if self.inside and switch and not self.view_held:self.visit(self.stop+1)
   self.view_held=switch
   if self.inside:
    if use or back:

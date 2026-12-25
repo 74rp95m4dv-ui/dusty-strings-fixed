@@ -31,7 +31,7 @@ class Venue(tour.Ride):
   self.inside=False
   self.doorway()
  def step(self,keys,pressed,dt):
-  if 'V' in pressed and self.hall:self.visit(self.stop+1)
+  if 'V' in pressed:self.visit(self.stop+1)
   self.pan+=(('Right' in keys)-('Left' in keys))*dt*100
   self.tilt=max(-75,min(75,self.tilt+(('Up' in keys)-('Down' in keys))*dt*65))
   self.walk(('W' in keys)-('S' in keys),('D' in keys)-('A' in keys),dt)
@@ -200,7 +200,7 @@ class City(broadway_walk.Walk):
   proxy.target=site if isinstance(site,str) else 'Blue' if isinstance(site,int) else 'Queen' if zone=='Cumberland' else None
   self.mix.update(proxy,self.walkers)
   if self.inside:return self.hints()
-  if self.room:msg=names[self.room.target]+'    E  Exit'+('    V  Change area' if self.room.hall else '')
+  if self.room:msg=names[self.room.target]+'    E  Exit    V  Next room'
   elif self.overview:msg='Nashville    Click a street or venue to travel     M  Return'
   else:
    title=(strip_plan.rows[site][0]+'  '+strip_plan.rows[site][1]) if isinstance(site,int) else names.get(site,zone)

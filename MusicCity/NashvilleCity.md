@@ -12,7 +12,7 @@ You start on Lower Broadway looking toward downtown. Walk straight to reach the 
 | M or Space outdoors | Open the aerial map, then click a street or venue to travel. Press again to return |
 | 1 to 6 outdoors | Broadway, downtown, iron bridge, East Bank, Midtown, north footbridge |
 | N and P | Next or previous business, staying indoors if already inside |
-| V indoors | Change venue area or view |
+| V indoors | Go to the next room, area or view |
 | F on Broadway indoors | Face the stairs |
 | Hold R or T on Broadway | Go up or down one floor from the entry or center aisle. Release and hold again for another floor |
 | Space indoors | Exit to street |

@@ -3,7 +3,8 @@ Tools/Rooms/build_broadway.sh builds all four files. Without name= it is a check
 from pathlib import Path
 src=Path(__file__).resolve().parent
 base=(src/'interiors.py').read_text(encoding='utf-8-sig')
-exec(base.split('for R in plan.plans if halls')[0])
+base=base.split('\nfor R in [')[0]
+exec(base)
 import strip_plan as spc
 def boot(x,y,z,c):
     B(x,y,z+.19,.155,.16,.34,c,.019)
@@ -233,11 +234,16 @@ def build(row):
 greenGlass=gloss('3a6038')
 exec((src/'upstairs.py').read_text(encoding='utf-8-sig'))
 exec(compile((src/'broadway_suites.py').read_text(encoding='utf-8-sig'),'broadway_suites.py','exec'))
+# The back rooms use their own copy of the kit: wall() and room() mean something else on the main floors.
+kit=dict(__file__=str(src/'interiors.py'),keep_scene=True)
+exec(base,kit)
+exec(compile((src/'backrooms.py').read_text(encoding='utf-8-sig'),'backrooms.py','exec'),kit)
 only=arg('only').split(',') if arg('only') else None
 for idx,row in enumerate(spc.rows):
     if only and row[0] not in only:continue
-    R=row[0];interior=R;build(row);extend(idx,row)
-    finish()
+    R=row[0];interior=R
+    openings[:]=kit['plan_back'](R);build(row);extend(idx,row);openings.clear()
+    finish();kit['draw_back'](R)
     b.ops.object.select_all(action='DESELECT')
     parts=[o for o in s.objects if o.type in ('MESH','FONT') and not o.name.startswith('Suite_')]
     for o in parts:
@@ -250,7 +256,10 @@ for idx,row in enumerate(spc.rows):
     obj.name='Suite_'+R
     for slot in obj.material_slots:
         m=slot.material
-        if m.name.startswith('Paint_'):continue
+        if m.name.startswith('Paint_'):
+            tag=m.name.split('.')[0]
+            if tag!=m.name:slot.material=b.data.materials.get(tag) or m
+            continue
         col=''.join('%02x'%round((1.055*v**(1/2.4)-.055)*255) for v in m.diffuse_color[:3])
         glowval=m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value if m.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value[0]>0 else 0
         surf=m.node_tree.nodes["Principled BSDF"].inputs
@@ -259,5 +268,6 @@ for idx,row in enumerate(spc.rows):
     print(obj.name,len(obj.data.vertices),len(obj.material_slots),flush=True)
 name=arg('name')
 if name:
-    b.ops.wm.save_as_mainfile(filepath=str(out/(name+'.blend')))
+    # Export first. After saving, the FBX would carry this computer's folder path.
     b.ops.export_scene.fbx(filepath=str(out/(name+'.fbx')),object_types={'MESH'},apply_unit_scale=True,axis_forward='-Y',axis_up='Z',use_triangles=True,mesh_smooth_type='FACE',bake_anim=False)
+    b.ops.wm.save_as_mainfile(filepath=str(out/(name+'.blend')))

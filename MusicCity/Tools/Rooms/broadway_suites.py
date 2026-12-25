@@ -128,7 +128,13 @@ def tuft(c,c2,stud,z0,z1,step=.55,sides=SD):
 def logs(cols,z0,z1,r=.13,sides=SD):
     for k in sides:
         with wall(k) as w:
-            for j in range(int((z1-z0)/(2*r))):tube((-w/2,-.02,z0+(j+.5)*2*r),(w/2,-.02,z0+(j+.5)*2*r),r,pick(cols),8)
+            for j in range(int((z1-z0)/(2*r))):
+                z=z0+(j+.5)*2*r;c=pick(cols);n=int(w/.1);solid=[not (openings and gone(pos(-w/2+(q+.5)*w/n,-.02,z))) for q in range(n)]+[False]
+                a=0   # stop each log at a doorway
+                for q in range(n+1):
+                    if not solid[q]:
+                        if q>a:tube((-w/2+a*w/n,-.02,z),(-w/2+q*w/n,-.02,z),r,c,8)
+                        a=q+1
 def drape(cols,z0,z1,sides=LR,step=.17,x0=None,x1=None,y=-.06):
     for k in sides:
         with wall(k) as w:
@@ -444,9 +450,12 @@ def g416(w,d,h,n_):   # log-built boot shop with a grill
     putbar('left',d*1.24,'saloon',"ROBERT'S",n_,c='4a2414',c2='7a3f22',seat_='saddle',z1=3.0)
     with wall('right'):
         for j in range(4):
-            z=1.35+j*.62;B(0,-.32,z-.02,d*1.62,.36,.05,'b98450')
+            z=1.35+j*.62;q=-spc.back(R)[6];e=d*.81   # the two lower shelves stop either side of the back room door
+            for x0,x1 in ((-e,q-.85),(q+.85,e)) if j<2 else ((-e,e),):B((x0+x1)/2,-.32,z-.02,x1-x0,.36,.05,'b98450')
             for l in range(26):
-                x=-d*.8+(l+.5)*d*1.6/26;c=pick(['a83224','3a2418','c98a4a','1f5f63','efe0c0','5a1a1a','2a3a6a']);[boot(x+.1*t,-.28,z,c) for t in (-1,1)]
+                x=-d*.8+(l+.5)*d*1.6/26
+                if j<2 and abs(x-q)<1.0:continue
+                c=pick(['a83224','3a2418','c98a4a','1f5f63','efe0c0','5a1a1a','2a3a6a']);[boot(x+.1*t,-.28,z,c) for t in (-1,1)]
         B(0,-.35,3.88,7.2,.08,.36,'2a1710');text(0,-.41,3.88,'BOOTS  •  FRIED BOLOGNA  •  COLD BEER',.27,lemon,'georgiab')
     for x,y in spots(1):high(x,y,'barrel','8a5430','c98a4a','saddle')
     for y in (-5.4,-1.6,2.2):wheelLamp(0,y,h-.85,.85)
@@ -455,7 +464,10 @@ def g416(w,d,h,n_):   # log-built boot shop with a grill
 def g412(w,d,h,n_):   # little opera house
     room(w,d,h);house(w,d,h,'5a1420',ink,'2a1014');fCarpet('7a1a28',('c9942f','4a0e18'),1.1)
     B(0,0,.02,1.7,2*d,.02,'8e1a2a');[B(t*.85,0,.026,.08,2*d,.02,gold) for t in (-1,1)]
-    drape(['8e1420','a81c2a','74101a'],1.2,h-.6,LR,.19);panel('e9dcc0',gold,1.2,'cdb98e',step=1.0);band(gold,h-.5,.24,SD,.24);cCoffer('e9dcc0','a81c2a',4,6,gold)
+    red_=['8e1420','a81c2a','74101a'];u=-spc.back(R)[6]   # parted around the back room door
+    drape(red_,1.2,h-.6,('left',),.19)
+    for x0,x1,z0 in ((-d,u-.85,1.2),(u-.85,u+.85,2.75),(u+.85,d,1.2)):drape(red_,z0,h-.6,('right',),.19,x0,x1)
+    panel('e9dcc0',gold,1.2,'cdb98e',step=1.0);band(gold,h-.5,.24,SD,.24);cCoffer('e9dcc0','a81c2a',4,6,gold)
     for k in LR:
         with wall(k) as L:
             for i in range(6):
@@ -498,7 +510,9 @@ def g408(w,d,h,n_):   # casino saloon
     putbar('right',d*1.24,'chips','LUCKY BASTARD',n_,c='2a1410',sc='1f7a4a',z1=3.2)
     with wall('left'):   # row of slot machines
         for i in range(9):
-            x=(i-4)*1.22;c=['a81c2a','c9942f','1a5aa0'][i%3];B(x,-.32,.42,.86,.6,.84,'2a1410',.03);B(x,-.32,1.42,.82,.5,1.15,gloss(c),.05);C(x,-.32,2.0,.41,.5,gloss(c),24,front=True)
+            x=(i-4)*1.22
+            if abs(x-spc.back(R)[6])<1.05:continue   # the back room door
+            c=['a81c2a','c9942f','1a5aa0'][i%3];B(x,-.32,.42,.86,.6,.84,'2a1410',.03);B(x,-.32,1.42,.82,.5,1.15,gloss(c),.05);C(x,-.32,2.0,.41,.5,gloss(c),24,front=True)
             B(x,-.6,1.55,.62,.03,.36,glowing('fff3d8'));[text(x+(q-1)*.2,-.63,1.55,pick(['7','7','$','X']),.26,'c8302a','georgiab') for q in range(3)];B(x,-.62,1.02,.6,.14,.09,gold);tube((x+.46,-.4,1.3),(x+.46,-.45,1.75),.025,chrome);ball(x+.46,-.45,1.8,.06,coral,n=1);text(x,-.6,2.08,'JACKPOT',.13,lemon,'arialbd')
         for i in range(4):x=(i-1.5)*3;[P2([(x+(q-1)*.5-.24,2.82),(x+(q-1)*.5+.24,2.82),(x+(q-1)*.58+.24,3.55),(x+(q-1)*.58-.24,3.55)],-.1-.03*q,'f7f1de') for q in range(3)];text(x,-.2,3.2,'A',.4,'c8302a','georgiab')
     for x,y in spots(-1):high(x+.35,y,'poker','12694a','5a2418','std','8e1f24')
@@ -637,7 +651,7 @@ def g401(w,d,h,n_):   # 1890s hotel dining room
         for i in range(6):
             x=(i-2.5)*2.6;B(x,-.05,2.15,1.35,.08,1.5,gold);C(x,-.05,2.9,.675,.08,gold,28,front=True);B(x,-.1,2.15,1.18,.03,1.4,metal('b9c3be',.1));C(x,-.1,2.85,.59,.03,metal('b9c3be',.1),28,front=True)
             if i<5:sconce(x+1.3,2.45)
-    for j in (-5.7,-3.4,-1.1,1.2,3.5,5.8):
+    for j in (-3.4,-1.1,1.2,3.5,5.8):
         banquette(-w+.13,j,pi/2,'2f6a54','5a2c1c',2.26);lampTable(-w+1.27,j,'f4ecd8','ffd48d','5a2c1c',.52,1,0);lampTable(-1.51,j,'f4ecd8','fff5ce','2f6a54',.49,2,pi/2);pendant(-2.7,j,2.95,h,gold,'globe')
     with back():   # fireplace, clock and hotel keys
         B(0,-.05,h/2,2*w,.08,h,'2a5c48');B(0,-.3,.75,2.7,.5,1.5,'f1eee6');B(0,-.56,.62,1.5,.04,1.1,ink);[ball((q-2)*.24,-.55,.3+.12*(q%2),.13,pick([lit2,glowing('ff7a2a')]),.5,1.6,1) for q in range(5)];B(0,-.32,1.54,3.1,.66,.12,'f1eee6')

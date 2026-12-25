@@ -5,7 +5,10 @@ def checks():
   assert level.load_level('/Game/VisitLive'+year)
   yield 1
   level.editor_request_begin_play()
-  yield 3
+  for _ in range(120):   # Play can take many seconds to start
+   yield .5
+   if tour.active or tour.failed:break
+  yield 2
   a=tour.active
   assert a and not tour.failed and a.year==year and a.live
   def key(k):

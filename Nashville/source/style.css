@@ -195,6 +195,12 @@ small{color:var(--muted)}
 }
 #walkthrough .venue-areas{position:absolute;right:16px;top:14px;display:flex;background:#18130ef0;border:var(--line);border-radius:12px;overflow:hidden}
 .venue-areas button{font-size:14px;color:var(--paper);padding:0 14px}
+#walkthrough .venue-areas.many{top:70px;left:16px;right:auto;max-width:calc(100% - 32px);overflow-x:auto}
+.venue-areas.many button{white-space:nowrap}
+@media(max-width:1150px){
+ #walkthrough .venue-areas{top:70px;left:16px;right:auto;max-width:calc(100% - 32px);overflow-x:auto}
+ .venue-areas button{white-space:nowrap}
+}
 .venue-areas button+button{border-left:var(--line)}
 .venue-areas button:hover,.venue-areas button:focus-visible{background:var(--gold);color:#271a0a}
 @media(max-width:760px){

@@ -346,7 +346,7 @@ def riverQueen():
             hoop(0,0,0,.72,.055,'7a4a2c',True,32);C(0,0,0,.14,.16,gold,18,front=True)
             for q in range(8):a=q*pi/4;tube((0,0,0),(cos(a)*.98,0,sin(a)*.98),.03,'8a5a36',8)
         B(3.1,-.45,.85,.3,.3,1.7,'7a4a2c',.03)
-        for u in (5.6,):hoop(u,-.32,2.3,.42,.12,'f6f0e2',True,24);[hoop(u+cos(q*pi/2+.78)*.42,-.32,2.3+sin(q*pi/2+.78)*.42,.09,.05,'b5322a',True,8) for q in range(4)];text(u,-.5,1.55,'QUEEN',.24,'b5322a','georgiab')
+        for u in (5.1,):hoop(u,-.32,2.3,.42,.12,'f6f0e2',True,24);[hoop(u+cos(q*pi/2+.78)*.42,-.32,2.3+sin(q*pi/2+.78)*.42,.09,.05,'b5322a',True,8) for q in range(4)];text(u,-.5,1.55,'QUEEN',.24,'b5322a','georgiab')
     for y in (-11.2,-7.2,-3.2):chandelier(0,y,4.75,h,(.72,.48,.26),gold)
     for k in ('front','back'):   # panelled saloon ends
         with side(k,w,d):

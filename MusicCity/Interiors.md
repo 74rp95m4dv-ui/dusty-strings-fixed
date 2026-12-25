@@ -1,5 +1,7 @@
 # Nashville • Entering buildings
 
+For the combined 2025 city, see [Nashville City](NashvilleCity.md). The instructions below cover the original levels.
+
 Open MusicCity.uproject in Unreal Engine 5.9. Choose Play in the selected viewport. Click a building from the city view. Click again anywhere in the viewport or press **E** or **Enter** to go inside. You can do this while the camera moves. Try Six Strings first.
 
 | Control | Action |
@@ -11,7 +13,7 @@ Open MusicCity.uproject in Unreal Engine 5.9. Choose Play in the selected viewpo
 | E or Enter | Return to the building exterior from anywhere inside |
 | Space or right click | Return to the city overview |
 
-VisitLive2025 opens by default. Open VisitLive1990 in the Content Browser for the earlier city. Both live maps have 18 furnished interiors. Union Green is an outdoor bandstand. The earlier non-live maps retain the exterior tour.
+Open VisitLive2025 for the original downtown tour. Open VisitLive1990 in the Content Browser for the earlier city. Both live maps have 18 furnished interiors. Union Green is an outdoor bandstand. The earlier non-live maps retain the exterior tour.
 
 The home, pawn shop / record store and freight warehouse / Ridgeline studio change with the era. The rooms are separate 3D spaces below the streets. The camera switches between them and the exterior, so you can keep using the original building meshes. The doors are decorative. The tour uses Python in Play in Editor and requires the editor.
 

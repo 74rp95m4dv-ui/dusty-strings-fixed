@@ -3,13 +3,14 @@ import broadway_walk as walk,strip_plan as plan,unreal as u,time,traceback,tour,
 level=u.get_editor_subsystem(u.LevelEditorSubsystem)
 def trace(a,z0,z1):
     return u.SystemLibrary.line_trace_single(a.pc,a.eye+u.Vector(0,0,z0),a.eye+u.Vector(0,0,z1),u.TraceTypeQuery.TRACE_TYPE_QUERY1,True,[],u.DrawDebugTrace.NONE,True)
-def checks():
-    assert level.load_level('/Game/BroadwayWalkLevelsLive2025');yield 1
+def checks(map_path='/Game/BroadwayWalkLevelsLive2025',walk=walk,city_checks=None):
+    assert level.load_level(map_path);yield 1
     level.editor_request_begin_play()
     for _ in range(120):   # large map: Play can take many seconds to start
         yield .5
         if walk.active or walk.failed:break
     a=walk.active;assert a and a.multi and not walk.failed
+    if city_checks:city_checks(a)
     assert a.crowd
     yield 2   # people are dressed two per frame
     crowd=a.crowd
@@ -114,8 +115,11 @@ def tick(dt):
     except Exception:tour.log(traceback.format_exc())
     if level.is_in_play_in_editor():level.editor_request_end_play()
     u.unregister_slate_post_tick_callback(handle);u.EditorPythonScripting.set_keep_python_script_alive(False);u.SystemLibrary.quit_editor()
-until=time.monotonic()+1;test=checks()
-u.EditorPythonScripting.set_keep_python_script_alive(True);handle=u.register_slate_post_tick_callback(tick)
+def run(*args):
+    global test,until,handle
+    until=time.monotonic()+1;test=checks(*args)
+    u.EditorPythonScripting.set_keep_python_script_alive(True);handle=u.register_slate_post_tick_callback(tick)
+if __name__=='__main__':run()
 
 
 

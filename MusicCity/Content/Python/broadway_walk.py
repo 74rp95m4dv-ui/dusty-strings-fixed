@@ -7,10 +7,10 @@ class Walk:
  def __init__(self,pc,world):
     self.pc=pc
     self.crowd=None
-    if 'BroadwayWalkLevelsLive' in world.get_name():
+    if 'BroadwayWalkLevelsLive' in world.get_name() or 'NashvilleCity' in world.get_name():
         import gig
         self.crowd=gig.Crowd(world)
-    self.multi="BroadwayWalkLevels" in world.get_name()
+    self.multi="BroadwayWalkLevels" in world.get_name() or "NashvilleCity" in world.get_name()
     self.camera=next(a for a in u.GameplayStatics.get_all_actors_of_class(world,u.CameraActor) if a.get_actor_label()=='Study Avenue')
     self.camera.get_component_by_class(u.CameraComponent).set_field_of_view(89.)
     self.keys={k:key(k) for k in 'W S A D Left Right Up Down E Enter N P V SpaceBar F R T'.split()}
@@ -176,6 +176,8 @@ class Walk:
  def tick(self,dt):
     self.step({k for k,v in self.keys.items() if self.pc.is_input_key_down(v)},dt)
     if self.crowd:self.crowd.tick(self,dt)
+    self.hints()
+ def hints(self):
     row=plan.rows[self.index if self.inside else self.target()]
     title=row[0]+' Broadway    '+row[1]
     hint='E  Exit     V  Change view' if self.inside else 'E  Enter'

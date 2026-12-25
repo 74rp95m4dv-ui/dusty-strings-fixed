@@ -1,5 +1,7 @@
 # Dusty Strings • Nashville
 
+For the combined 2025 city, see [Nashville City](NashvilleCity.md). The instructions below cover the original levels.
+
 Extract the entire MusicCity folder. Open MusicCity.uproject in Unreal Engine 5.9. Allow shader compilation to finish. Use Play in Editor in the selected viewport. On VisitLive2025 or VisitLive1990, click a building and click again to enter. Use WASD to walk, the arrow keys to look around, E to step outside and Space to return to the city. See Interiors.md.
 
 In the Content Browser open Visit2025 or Visit1990. Use File > Save Current Level As to keep a copy before editing. Keep Visit in the new level name and include the year for the camera script.
@@ -12,7 +14,7 @@ The Tools folder contains generation scripts. Opening the project does not requi
 
 ## Live levels
 
-The startup map is VisitLive2025. Open VisitLive1990 for the daytime version. Visit2025 and Visit1990 preserve the earlier scene. Press Play in the selected viewport to run the walkers and soundscape. Use Space to pull back to the city.
+NashvilleCity2025 opens by default. Select VisitLive2025 for the original guided tour. Open VisitLive1990 for the daytime version. Visit2025 and Visit1990 preserve the earlier scene. Press Play in the selected viewport to run the walkers and soundscape. Use Space to pull back to the city.
 
 The Pedestrians folder contains one group per walker. Keep the Walker_ labels intact because the controller uses them to locate joints. Adjust navigation in Content/Python/footpaths.py and gait in Content/Python/stroll.py. Content/Python/streetmix.py controls the near and far sound levels. Content/Ambience contains four looping Sound Waves and three boot samples. SourceArt/Ambience contains the corresponding WAVs edited from original Sound recordings. The standing patrons baked into venue meshes remain static. Moving pedestrians are a separate layer.
 

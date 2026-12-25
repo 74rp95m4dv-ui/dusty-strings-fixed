@@ -1,6 +1,8 @@
 # Lower Broadway at night
 
-Open Content/BroadwayWalkLevelsLive2025 in Unreal Engine 5.9 and press Play in the selected viewport. Click in the viewport so it receives keys. You start facing Tootsie's. The project still opens on VisitLive2025 by default.
+For the combined 2025 city, see [Nashville City](NashvilleCity.md). The instructions below cover the original levels.
+
+Open Content/BroadwayWalkLevelsLive2025 in Unreal Engine 5.9 and press Play in the selected viewport. Click in the viewport so it receives keys. You start facing Tootsie's. The project opens on NashvilleCity2025 by default.
 
 | Control | Action |
 | --- | --- |

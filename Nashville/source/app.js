@@ -1,7 +1,9 @@
 import {years,eras,hours,times,seasons,weather,areas,places,describe} from './places.js'
-import {details,position} from './details.js'
+import {details,markers,position} from './details.js'
 import {createOrbit} from './orbit.js'
 import {visitRoom} from './walk.js'
+import {hasDoor} from './street.js'
+import {visitBend} from './bend.js'
 const $=id=>document.getElementById(id)
 const small=()=>innerWidth<=700
 const reduce=matchMedia('(prefers-reduced-motion: reduce)')
@@ -62,6 +64,7 @@ const aspect=.776
 const clamp=(a,m,M)=>Math.min(M,Math.max(m,a))
 const city=()=>window.ART.map[years[era]]
 const asset=name=>window.ART.images[name]||''
+const roomPicture=name=>name&&(asset('hall-'+name)||asset(name))
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 function message(t,duration=2400){
   clearTimeout(toastTimer);$('msg').textContent=t;$('msg').classList.toggle('on',!!t)
@@ -193,49 +196,59 @@ function resize(){
 function panel(){
   const p=describe(choice,era),open=p.open[hour]==='1'
   const walkable=!!window.ART.walk?.[p.room]
+  const stroll=active3d&&hasDoor(p.id)
   const status=p.open==='000'?'Vacant':open?'Open now':'Closed now'
   const hoursText={'111':'All day','100':'Daytime','011':'Evening & late','110':'Day & evening','000':'Between tenants'}[p.open]
   place.innerHTML='<header><span class="eyebrow">'+p.area+' · '+years[era]+'</span>'+close+'</header><h2>'+p.name+'</h2><div class="tenant">'+p.role+' · '+p.tenant+'</div><div class="hours row"><span class="'+(open?'':'off')+'">'+status+'</span>'+hoursText+'</div><p>'+p.story+'</p>'+
     (walkable?'<button class="primary" id="walk">'+ico('cube')+' Walk inside</button>':'')+
-    (p.room&&asset(p.room)?'<button class="'+(walkable?'second':'primary')+'" id="enter">'+(walkable?'Inspect room':open?'Step inside':'Preview interior')+' '+ico('arrow')+'</button>':'')+
-    '<button class="'+(p.room&&asset(p.room)?'second':'primary')+'" id="inspect">'+p.action+'</button><p class="note" id="note" hidden>'+p.preview+'</p>'
+    (stroll?'<button class="'+(walkable?'second':'primary')+'" id="stroll">Walk the street here</button>':'')+
+    (p.id==='depot'?'<button class="second" id="bus">Take the bus to New Orleans '+ico('arrow')+'</button>':'')+
+    (roomPicture(p.room)?'<button class="'+(walkable||stroll?'second':'primary')+'" id="enter">'+(walkable?'Inspect room':open?'Step inside':'Preview interior')+' '+ico('arrow')+'</button>':'')+
+    '<button class="'+(walkable||stroll||roomPicture(p.room)?'second':'primary')+'" id="inspect">'+p.action+'</button><p class="note" id="note" hidden>'+p.preview+'</p>'
   if(step>=0)journeyPanel()
   place.scrollTop=0
   if($('enter'))$('enter').onclick=enter
   if($('walk'))$('walk').onclick=async e=>{
     const button=e.currentTarget
     button.disabled=true
-    try{await visitRoom(p)}
+    try{await room3d(p)}
     catch(error){
       console.warn(error)
       message('3D unavailable. Use Inspect room to see the interior.')
     }finally{button.disabled=false}
   }
+  if($('stroll'))$('stroll').onclick=()=>roam(p.id)
+  if($('bus'))$('bus').onclick=()=>travel()
   if($('inspect'))$('inspect').onclick=()=>{
     $('note').hidden=!$('note').hidden
     if(!$('note').hidden)$('note').scrollIntoView({block:'nearest'})
     if(small())focus()
   }
 }
+function room3d(p){return visitRoom(p,{skyline:(id,z)=>active3d?orbit?.skyline(id,z):null})}
+function roam(start){
+  stop();dismiss(false);hideHover()
+  orbit.walk(vp,id=>room3d(describe(id,era)),id=>describe(id,era).name,start)
+}
+async function travel(){
+  stop();dir.close()
+  message('Catching the bus to New Orleans…',0)
+  try{await visitBend();message('')}
+  catch(e){console.warn(e);message('New Orleans needs WebGL 2.')}
+}
 function enter(){
   const p=describe(choice,era)
   const hall=asset('hall-'+p.room)
-  const source=hall||hour>0&&asset(p.room+'-after')||asset(p.room)
-  // Normalized screen coordinates in the live venue photographs.
-  const spots={
-    palace:[[50,65],[63,63],[26,82]], blue:[[42,58],[50,58],[81,81]],
-    rose:[[50,59],[59,58],[76,76]], stag:[[50,56],[59,53],[11,65]],
-    queen:[[50,58],[42,56],[85,42]]
-  }
-  const locate=(point,i)=>hall?spots[p.room][i]:position(p.room,point)
-  const points=details[p.room].slice()
-  if(hall&&p.room==='palace')points[2]=[0,0,0,'Orchestra seats','Sixteen rows flank the center aisle. Another 140 seats overlook the stage from the balcony.']
-  if(hall&&p.room==='queen')points[2]=[0,0,0,'River view','Watch the shoreline pass through the brass portholes.']
-  const markers=points.map((point,i)=>{
+  const source=hall||asset(p.room)
+  // Photographs carry their own marker positions. The older drawings project the prop coordinates.
+  const placed=hall&&markers[p.room]
+  const locate=(point,i)=>placed?placed[i]:position(p.room,point)
+  const points=details[p.room].map((point,i)=>placed?.[i][2]?[0,0,0,placed[i][2],placed[i][3]]:point)
+  const spots=points.map((point,i)=>{
     const [px,py]=locate(point,i)
     return '<button class="spot" data-spot="'+i+'" aria-label="'+point[3]+'" title="'+point[3]+'" aria-pressed="false" style="left:'+px+'%;top:'+py+'%">'+ico('plus')+'</button>'
   }).join('')
-  room.innerHTML=top(p.name)+'<div class="room-layout"><div class="frame"><div class="room-art"><img alt="'+p.name+' · interior" src="'+source+'">'+markers+'</div></div>'+
+  room.innerHTML=top(p.name)+'<div class="room-layout"><div class="frame"><div class="room-art"><img alt="'+p.name+' · interior" src="'+source+'">'+spots+'</div></div>'+
     '<section><div class="eyebrow">'+p.role+' · '+years[era]+'</div><div id="observations" aria-live="polite"></div>'+
     '<button id="roomAction" class="primary">'+p.action+'</button><button id="backRoom" class="second" hidden>Room overview</button></section></div>'
   if(hall)room.querySelector('.room-art').style.aspectRatio='8 / 5'
@@ -295,7 +308,7 @@ function dismiss(restore=true){
   lastView=null
 }
 function directory(){
-  dir.innerHTML=top('Places')+'<button id="story" class="second">Follow June · 1990–2025 '+ico('arrow')+'</button><input type="search" id="find" autofocus placeholder="Find a place or activity" aria-label="Find a place or activity"><div id="results"></div>'
+  dir.innerHTML=top('Places')+'<button id="story" class="second">Follow June · 1990–2025 '+ico('arrow')+'</button><button id="bend" class="second">Visit New Orleans · Crescent Bend '+ico('arrow')+'</button><input type="search" id="find" autofocus placeholder="Find a place or activity" aria-label="Find a place or activity"><div id="results"></div>'
   function search(){
     const q=$('find').value.toLowerCase().trim()
     $('results').innerHTML=areas.map(area=>{
@@ -305,6 +318,7 @@ function directory(){
     }).join('')||'<p class="note">No matches. Try “studio” or “radio”.</p>'
   }
   $('story').onclick=()=>{dir.close();tourStep(0)}
+  $('bend').onclick=travel
   search();$('find').oninput=search
   $('find').onkeydown=e=>{if(e.key==='Enter')$('results').querySelector('button')?.click()}
   if(small()||window.parent!==window)$('find').removeAttribute('autofocus')
@@ -324,7 +338,7 @@ $('places').onclick=directory
 $('lighting').onclick=()=>{climate();$('climate').showModal()}
 $('mode').onclick=()=>{dismiss(false);active3d=!active3d;reset(false);hideHover();display()}
 $('help').onclick=()=>{
-  $('guide').innerHTML=top('Explore Nashville')+'<p>This is a visual study of June Ellis’s career. It never reads or writes a game save.</p><h3>Visit a place</h3><p>Choose Walk to explore the streets. Drag to turn, use the arrow pad to move, and tap the venue name to go inside. Choose a building or search Places. Follow the freight warehouse by the bridge from 1990 to 2025.</p><h3>Move around</h3><p>Drag the map to pan. Pinch or scroll to zoom. In 3D, drag to orbit and use two fingers or Shift + drag to pan. The center zoom button resets the view.</p><h3>Change the scene</h3><p>Pick a year below or use the clock to change the light and season. The illustrated map shows the full seasonal artwork. The live model uses simplified lighting and foliage.</p>'
+  $('guide').innerHTML=top('Explore Nashville')+'<p>This is a visual study of June Ellis’s career. It never reads or writes a game save.</p><h3>Visit a place</h3><p>Choose Walk to explore the streets. Drag to turn, use the arrow pad to move, and tap the venue name to go inside. Choose a building or search Places, then pick Walk the street here to start outside its door. On the street, N and P jump between venues. Follow the freight warehouse by the bridge from 1990 to 2025.</p><h3>Move around</h3><p>Drag the map to pan. Pinch or scroll to zoom. In 3D, drag to orbit and use two fingers or Shift + drag to pan. The center zoom button resets the view.</p><h3>Change the scene</h3><p>Pick a year below or use the clock to change the light and season. The illustrated map shows the full seasonal artwork. The live model uses simplified lighting and foliage.</p><h3>Sound</h3><p>The streets, venues and river have sound. The speaker button turns it off everywhere in the city.</p><h3>New Orleans</h3><p>Open Places or Union Depot to ride to Crescent Bend. Walk the gallery street to the bandstand and on to the river.</p>'
   $('guide').showModal()
 }
 $('in').onclick=()=>zoomAt(1.32)
@@ -462,10 +476,7 @@ function particles(){
   }
   fxFrame=requestAnimationFrame(frame)
 }
-$('roam').onclick=()=>{
-  stop();dismiss(false);hideHover()
-  orbit.walk(vp,id=>visitRoom(describe(id,era)),id=>describe(id,era).name)
-}
+$('roam').onclick=()=>roam()
 window.addEventListener('resize',resize)
 resize()
 

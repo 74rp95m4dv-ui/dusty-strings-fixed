@@ -155,8 +155,9 @@ small{color:var(--muted)}
 .journey button{padding:0 8px;color:var(--gold)}
 .journey button:disabled{color:var(--muted);opacity:.35}
 #prior{width:44px;transform:rotate(180deg)}
-#story{justify-content:space-between;background:#f8bf7013;color:var(--gold);margin-top:20px}
-#story:hover{background:#f8bf7029}
+#story,#bend{justify-content:space-between;background:#f8bf7013;color:var(--gold);margin-top:20px}
+#bend{margin-top:8px}
+#story:hover,#bend:hover{background:#f8bf7029}
 
 .postcard{width:100%;aspect-ratio:1.64;overflow:hidden;padding:0;display:block;border-radius:9px;cursor:zoom-in;border:var(--line)}
 .postcard img{width:100%;height:100%;display:block;object-fit:cover}
@@ -222,3 +223,5 @@ body.roaming #viewport{background:linear-gradient(#0a1743 0%,#734574 40%,#f29276
  .zoom button.icon{min-width:36px;width:36px}
  footer{gap:5px}
 }
+#streetUI .sound{position:absolute;top:70px;left:14px;background:var(--panel);border:var(--line);border-radius:12px}
+#walkthrough header .sound{border:none;border-left:var(--line);border-radius:0;color:var(--paper)}

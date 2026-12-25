@@ -1,11 +1,12 @@
-"""Blender 5.3, run from repo root with -- <AfterHours SourceArt folder>."""
+"""Blender 5.3, run from repo root with -- <AfterHours SourceArt folder>. Put district before the folder to skip the rooms."""
 import bpy as b,sys,numpy as np,struct,json,gzip,random
 from pathlib import Path
 art=Path('Nashville/art')
 src=Path('MusicCity/SourceArt')
 after=Path(sys.argv[-1])
 sys.path.insert(0,str(src.resolve().parent/'Content/Python'))
-import strip_plan as plan
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import strip_plan as plan,broadway_roofs
 from mathutils.bvhtree import BVHTree
 study=json.loads((after/'Study.json').read_text())
 def load(path):
@@ -54,15 +55,29 @@ def district():
   if m not in palette:palette[m]=len(palette)
   return palette[m]
  for path in [after/'AfterHours.blend',src/'NightStrip.blend',src/'BroadwayFronts.blend',src/'CityLandmarks.blend']:
-  for o in load(path):
+  objects=load(path)
+  tops={}
+  if path.stem=='BroadwayFronts':
+   for o in objects:
+    v,f,c=geometry(o);tops[o.name.split('_')[1]]=broadway_roofs.height(v,f,c,[paint(m) for m in o.data.materials])
+  for o in objects:
    name=o.name
-   if name in ('Midtown_22','Midtown_23','Midtown_31','Midtown_32','Landmark_Pawn'):continue
+   if name in ('Midtown_22','Midtown_23','Midtown_31','Midtown_32'):continue
    if path.stem=='NightStrip' and name not in ('NorthWalk','Sidewalks'):continue
-   v,f,c=geometry(o);v/=2.7
+   v,f,c=geometry(o);paints=[paint(m) for m in o.data.materials]
+   if tops:
+    code=name.split('_')[1];order=[a[0] for a in plan.rows];i=order.index(code)
+    # Buildings stand west to east. The two sides of the street are rows 0 to 8 and 9 to 13.
+    beside=[tops[order[j]] if 0<=j<14 and (j<9)==(i<9) else 0 for j in (i-1,i+1)]
+    vv,ff,cc=broadway_roofs.dress(code,v,f,o.data.materials,c,paints,beside)
+    extra=list(dict.fromkeys(cc))
+    f=np.concatenate([f,ff+len(v)]);v=np.concatenate([v,vv])
+    c=np.concatenate([c,np.array([len(paints)+extra.index(q) for q in cc],np.int32)]);paints+=extra
+   v/=2.7
    if name.startswith('Front_'):
     name='bway'+name.split('_')[1]
     sites[name]=[v.min(0).tolist(),v.max(0).tolist()]
-   pal=np.array([key(paint(m)) for m in o.data.materials])
+   pal=np.array([key(q) for q in paints])
    vv=np.column_stack((np.rint(v[f.ravel()]*350),np.repeat(pal[c],3))).astype('<i2')
    _,idx,inv=np.unique(vv.view('V8').reshape(-1),return_index=True,return_inverse=True)
    order=np.argsort(idx);remap=np.empty(len(order),np.uint32);remap[order]=np.arange(len(order))
@@ -74,4 +89,4 @@ def district():
  Path('Nashville/source/broadway.json').write_text(json.dumps([dict(id='bway'+r[0],name=r[1],address=r[0],x=x/270,side=s,levels=[t for z,t,k in plan.floors(i)[1:]]) for i,(r,(x,s)) in enumerate(zip(plan.rows,plan.doors))],indent=2))
  print('District',len(groups),flush=True)
 district()
-rooms()
+if 'district' not in sys.argv:rooms()

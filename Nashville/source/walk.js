@@ -1,19 +1,14 @@
 import * as T from 'three'
+import nightlife from './nightlife.json'
+import {loadData,inflate} from './load.js'
+import {createPeople,Track} from './people.js'
+import {mix,silence,footstep,soundButton} from './sound.js'
 
-export function loadData(file){
-  return new Promise((resolve,reject)=>{
-    const script=document.createElement('script')
-    script.src=file+'.js'
-    script.onload=()=>{script.remove();resolve()}
-    script.onerror=()=>{script.remove();reject(new Error('Missing city data '+file))}
-    document.head.append(script)
-  })
-}
-
+// Unreal lamps are set in candelas. These match its exposure.
+const GAIN={shop:1.15,broadway:.62}
 async function unpack(name){
   if(window.ART.walk[name]===true)await loadData(name)
-  const bytes=Uint8Array.from(atob(window.ART.walk[name]),c=>c.charCodeAt(0))
-  const data=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  const data=await inflate(window.ART.walk[name])
   const [nv,nf]=new Uint32Array(data,0,2)
   const vertices=new Int16Array(data,8,nv*3)
   const faces=new DataView(data,8+nv*6,nf*12)
@@ -25,10 +20,10 @@ async function unpack(name){
     grid=grid.subarray(4+length)
     if(!hall.broadway&&grid.length!==(20*hall.w+1)*(20*hall.d+1))throw Error('Invalid venue floor')
   }
-  const pos=new Float32Array(nf*9),colors=new Float32Array(nf*9),color=new T.Color()
+  const pos=new Float32Array(nf*9),colors=new Float32Array(nf*9),finish=new Uint8Array(nf*3),color=new T.Color()
   for(let f=0;f<nf;f++){
     color.setRGB(rgb[4*f]/255,rgb[4*f+1]/255,rgb[4*f+2]/255,T.SRGBColorSpace)
-    if(rgb[4*f+3])color.multiplyScalar(4)
+    finish.fill(rgb[4*f+3],f*3,f*3+3)
     for(let k=0;k<3;k++){
       const idx=faces.getUint32(f*12+k*4,true)*3
       for(let d=0;d<3;d++)pos[9*f+3*k+d]=vertices[idx+d]/1000
@@ -38,17 +33,63 @@ async function unpack(name){
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.BufferAttribute(pos,3))
   geometry.setAttribute('color',new T.BufferAttribute(colors,3))
+  geometry.setAttribute('finish',new T.BufferAttribute(finish,1))
   geometry.computeVertexNormals()
   return {geometry,grid,hall}
 }
 
-export async function visitRoom(place){
+// Finish 0 is matt paint, 1 glows, 2 is metal and 3 is polished.
+function surfaces(){
+  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.8,side:T.DoubleSide})
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute float finish;varying float vFinish;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFinish=finish;')
+    shader.fragmentShader='varying float vFinish;\n'+shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(vFinish>2.5)roughnessFactor=.27;else if(vFinish>1.5)roughnessFactor=.34;')
+      .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nif(vFinish>1.5&&vFinish<2.5)metalnessFactor=.42;')
+      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nif(vFinish>.5&&vFinish<1.5)totalEmissiveRadiance+=vColor*1.35;')
+  }
+  return material
+}
+// Six pictures of the city around a rooftop, drawn behind the room.
+function hangSkyline(scene,faces,turn){
+  const sky=new T.Group(),geometry=new T.PlaneGeometry(2,2)
+  for(const {canvas,direction,quaternion} of faces){
+    const map=new T.CanvasTexture(canvas)
+    map.colorSpace=T.SRGBColorSpace;map.generateMipmaps=false;map.minFilter=T.LinearFilter
+    const face=new T.Mesh(geometry,new T.MeshBasicMaterial({map,toneMapped:false,depthWrite:false,depthTest:false,fog:false}))
+    face.position.set(...direction);face.quaternion.copy(quaternion)
+    face.renderOrder=-10;face.frustumCulled=false
+    sky.add(face)
+  }
+  sky.rotation.z=turn
+  scene.add(sky)
+  return {sky,dispose(){for(const {material} of sky.children){material.map.dispose();material.dispose()}geometry.dispose()}}
+}
+// Who is on a Broadway floor right now. Same casting as gig.py.
+function roster(show,level,types,t){
+  const cast=[]
+  const add=k=>show.cast[k].forEach((p,i)=>cast.push([2000+k*40+i,...p]))
+  add(level)
+  if(types[level]==='gallery')add(0)
+  if(level===0&&types[1]==='gallery')add(1)
+  const {inside,outside}=show,period=inside.duration+outside.duration,n=Math.max(2,Math.round(period/10.5))
+  for(let j=0;j<n;j++){
+    const time=(t+period*j/n)%period
+    if(time>=outside.duration)cast.push([j,'walk',...inside.sample(time-outside.duration)])
+  }
+  return cast
+}
+export async function visitRoom(place,{skyline}={}){
   const {geometry,grid,hall}=await unpack(place.room)
+  const design=nightlife.rooms[place.room]||{},address=hall?.broadway&&place.room.slice(4)
+  const show=address&&{...nightlife.broadway[address]}
+  if(show){show.inside=new Track(show.trail);show.outside=new Track(show.street,2.7)}
   const dialog=document.createElement('dialog')
   dialog.id='walkthrough'
   dialog.setAttribute('aria-label',place.name+' walkthrough')
   dialog.innerHTML='<header><button>← Exit room</button><strong></strong></header><div class="walk-help">WASD to walk · Drag or use arrows to look · E to exit</div><div class="walk-pad"></div>'
   dialog.querySelector('strong').textContent=place.name
+  dialog.querySelector('header').append(soundButton())
   const renderer=new T.WebGLRenderer({antialias:true})
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))
   renderer.shadowMap.enabled=true
@@ -57,12 +98,15 @@ export async function visitRoom(place){
   renderer.shadowMap.needsUpdate=true
   renderer.toneMapping=T.ACESFilmicToneMapping
   const scene=new T.Scene()
-  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.76,side:T.DoubleSide})
+  const material=surfaces()
   const mesh=new T.Mesh(geometry,material)
   mesh.castShadow=mesh.receiveShadow=true
   scene.add(mesh)
   const ambient=new T.HemisphereLight(0xffedda,0xe9bfa3,1.18)
   ambient.position.set(0,0,1)
+  const people=createPeople(scene,.01)
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+  let sky=null,clock=0
   const lamp=new T.PointLight(0xffdfae,26,8)
   lamp.position.set(-.87,-.76,2.88)
   lamp.castShadow=true
@@ -74,12 +118,24 @@ export async function visitRoom(place){
   entry.position.set(.96,-3.01,2.63)
   const camera=new T.PerspectiveCamera(65,1,.035,hall?75:25)
   scene.add(ambient)
+  // Broadway floors share one set of lights that moves to the floor you are on.
+  const pool=show?Array.from({length:Math.min(10,Math.max(...show.lights.map(l=>l.length))+1)},()=>{
+    const light=new T.PointLight(0xffffff,0,8.6);scene.add(light);return light
+  }):[]
+  function relight(level){
+    if(!show)return
+    const lamps=[...show.lights[level],...(show.lights[level+1]||[]).slice(-2,-1)]
+    if(hall.types[level]==='gallery')lamps.push(...show.lights[0].slice(0,pool.length-lamps.length))
+    pool.forEach((light,i)=>{
+      const lamp=lamps[i]
+      light.intensity=lamp?lamp[4]*GAIN.broadway:0
+      if(lamp){light.position.set(lamp[0],lamp[1],lamp[2]);light.color.set('#'+lamp[3])}
+    })
+  }
   if(hall){
-    ambient.intensity=hall.broadway?1.62:.83
+    ambient.intensity=hall.broadway?.62:.83
     if(hall.broadway){
       scene.background=new T.Color(0x242047)
-      const glow=new T.PointLight(0xffb679,24,10)
-      camera.add(glow);scene.add(camera)
       renderer.shadowMap.enabled=false
     }
     for(const [x,y,z,color,power,radius] of hall.lights){
@@ -87,6 +143,13 @@ export async function visitRoom(place){
       light.position.set(x,y,z)
       scene.add(light)
     }
+  }else if(design.lights){
+    ambient.intensity=.8
+    design.lights.forEach(([x,y,z,color,power,reach],i)=>{
+      const light=i?new T.PointLight():lamp
+      light.color.set('#'+color);light.intensity=power*GAIN.shop;light.distance=reach
+      light.position.set(x,y,z);scene.add(light)
+    })
   }else scene.add(lamp,fill,entry)
 
   camera.up.set(0,0,1)
@@ -98,15 +161,28 @@ export async function visitRoom(place){
   document.body.append(dialog)
   const keys=new Set()
   let yaw=0,pitch=-.12,drag=null,last=performance.now(),frame,dirty=true
-  let area=0,floor=0
-  function visit(index){
+  let area=0,floor=0,travelled=0,steps=0
+  function arrive(index){
     area=index
+    dialog.querySelectorAll('.venue-areas button').forEach((b,i)=>b.setAttribute('aria-pressed',i===area))
+    relight(area)
+    // Look at the city from the top floors only. The pictures take a moment to draw.
+    if(!sky&&skyline&&[area,area+1].some(k=>hall.types?.[k]==='roof')){
+      const top=hall.views[hall.types.indexOf('roof')][4],view=skyline(place.id,top)
+      if(view)sky=hangSkyline(scene,view.faces,view.turn)
+    }
+    // A band is louder than a jukebox. The street stays a murmur behind the door.
+    const roof=hall.types?.[area]==='roof'
+    const band=show?show.cast[area].some(p=>p[0]==='lead'||p[0]==='mix')?.62:hall.types[area]==='gallery'?.5:.2:area===3?.08:.55
+    mix({Broadway:band,Traffic:roof?.12:.016,Water:place.room==='queen'?.14:0})
+  }
+  function visit(index){
     const [x,y,a,t,z]=hall.views[index]
     camera.position.set(x,y,z+1.57)
     yaw=a*Math.PI/180
     pitch=t*Math.PI/180
     floor=z
-    dialog.querySelectorAll(".venue-areas button").forEach((b,i)=>b.setAttribute("aria-pressed",i===area))
+    arrive(index)
     dirty=true
     keys.clear()
     canvas.focus()
@@ -124,7 +200,7 @@ export async function visitRoom(place){
     }
     dialog.append(places)
     visit(0)
-  }
+  }else mix({Broadway:['cafe','radio','smoke','ridge25'].includes(place.room)?.2:.03,Traffic:.02,Birds:.004})
   function resize(){
     camera.aspect=innerWidth/innerHeight
     camera.fov=camera.aspect<1?85:hall?57:65
@@ -156,10 +232,7 @@ export async function visitRoom(place){
         if(j<0||Math.abs(x)>w-.24||y>d-.24||(types[j]==='gallery'&&y>-d+3.09))return false
         const nx=Math.round(20*w)+1,ny=Math.round(20*d)+1
         if(grid[(j*ny+Math.round((y+d)*10))*nx+Math.round((x+w)*10)])return false
-        if(area!==j){
-          area=j
-          dialog.querySelectorAll('.venue-areas button').forEach((b,i)=>b.setAttribute('aria-pressed',i===area))
-        }
+        if(area!==j)arrive(j)
         floor=views[j][4];return true
       }
       if(hall.views[area][5]==='Balcony')return Math.abs(x)<12.6&&y>-12.26&&y<-10.56
@@ -173,26 +246,37 @@ export async function visitRoom(place){
     const i=Math.round((x+3.5)*20),j=Math.round((y+4.25)*20)
     return i>0&&i<140&&j>0&&j<140&&grid[j*141+i]===0
   }
+  const seated=(design.cast||[]).map(([role,x,y,z,yaw,seat],i)=>[3000+place.room.length*131+place.room.charCodeAt(0)*17+i,role,x,y,z,yaw,0,0,0,seat])
   function draw(now){
+    frame=requestAnimationFrame(draw)
+    // Thirty frames a second is plenty for the band. Moving around uses the full rate.
+    if(now-last<30&&!keys.size&&!drag&&!dirty)return
     const dt=Math.min((now-last)/1000,.04)
     last=now
     const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
     const turn=axis('ArrowRight','ArrowLeft'),tilt=axis('ArrowUp','ArrowDown')
     const f=axis('KeyW','KeyS'),r=axis('KeyD','KeyA')
-    if(turn||tilt||f||r||dirty||Math.abs(camera.position.z-floor-1.57)>.001){
+    const crowd=show?roster(show,area,hall.types,clock):seated
+    const lively=!reduced&&crowd.length>0
+    if(lively)clock+=dt
+    if(lively||turn||tilt||f||r||dirty||Math.abs(camera.position.z-floor-1.57)>.001){
       yaw+=turn*dt*1.85
       pitch=T.MathUtils.clamp(pitch+tilt*dt*1.2,-1.34,1.34)
       const delta=(hall?2.4:1.65)*dt/Math.max(1,Math.hypot(f,r)),p=camera.position
+      const from=[p.x,p.y]
       const x=p.x+delta*(f*Math.sin(yaw)+r*Math.cos(yaw))
       const y=p.y+delta*(f*Math.cos(yaw)-r*Math.sin(yaw))
       if(free(x,p.y))p.x=x
       if(free(p.x,y))p.y=y
       p.z+=(1.57+floor-p.z)*(1-Math.exp(-18*dt))
+      travelled+=Math.hypot(p.x-from[0],p.y-from[1])
+      if(travelled>.72){travelled=0;footstep(steps++,.16)}
       camera.lookAt(p.x+Math.sin(yaw),p.y+Math.cos(yaw),p.z+Math.tan(pitch))
+      sky?.sky.position.copy(p)
+      people.update(crowd,clock,camera,dirty?40:3)
       renderer.render(scene,camera)
       dirty=false
     }
-    frame=requestAnimationFrame(draw)
   }
   dialog.onkeydown=e=>{
     if(hall&&e.code==='KeyV'&&!e.repeat)visit((area+1)%hall.views.length)
@@ -221,6 +305,7 @@ export async function visitRoom(place){
     geometry.dispose()
     material.dispose()
     lamp.shadow.dispose()
+    people.dispose();sky?.dispose();silence()
     renderer.dispose()
     renderer.forceContextLoss()
     dialog.remove()

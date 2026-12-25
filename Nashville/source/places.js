@@ -64,8 +64,8 @@ place('green',3,'Union Green','Bandstand',day,'City parks department',
  'The green sits halfway between Music Row and the water. A brass plate on the bandstand lists everyone who paid for the roof.',
  'Find a busking spot','The path by the bench catches people on their way to the depot. At sunset the bandstand throws your voice across the lawn.','green')
 place('depot',3,'Union Depot','Tour departure',all,'Cumberland Motor Lines',
- 'A tour bus waits beside the old freight office. Memphis is the first stop west. Austin is a much longer ride.',
- 'Unfold the timetable','Future city studies · Memphis, Austin, Los Angeles and New York. Nashville is the only modeled stop in this preview.')
+ 'A tour bus waits beside the old freight office. New Orleans is boarding now. Memphis is the first stop west, and Austin is a much longer ride.',
+ 'Unfold the timetable','New Orleans · Now boarding for Crescent Bend. Memphis, Austin, Los Angeles and New York come later.')
 place('queen',3,'River Queen','Showboat',late,'Cumberland Packet Co.',
  'A floating dance hall with a red paddle wheel. The show has to finish before the boat reaches the bridge.',
  'Read the call sheet','Board at the lower landing. Keep the drum cases clear of the gangway. The captain wants one waltz on the return trip.','queen')

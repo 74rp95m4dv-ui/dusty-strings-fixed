@@ -40,6 +40,30 @@ export const details={
  freight:[[-2.234,.118,1.576,'Cotton bales','Painted initials on the cargo show which river landing it came from. The stamp on the last crate is from Memphis.'],[.164,2.237,1.717,'Loading doors','A full band could load through here without taking the drum kit apart.']],
  lease:[[-2.159,.101,.719,'Left behind','The last tenant left two boxes and some packing blankets. Someone has already hung one up to deaden the echo.'],[1.207,-.751,1.079,'Floor plan','The proposed control room faces the river. A penciled square marks space for the piano wing.']]
 }
+// Marker positions in the room photographs, as percentages. A title and text here replace the ones above.
+export const markers={
+ home90:[[47,50],[41,61],[22,61]],
+ home25:[[76,57,'House piano','The middle keys are worn smooth. Most of the last record started on this bench before anyone else was awake.'],[50.5,28],[33,64]],
+ dottie:[[40,54],[81,38],[49,36]],
+ guitars:[[85,66],[30,59],[81,49]],
+ cafe:[[92,63],[64,42],[31,29,'Open mic','Writers at six. Two songs each. If the list is full, Ruth can put your name on a table for next week.']],
+ press:[[68,36],[51,48],[79,56,'Demo piano','When a publisher asks how a song goes, the fastest answer is to sit down here and play it.']],
+ radio:[[64,52],[51,43],[94,75]],
+ wheel:[[51,52],[41,51],[33,36]],
+ hard:[[22,75],[47,37,'The number wall','Streams, radio and tour dates share one screen. The dates only turn solid when the headliner signs off.'],[83,28]],
+ agents:[[47,34],[31,52],[66,54]],
+ smoke:[[45,46],[24,54],[62,40]],
+ pawn:[[32,44,'Used speakers','The left one buzzes under a low E. The price comes down if you take the pair today.'],[73,72],[40,56]],
+ vinyl:[[73,59],[84,38],[29,36]],
+ depot:[[50,30,'Departure board','Memphis, Atlanta, Chicago, Austin and St. Louis. The bus for New Orleans is already at the curb.'],[33,33],[68,33,'Baggage window','The smallest case has the emergency kit. Strings, a soldering iron, spare fuses and a roll of black tape.']],
+ freight:[[11,39,'Shelved cargo','Painted initials show which river landing each crate came from. The stamp on the last one is from Memphis.'],[50,32]],
+ ridge25:[[51,36,'Live room window','The glass looks onto the live room. The August production calendar is almost full.'],[85,61,'Outboard rack','Every knob has a strip of tape beside it with the setting from the last session.'],[13,61]],
+ palace:[[50,62],[65,61],[26,82,'Orchestra seats','Sixteen rows flank the center aisle. Another 140 seats overlook the stage from the balcony.']],
+ rose:[[50,51],[62,51],[15,76]],
+ stag:[[50,56],[65,52],[12,63]],
+ blue:[[37,54],[50,54],[86,74]],
+ queen:[[50,52],[40,54],[81,48,'River view','Watch the shoreline pass through the tall windows.']]
+}
 export function position(id,[x,y,z]){
   const high=id==='smoke',span=high?11.49:10.316
   const a=Math.atan2(7.6,14.81),e=Math.atan2(9.414,Math.hypot(7.6,14.81))

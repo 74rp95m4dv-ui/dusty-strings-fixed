@@ -1,4 +1,6 @@
-"""Run in Blender 5.3 with -- room=home90. Reuse the Unreal room generator."""
+"""Run in Blender 5.3 with -- room=home90. Reuse the Unreal room generator.
+Add only=cafe,press to rebuild some rooms. Add halls for the five music venues.
+The fourth colour byte is the finish: 0 matt, 1 lit, 2 metal, 3 gloss."""
 from pathlib import Path
 import gzip, struct, sys, json
 from mathutils.bvhtree import BVHTree
@@ -7,8 +9,11 @@ dest=Path(__file__).resolve().parents[1]/'walk'
 dest.mkdir(exist_ok=True)
 sys.path.insert(0,str(dest.parents[1]/'MusicCity/Content/Python'))
 import venue_plan as plan
-def save_walkable(obj,name):
+def save_walkable(obj,name,places):
     if name in plan.plans and 'halls' not in sys.argv:return
+    folder=dest.parent/'work/seats'
+    folder.mkdir(parents=True,exist_ok=True)
+    (folder/(name+'.json')).write_text(json.dumps(places),newline='\n')
     mesh=obj.data
     mesh.calc_loop_triangles()
     verts=[tuple(obj.matrix_world@v.co) for v in mesh.vertices]
@@ -37,7 +42,7 @@ def save_walkable(obj,name):
                 blocked=any(tree.find_nearest((x,y,z),.23)[0] is not None for z in (.38,.65,.92,1.19,1.46,1.66))
                 grid.append(int(blocked))
         assert not grid[13*141+70],name
-    colors=[bytes.fromhex(m.name.split('_')[1])+bytes([m.name.endswith('_lit')]) for m in mesh.materials]
+    colors=[bytes.fromhex(m.name.split('_')[1])+bytes([dict(lit=1,metal=2,gloss=3).get(m.name.split('_')[-1],0)]) for m in mesh.materials]
     pos=np.rint(np.asarray(verts)*1000).astype('<i2')
     raw=bytearray(struct.pack('<II',len(verts),len(faces)))
     raw.extend(pos.tobytes())
@@ -48,4 +53,21 @@ def save_walkable(obj,name):
 generator=dest.parents[1]/'MusicCity/Tools/Rooms/interiors.py'
 source=generator.read_text(encoding='utf-8-sig').split('b.ops.export_scene.fbx')[0]
 source=source.replace('freight ridge25','freight ridge25 home00 home10 lease ridge10')
-exec(source+'    save_walkable(obj,R)\n',dict(__file__=str(generator),save_walkable=save_walkable))
+source=source.replace('for R in plan.plans if halls else','for R in (arg("only").split(",") if arg("only") else plan.plans) if halls else')
+# Remember where the generator puts chairs and stools so export_nightlife.py can seat guests on them.
+log='''
+places=[]
+def sit(fn,back,top):
+    def wrapped(x,y,*args,**k):
+        m=basis@Matrix.Translation((x,y,0))@Matrix.Rotation(k.get('a',args[1] if back and len(args)>1 else 0),4,'Z')
+        p=m@Vector((0,0,top(args,k)));q=m.to_3x3()@Vector((0,-1 if back else 1,0))
+        places.append([round(v,3) for v in (p.x,p.y,p.z)]+[round(atan2(q.y,q.x),3)])
+        return fn(x,y,*args,**k)
+    return wrapped
+seat=sit(seat,True,lambda a,k:.75)
+barstool=sit(barstool,False,lambda a,k:(a[2] if len(a)>2 else k.get('h',.72))+.045)
+palette={}
+'''
+assert source.count('\npalette={}\n')==1
+source=source.replace('\npalette={}\n',log).replace('    interior=R\n','    interior=R\n    places.clear()\n')
+exec(source+'    save_walkable(obj,R,places)\n',dict(__file__=str(generator),save_walkable=save_walkable))

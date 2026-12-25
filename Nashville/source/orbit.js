@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {startStreet} from './street.js'
 import avenues from './avenues.json'
-import {loadData} from './walk.js'
+import {loadData,inflate} from './load.js'
+import {createSky} from './sky.js'
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 const rad=Math.PI/180
 export function createOrbit(el,models,mark){
@@ -38,6 +39,9 @@ export function createOrbit(el,models,mark){
   const initial=()=>({cx:5,cy:3,cz:3,yaw:46,elev:26,zoom:1,ox:0,oy:0})
   let current=initial(),end=initial(),cameraBefore=null,selected=null,model=null,ticket=0,playing=false,frame=0,last=0,dt=0,span=78
   let street=null,extra,grid
+  const sky3d=createSky(210),strollers=[]
+  sky3d.group.visible=false
+  scene.add(sky3d.group)
   const objects=new T.Group(),traffic=new T.Group()
   scene.add(objects,traffic)
   const ray=new T.Raycaster()
@@ -127,11 +131,13 @@ export function createOrbit(el,models,mark){
   function clear(){
     const road=objects.getObjectByName('avenues')
     if(road){road.geometry.dispose();road.material.dispose();road.dispose()}
-    objects.clear();traffic.clear();motion=[]
+    objects.clear();traffic.clear();motion=[];strollers.length=0
     for(const {geo} of geos)geo.dispose()
     parts={};geos=[];boat=null;boxes={}
   }
-  function decode(bytes,scale,base){
+  function decode(bytes,scale,base,year){
+    // The corner shop hangs pawnbroker balls until the record store moves in.
+    const closed=year<2010?'Landmark_Vinyl':'Landmark_Pawn'
     const len=new DataView(bytes).getUint32(0,true)
     const header=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,4,len)))
     let off=len+4
@@ -141,6 +147,7 @@ export function createOrbit(el,models,mark){
     for(const [id,n,ni] of header.groups){
       const v=new Int16Array(bytes,off,n*4);off+=n*8
       const idx=new Uint32Array(bytes,off,ni);off+=ni*4
+      if(id===closed)continue
       const pos=new Float32Array(n*3),key=new Uint16Array(n)
       for(let i=0;i<n;i++){
         pos[i*3]=v[i*4]/scale;pos[i*3+1]=v[i*4+1]/scale;pos[i*3+2]=v[i*4+2]/scale
@@ -217,6 +224,7 @@ export function createOrbit(el,models,mark){
       }
       a.color.needsUpdate=a.aLamp.needsUpdate=true
     }
+    sky3d.set(hour,season,renderer.getPixelRatio())
     dirty()
   }
   function addLife(){
@@ -253,10 +261,17 @@ export function createOrbit(el,models,mark){
     actor('Car',(o,t)=>{o.position.set(25.9+loop(t*1.3,9),4.943,.071);o.rotation.z=Math.PI/2;o.visible=o.position.x<33.52})
     for(let i=0;i<18;i++){
       const x=-18+(i%4)*12,y=-11+(Math.floor(i/4)%3)*11
-      actor(i%2?'Guest':'Patron',(o,t)=>{
+      const around=t=>{
         const a=loop(t*.063+i*.37,4),s=Math.floor(a),d=(a-s)*2-1
-        o.position.set(x+[d,1,-d,-1][s]*4.145,y+[-1,d,1,-d][s]*3.858,.011+.019*Math.abs(Math.sin(t*6+i)))
-        o.rotation.z=(s+1)*Math.PI/2
+        return [x+[d,1,-d,-1][s]*4.145,y+[-1,d,1,-d][s]*3.858,s*90]
+      }
+      strollers.push(around)
+      actor(i%2?'Guest':'Patron',(o,t)=>{
+        const [px,py,yaw]=around(t)
+        o.position.set(px,py,.011+.019*Math.abs(Math.sin(t*6+i)))
+        o.rotation.z=(yaw+90)*Math.PI/180
+        // Detailed walkers replace these small figures at street level.
+        o.visible=!street
       })
     }
   }
@@ -274,7 +289,11 @@ export function createOrbit(el,models,mark){
       if(boat)boat.position.z=.042*Math.sin(dt*1.57)
     }
     if(document.querySelector('#walkthrough'))return
-    if(street)street.tick(delta)
+    if(street){
+      street.tick(delta)
+      sky3d.follow(street.camera)
+    }
+    sky3d.group.visible=!!street
     renderer.render(scene,street?.camera||cam)
   }
   function show(on){
@@ -287,15 +306,45 @@ export function createOrbit(el,models,mark){
   }
   async function data(key){
     if(!models[key])await loadData(typeof key==='number'?'model-'+key:key)
-    const str=atob(models[key]),raw=new Uint8Array(str.length)
-    for(let i=0;i<str.length;i++)raw[i]=str.charCodeAt(i)
-    return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+    return inflate(models[key])
   }
   resize()
   return {
-    walk(vp,enter,title){
+    walk(vp,enter,title,start){
       if(!grid||street)return
-      street=startStreet(vp,grid,enter,title,()=>{street=null})
+      const settle=()=>{for(const update of motion)update(dt)}
+      const box=start&&boxes[start]
+      street=startStreet(vp,{grid,scene,strollers,start:box&&{id:start,center:box.getCenter(new T.Vector3())},hour:()=>cachedHour,still:reduced.matches,enter,title,clock:()=>dt,done(){street=null;settle()}})
+      settle()
+    },
+    // Six views of the city around a Broadway rooftop. The room uses them as its skyline.
+    skyline(id,z){
+      const box=boxes[id],own=objects.getObjectByName(id)
+      if(!box||!own)return null
+      const size=Math.min(1024,renderer.capabilities.maxTextureSize),eye=new T.PerspectiveCamera(90,1,.05,225)
+      box.getCenter(eye.position);eye.position.z=z/2.7+.58
+      const ratio=renderer.getPixelRatio(),faces=[],seen=[own,halos,pools].map(o=>[o,o.visible])
+      const canvas=renderer.domElement,style=[canvas.style.width,canvas.style.height]
+      renderer.setPixelRatio(1);renderer.setSize(size,size,false)
+      const points=halos.material.uniforms.px.value
+      own.visible=halos.visible=false
+      sky3d.group.visible=true;sky3d.follow(eye)
+      for(const [x,y,z] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){
+        eye.up.set(0,z?1:0,z?0:1)
+        eye.lookAt(eye.position.x+x,eye.position.y+y,eye.position.z+z)
+        renderer.render(scene,eye)
+        const face=document.createElement('canvas')
+        face.width=face.height=size
+        face.getContext('2d').drawImage(canvas,0,0)
+        faces.push({canvas:face,direction:[x,y,z],quaternion:eye.quaternion.clone()})
+      }
+      for(const [o,on] of seen)o.visible=on
+      halos.material.uniforms.px.value=points
+      sky3d.group.visible=!!street
+      ;[canvas.style.width,canvas.style.height]=style
+      renderer.setPixelRatio(ratio);renderer.setSize(innerWidth,innerHeight)
+      // Buildings on the south side face north, so their rooms are turned half way round.
+      return {faces,turn:eye.position.y<-5.5?Math.PI:0}
     },
     get year(){return model?.year},
     async update({year,hour,season}){
@@ -306,7 +355,7 @@ export function createOrbit(el,models,mark){
         extra=outer
         grid=grid||new Uint8Array(surface)
         clear()
-        model={...decode(outer,350,decode(buf,800)),year}
+        model={...decode(outer,350,decode(buf,800),year),year}
       }
       paint(hour,season)
     },

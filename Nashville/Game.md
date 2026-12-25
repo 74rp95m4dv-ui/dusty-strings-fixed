@@ -6,6 +6,9 @@ Open the game, start or resume a career and choose **Home → Explore Nashville*
 - Choose **Exit room** or press E to return to the map. **Back to career** closes the city.
 - **Inspect room** has interactive details and works when WebGL 2 is unavailable.
 - The expanded 3D city opens at night. Choose Walk to start on Lower Broadway. Drag to turn, use the phone pad or WASD to move, and tap the venue name or press E to enter. Use the floor buttons inside Broadway venues, or climb the stairs. Exit room returns to the street. City map returns to the aerial view.
+- Choose a place and pick **Walk the street here** to start outside its door. On the street, N and P jump between venues.
+- Bands, bartenders, dancers and guests are in the rooms, and people walk the streets. The speaker button turns the city sound on or off and remembers the choice on this device. It is separate from the career save.
+- **Places → Visit New Orleans** or the bus at Union Depot opens Crescent Bend. Gallery Row, Second Line Social and River Walk are buttons at the top.
 - The map icon switches to the original illustrated district. This smaller map is also the fallback when WebGL 2 is unavailable. The expanded outer neighbourhoods and Broadway businesses are shared across years, while the original downtown tenants change with each era.
 
 ## Building
@@ -20,4 +23,19 @@ Rebuild the city after changing source assets. The browser loads district.gz and
 
 The Palace has a main floor, stage, balcony and lobby. Use the area buttons or V to switch areas. Walk up the illuminated side steps to reach the stage. The balcony is a separate viewing aisle. The other four expanded performance venues have floor and stage buttons.
 
-After exporting the standard rooms, run the command again with halls appended after room=home90. Run python Nashville/source/test_halls.py to check the routes through the five venues. The Inspect room photographs use Unreal captures from Tools/room_views.py.
+After exporting the standard rooms, run the command again with halls appended after room=home90. Run python Nashville/source/test_halls.py to check the routes through the five venues.
+
+## Shared with Unreal
+
+The browser reads the same sources as the MusicCity project. Run these from the repository root after changing them, in this order, then build.
+
+| Script | Run with | Makes |
+| --- | --- | --- |
+| export_walk.py | Blender | Room geometry, floor grids and the seat list in work/seats. Add only=cafe,press for some rooms. home00, home10, lease and ridge10 are browser-only designs. |
+| export_nightlife.py | Python 3 | nightlife.json. Room lights, bands, guests and walking routes. |
+| export_district.py | Blender | The city, with the roofs and rear walls from broadway_roofs.py. |
+| export_bend.py | Blender | New Orleans, from Tools/NewOrleans/quarter.py. |
+| export_sound.py | Blender | Compressed ambience in art/sound. |
+| room_photos.cjs | Node | The Inspect room photographs, taken in the built city. Marker positions are in details.js. |
+
+people.js is a port of gig.py and gig_mesh.py. The corner shop shows the pawnbroker sign in 1990 and 2000 and the record store sign from 2010.
